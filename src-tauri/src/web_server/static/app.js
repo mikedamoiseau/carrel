@@ -2685,6 +2685,13 @@
     showToast(message || "Couldn't reach Carrel server");
   }
 
+  // M4b: the cover as an object. `.cover-lift` is what rises on hover and
+  // `.cover-obj` carries the radius, shadow and highlight (see app.css); badges
+  // go inside so they lift and clip with the cover.
+  function coverHtml(b, badges = "") {
+    return `<div class="cover-lift"><div class="cover-obj"><img src="/api/books/${b.id}/cover?size=thumb" alt="" loading="lazy" data-cover-title="${esc(b.title)}">${badges}</div></div>`;
+  }
+
   // Item 15: same `.shelf-progress`/`.shelf-progress-fill` bar the shelf
   // cards use — no new visual language. Absent from `progressByBook` means
   // no effective progress (no row, or resolved to "no progress" — see
@@ -2708,12 +2715,11 @@
       : "";
     return `
       <div class="card" data-id="${b.id}" tabindex="0" role="button" aria-label="${esc(`Open ${b.title}`)}">
-        <img src="/api/books/${b.id}/cover?size=thumb" alt="" loading="lazy" data-cover-title="${esc(b.title)}">${offlineBadge}${wantBadge}
+        ${coverHtml(b, offlineBadge + wantBadge)}
         <div class="info">
           <div class="title" title="${esc(b.title)}">${esc(b.title)}</div>
-          <div class="author">${esc(b.author)}</div>
-          <div class="format">${b.format}</div>
-        </div>${bar}
+          <div class="author">${esc(b.author)}</div>${bar}
+        </div>
       </div>`;
   }
 
@@ -2799,8 +2805,9 @@
       : "";
     return `
       <div class="shelf-card" data-id="${b.id}" data-mode="${mode}"${posAttrs} tabindex="0" role="button" aria-label="${esc(`Open ${b.title}`)}">
-        <img src="/api/books/${b.id}/cover?size=thumb" alt="" loading="lazy" data-cover-title="${esc(b.title)}">
+        ${coverHtml(b)}
         <div class="shelf-title" title="${esc(b.title)}">${esc(b.title)}</div>
+        <div class="shelf-author">${esc(b.author)}</div>
         ${bar}
       </div>`;
   }
@@ -2855,13 +2862,13 @@
     const contentEl = $("#library-content");
     if (!contentEl) return;
 
-    let html = shelfSectionHtml("Continue Reading", continueBooks, "continue");
+    let html = shelfSectionHtml("Continue reading", continueBooks, "continue");
     // "Want to read" cards open the detail view (like Recently Added). The
     // shelf renders only when non-empty (shelfSectionHtml returns "" for []),
     // and only on the unfiltered home view (the showShelves guard upstream).
     html += shelfSectionHtml("Want to read", wantBooks || [], "detail");
-    html += shelfSectionHtml("Recently Added", recentBooks, "detail");
-    html += '<h2 class="shelf-heading all-books-heading">All Books</h2>';
+    html += shelfSectionHtml("Recently added", recentBooks, "detail");
+    html += '<h2 class="shelf-heading all-books-heading">All books</h2>';
     html += gridHtml(allBooks);
 
     contentEl.innerHTML = html;

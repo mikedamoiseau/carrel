@@ -4791,15 +4791,189 @@ mod tests {
         let gate = css_block(APP_CSS, "@media (hover: hover) and (pointer: fine)").expect(
             "app.css must gate the card lift behind @media (hover: hover) and (pointer: fine) (Item D)",
         );
-        // Require every translateY(-2px) lift in the file to sit inside that
-        // gate, so a stray ungated lift (which would re-latch on touch) fails
-        // loudly rather than slipping through a file-wide `contains`.
-        let total = APP_CSS.matches("translateY(-2px)").count();
-        let gated = gate.matches("translateY(-2px)").count();
+        // M4b: the lift is the cover wrapper's `translate` (the card itself never
+        // moves). Require every `:hover` rule that targets a card or its cover to
+        // sit inside that gate, so a stray ungated one (which would re-latch on
+        // touch) fails loudly rather than slipping through a file-wide `contains`.
+        // One rule per line in this file, so a line scan is exact.
+        let is_card_hover = |l: &&str| {
+            l.contains(":hover")
+                && (l.contains(".card") || l.contains(".shelf-card"))
+                && l.contains('{')
+        };
+        let total = APP_CSS.lines().filter(is_card_hover).count();
+        let gated = gate.lines().filter(is_card_hover).count();
         assert!(
             total > 0 && total == gated,
-            "every translateY(-2px) lift must be inside the hover+fine-pointer gate \
+            "every card :hover rule must be inside the hover+fine-pointer gate \
              so it never sticks after a touch tap — found {total} total, {gated} gated (Item D)"
+        );
+        assert!(
+            gate.contains("translate: 0 var(--cover-lift)"),
+            "the gated hover must lift the cover with the `translate` property (M4b)"
+        );
+    }
+
+    // M4b: the card's hit target never moves and nothing on a card animates
+    // `transform`. The lift is the inner cover wrapper's `translate`; a
+    // `transform` on the card (the old `translateY(-2px)`) would move the thing
+    // the pointer is over, and fight the touch press `scale`.
+    #[test]
+    fn card_hover_never_animates_transform() {
+        const APP_CSS: &str = include_str!("static/app.css");
+
+        for header in [".card {", ".shelf-card {", ".cover-lift {"] {
+            let block = css_block(APP_CSS, header)
+                .unwrap_or_else(|| panic!("app.css must define `{header}`"));
+            assert!(
+                !block.contains("transform"),
+                "`{header}` must not animate or set transform: {block}"
+            );
+        }
+        let mut seen = 0;
+        for line in APP_CSS.lines().filter(|l| {
+            l.contains(":hover")
+                && (l.contains(".card") || l.contains(".shelf-card"))
+                && l.contains('{')
+        }) {
+            seen += 1;
+            assert!(
+                !line.contains("transform"),
+                "a card :hover rule must not set transform: {line}"
+            );
+            let selector = line.split('{').next().unwrap();
+            assert!(
+                selector.contains(".cover-lift"),
+                "a card :hover rule must act on the inner cover, never the card itself: {line}"
+            );
+        }
+        assert!(seen > 0, "app.css must have a card :hover rule");
+    }
+
+    // M4b: the cover is the object. The card carries no surface box (no
+    // background, border or clipping) and the cover wrapper carries the radius,
+    // the layered shadow and the inner highlight, all from tokens.
+    #[test]
+    fn card_has_no_box_and_cover_carries_the_shadow() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const APP_JS: &str = include_str!("static/app.js");
+
+        for header in [".card {", ".shelf-card {"] {
+            let block = css_block(APP_CSS, header)
+                .unwrap_or_else(|| panic!("app.css must define `{header}`"));
+            for boxy in ["background", "border", "overflow", "box-shadow"] {
+                assert!(
+                    !block.contains(boxy),
+                    "`{header}` must not draw a card box ({boxy}): {block}"
+                );
+            }
+        }
+        let cover = css_block(APP_CSS, ".cover-obj {").expect("app.css must define `.cover-obj`");
+        assert!(
+            cover.contains("border-radius: var(--radius-cover)"),
+            "{cover}"
+        );
+        assert!(cover.contains("box-shadow: var(--shadow-cover)"), "{cover}");
+        assert!(cover.contains("overflow: hidden"), "{cover}");
+        let edge = css_block(APP_CSS, ".cover-obj::after {").expect("1px inner highlight");
+        assert!(edge.contains("var(--shadow-cover-edge)"), "{edge}");
+        let lift = css_block(APP_CSS, ".cover-lift::after {").expect("lift shadow layer");
+        assert!(
+            lift.contains("var(--shadow-cover-lift)") && lift.contains("opacity: 0"),
+            "the deeper hover shadow must sit on a pseudo-element faded by opacity: {lift}"
+        );
+        // Both themes define the three cover shadow tokens (dark is denser).
+        for token in [
+            "--shadow-cover:",
+            "--shadow-cover-lift:",
+            "--shadow-cover-edge:",
+        ] {
+            assert!(
+                APP_CSS.matches(token).count() >= 3,
+                "{token} must be defined for light and for both dark selectors"
+            );
+        }
+        // The format label is off the grid card (the detail view keeps its badge).
+        let card = &APP_JS[APP_JS.find("function bookCardHtml").expect("bookCardHtml")..];
+        let card = &card[..card.find("function gridHtml").expect("gridHtml")];
+        assert!(
+            !card.contains("class=\"format\"") && !card.contains("b.format"),
+            "the grid card must not render the format label"
+        );
+        assert!(
+            !APP_CSS.contains(".card .format"),
+            "the dead `.card .format` rule must go with the markup"
+        );
+    }
+
+    // M4b: shelf headings are Playfair in sentence case, not the uppercase,
+    // tracked micro-label they were; the rail hides its scrollbar and fades its
+    // edges, and its snap padding keeps the first cover on the heading's gutter.
+    #[test]
+    fn shelf_heading_and_rail_follow_the_card_restyle() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const APP_JS: &str = include_str!("static/app.js");
+
+        let heading = css_block(APP_CSS, ".shelf-heading {").expect("`.shelf-heading`");
+        assert!(
+            !heading.contains("text-transform") && !heading.contains("letter-spacing"),
+            "shelf headings are sentence case, untracked: {heading}"
+        );
+        assert!(heading.contains("Playfair Display Variable"), "{heading}");
+        for title in ["Continue reading", "Recently added", "All books"] {
+            assert!(
+                APP_JS.contains(&format!("\"{title}\"")) || APP_JS.contains(&format!(">{title}<")),
+                "the shelf heading text must be sentence case: {title:?}"
+            );
+        }
+
+        let row = css_block(APP_CSS, ".shelf-row {").expect("`.shelf-row`");
+        assert!(row.contains("scrollbar-width: none"), "{row}");
+        assert!(row.contains("mask-image"), "{row}");
+        assert!(
+            row.contains("scroll-padding-inline: var(--gap)"),
+            "snap must respect the gutter or the first card snaps to x=0: {row}"
+        );
+        assert!(
+            APP_CSS.contains(".shelf-row::-webkit-scrollbar"),
+            "WebKit needs its own scrollbar-hiding rule"
+        );
+    }
+
+    // M4b: Playfair Display Variable ships with the web UI (latin + latin-ext,
+    // normal), so the headings render in the face the desktop uses instead of
+    // falling back to Georgia.
+    #[test]
+    fn playfair_ships_latin_and_latin_ext() {
+        const APP_CSS: &str = include_str!("static/app.css");
+
+        for subset in ["latin", "latinext"] {
+            let prefix = format!("/fonts/playfair-display-{subset}-normal-");
+            let path = web_ui::FONT_ASSETS
+                .iter()
+                .map(|(p, _)| *p)
+                .find(|p| p.starts_with(&prefix))
+                .unwrap_or_else(|| panic!("FONT_ASSETS must carry playfair {subset}"));
+            assert!(
+                web_ui::PUBLIC_SHELL_ASSETS.contains(&path),
+                "{path} must be a public shell asset"
+            );
+            // The face is declared, with the wght axis range and a unicode-range.
+            let face = regex::Regex::new(&format!(
+                r#"@font-face\s*\{{[^}}]*"Playfair Display Variable"[^}}]*{}[^}}]*\}}"#,
+                regex::escape(path)
+            ))
+            .unwrap();
+            let decl = face
+                .find(APP_CSS)
+                .unwrap_or_else(|| panic!("app.css must declare Playfair for {path}"))
+                .as_str();
+            assert!(decl.contains("font-weight: 400 900"), "{decl}");
+            assert!(decl.contains("unicode-range:"), "{decl}");
+        }
+        assert!(
+            !APP_CSS.contains("\"Playfair Display\""),
+            "no stack may lead with the undeclared bare family name"
         );
     }
 
@@ -4872,9 +5046,6 @@ mod tests {
     #[test]
     fn app_css_font_stacks_lead_with_a_declared_face() {
         const APP_CSS: &str = include_str!("static/app.css");
-        // Display face the web UI does not ship yet; its stacks deliberately
-        // fall back to Georgia. Remove from this list when it is self-hosted.
-        const NOT_YET_SHIPPED: &[&str] = &["Playfair Display"];
         // Keywords and generic families name no face, so they can't miss one.
         const NOT_A_FACE: &[&str] = &[
             "inherit",
@@ -4919,9 +5090,7 @@ mod tests {
                     .unwrap()
                     .trim()
                     .trim_matches(['"', '\'']);
-                let exempt = lead.starts_with("var(")
-                    || NOT_A_FACE.contains(&lead)
-                    || NOT_YET_SHIPPED.contains(&lead);
+                let exempt = lead.starts_with("var(") || NOT_A_FACE.contains(&lead);
                 (!exempt && !faces.contains(&lead)).then(|| lead.to_string())
             })
             .collect();

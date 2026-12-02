@@ -83,6 +83,21 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   style. Card text is never smaller than 12px, the quick-action buttons and
   details now also appear when you tab to a card, and the green and amber
   Active/Paused badge colours adapt to dark mode.
+- **Web UI book cards put the cover first, and its headings are serif.** The
+  card box is gone here too: on the library grid and the home shelves each book
+  is just its cover, a little rounded with a soft warm shadow (denser in dark
+  mode) and a fine inner edge, with the title, author and a thin progress line
+  on the page beneath it. The format label came off the grid card (the book
+  page still shows it), and shelf cards gained the author line. On hover, or
+  when you tab to a card, the cover lifts and its shadow deepens; the card
+  itself never moves, so the click target stays put. With Reduce motion on, the
+  shadow still fades but the cover stays put. The home shelves' headings are now
+  sentence case ("Continue reading", "Recently added", "All books") in Playfair
+  Display, which the web UI now ships (no external font download). Each shelf
+  row starts on the same left edge as its heading, fades at its edges instead
+  of cutting off, hides its scrollbar, and leaves room above and below so a
+  lifted cover is not clipped. The grid's columns are a little narrower to
+  match the desktop (more columns on wide windows; phones still get two).
 - **Web UI book page** reserves space for the cover while it loads, so the
   text below no longer jumps down by a whole cover's height.
 - **Web UI menus, popovers and drawers now animate in and out.** The Aa text

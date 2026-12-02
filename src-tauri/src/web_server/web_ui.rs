@@ -49,6 +49,10 @@ const FONT_DMSANS_LATINEXT_NORMAL: &[u8] =
     include_bytes!("static/fonts/dmsans-latinext-normal-a5d38fe99f93.woff2");
 const FONT_DMSANS_LATINEXT_ITALIC: &[u8] =
     include_bytes!("static/fonts/dmsans-latinext-italic-6e646d202280.woff2");
+const FONT_PLAYFAIR_LATIN_NORMAL: &[u8] =
+    include_bytes!("static/fonts/playfair-display-latin-normal-e0c764a8e9e1.woff2");
+const FONT_PLAYFAIR_LATINEXT_NORMAL: &[u8] =
+    include_bytes!("static/fonts/playfair-display-latinext-normal-42898ad49a6b.woff2");
 const FONT_OPENDYSLEXIC_REGULAR: &[u8] =
     include_bytes!("static/fonts/opendyslexic-regular-f007004af3cd.woff2");
 const FONT_OPENDYSLEXIC_BOLD: &[u8] =
@@ -110,6 +114,14 @@ pub(crate) const FONT_ASSETS: &[(&str, &[u8])] = &[
         FONT_DMSANS_LATINEXT_ITALIC,
     ),
     (
+        "/fonts/playfair-display-latin-normal-e0c764a8e9e1.woff2",
+        FONT_PLAYFAIR_LATIN_NORMAL,
+    ),
+    (
+        "/fonts/playfair-display-latinext-normal-42898ad49a6b.woff2",
+        FONT_PLAYFAIR_LATINEXT_NORMAL,
+    ),
+    (
         "/fonts/opendyslexic-regular-f007004af3cd.woff2",
         FONT_OPENDYSLEXIC_REGULAR,
     ),
@@ -159,6 +171,8 @@ pub(crate) const PUBLIC_SHELL_ASSETS: &[&str] = &[
     "/fonts/dmsans-latin-italic-f1a235db5bcb.woff2",
     "/fonts/dmsans-latinext-normal-a5d38fe99f93.woff2",
     "/fonts/dmsans-latinext-italic-6e646d202280.woff2",
+    "/fonts/playfair-display-latin-normal-e0c764a8e9e1.woff2",
+    "/fonts/playfair-display-latinext-normal-42898ad49a6b.woff2",
     "/fonts/opendyslexic-regular-f007004af3cd.woff2",
     "/fonts/opendyslexic-bold-dd9fa9c79911.woff2",
     "/fonts/opendyslexic-italic-eb6a1bacf7e7.woff2",
