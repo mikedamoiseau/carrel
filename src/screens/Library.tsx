@@ -23,7 +23,7 @@ import CollectionsSidebar, {
 } from "../components/CollectionsSidebar";
 import EditBookDialog from "../components/EditBookDialog";
 import BookDetailModal from "../components/BookDetailModal";
-import { runCoverMorph } from "../lib/viewTransition";
+import { findCardCover, findDetailCover, runCoverMorph } from "../lib/viewTransition";
 import KeyboardShortcutsHelp from "../components/KeyboardShortcutsHelp";
 import TagFilter from "../components/TagFilter";
 import { startDrag, endDrag, isDragging, getDraggedCoverSrc, subscribe } from "../lib/dragState";
@@ -101,11 +101,6 @@ function DragGhost({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
-
-/** The cover on the grid card for `id`, when that card is mounted. */
-const cardCover = (id: string) => document.querySelector<HTMLElement>(`[data-book-card="${id}"] [data-cover]`);
-/** The cover in the open detail dialog. */
-const detailCover = () => document.querySelector<HTMLElement>("[data-detail-cover]");
 
 export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   const { t } = useTranslation();
@@ -782,20 +777,28 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   const handleShowBookDetail = useCallback(async (id: string) => {
     latestDetailRequestRef.current = id;
     setDetailLoading(true);
+    // True while the open waits for the browser's next frame: the spinner then
+    // stays up until the dialog replaces it, in that same render.
+    let deferred = false;
     try {
       const found = await invoke<Book>("get_book", { bookId: id });
       if (found && latestDetailRequestRef.current === id) {
         // The cover flies from its card into the dialog (if the card is on screen).
-        runCoverMorph({
-          from: cardCover(id),
-          to: detailCover,
-          update: () => flushSync(() => { setDetailBook(found); setDetailLoading(false); }),
+        deferred = runCoverMorph({
+          from: findCardCover(id),
+          to: findDetailCover,
+          update: () => flushSync(() => {
+            // A newer Info press may have taken over while this waited for its frame.
+            if (latestDetailRequestRef.current !== id) return;
+            setDetailBook(found);
+            setDetailLoading(false);
+          }),
         });
       }
     } catch (err) {
       addToast(friendlyError(err, t), "error");
     } finally {
-      if (latestDetailRequestRef.current === id) setDetailLoading(false);
+      if (!deferred && latestDetailRequestRef.current === id) setDetailLoading(false);
     }
   }, [t, addToast]);
 
@@ -804,9 +807,9 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   const closeDetail = useCallback(() => {
     latestDetailRequestRef.current = null;
     setDetailLoading(false);
-    const card = detailBook ? cardCover(detailBook.id) : null;
+    const card = detailBook ? findCardCover(detailBook.id) : null;
     runCoverMorph({
-      from: card && detailCover(),
+      from: card && findDetailCover(),
       to: () => card,
       update: () => flushSync(() => setDetailBook(null)),
     });
@@ -901,7 +904,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
         setShowShortcuts((prev) => !prev);
       } else if (e.key === "Escape") {
         if (showShortcuts) setShowShortcuts(false);
-        else if (detailBook) setDetailBook(null);
+        else if (detailBook) closeDetail();
         else if (editingBook) setEditingBook(null);
         else if (bulkEditing) setBulkEditing(false);
         else if (highlightSearchOpen) setHighlightSearchOpen(false);
@@ -911,7 +914,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showShortcuts, detailBook, editingBook, bulkEditing, highlightSearchOpen, collectionsOpen, activeSeries, seriesViewMode]);
+  }, [showShortcuts, detailBook, closeDetail, editingBook, bulkEditing, highlightSearchOpen, collectionsOpen, activeSeries, seriesViewMode]);
 
   useEffect(() => {
     let unlistenProgress: (() => void) | undefined;

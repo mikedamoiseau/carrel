@@ -1,32 +1,10 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { COVER_MORPH_ATTR, COVER_MORPH_NAME, isCoverMorphRunning, runCoverMorph } from "./viewTransition";
+import { installViewTransitions, setReducedMotion, uninstallViewTransitions } from "../test/viewTransitions";
 
-type Callback = () => void | Promise<void>;
-
-/** A stand-in for `document.startViewTransition`: like a browser it runs the
- * update callback after the call returns (the old state has been captured by
- * then), and `finished` settles when the test says so. */
-function installViewTransitions() {
-  const transitions: { run: () => Promise<void>; finish: () => void; fail: () => void }[] = [];
-  const start = vi.fn((cb: Callback) => {
-    let finish!: () => void;
-    let fail!: () => void;
-    const finished = new Promise<void>((res, rej) => { finish = res; fail = () => rej(new Error("skipped")); });
-    transitions.push({ run: async () => { await cb(); }, finish, fail });
-    return { ready: finished, finished, updateCallbackDone: finished, skipTransition: () => {} };
-  });
-  Object.defineProperty(document, "startViewTransition", { value: start, configurable: true, writable: true });
-  return { start, transitions };
-}
-
-function setReducedMotion(reduced: boolean) {
-  window.matchMedia = ((q: string) => ({
-    matches: reduced && q.includes("prefers-reduced-motion"), media: q, onchange: null,
-    addEventListener: () => {}, removeEventListener: () => {},
-    addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
-}
+const namedElements = () =>
+  Array.from(document.querySelectorAll<HTMLElement>("*")).filter((e) => e.style.viewTransitionName === COVER_MORPH_NAME);
 
 const el = () => document.body.appendChild(document.createElement("div"));
 const nameOf = (e: HTMLElement) => e.style.viewTransitionName;
@@ -34,7 +12,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => setReducedMotion(false));
 afterEach(() => {
-  delete (document as unknown as Record<string, unknown>).startViewTransition;
+  uninstallViewTransitions();
   document.body.innerHTML = "";
   document.documentElement.removeAttribute(COVER_MORPH_ATTR);
 });
@@ -109,25 +87,39 @@ describe("runCoverMorph", () => {
     expect(isCoverMorphRunning()).toBe(false);
   });
 
-  it("lets a newer morph keep its names when an older one finishes late", async () => {
-    const { transitions } = installViewTransitions();
-    const a = el();
-    const b = el();
-    runCoverMorph({ from: a, to: () => b, update: () => {} });
+  it("a newer morph that skips an older one before its callback has run still has one named element in its new state", async () => {
+    // Browser order: A starts, B starts (which skips A), then A's update
+    // callback still runs, then B's. A skipped transition runs its callback too.
+    const { transitions } = installViewTransitions({ snapshot: namedElements });
+    const aFrom = el();
+    const aTo = el();
+    const bFrom = el();
+    const bTo = el();
+    const updateA = vi.fn();
+    const updateB = vi.fn();
+    runCoverMorph({ from: aFrom, to: () => aTo, update: updateA });
+    runCoverMorph({ from: bFrom, to: () => bTo, update: updateB });
+    expect(transitions[1].old).toEqual([bFrom]);
+
     await transitions[0].run();
-    const c = el();
-    const d = el();
-    runCoverMorph({ from: c, to: () => d, update: () => {} });
     await transitions[1].run();
 
-    transitions[0].finish();
-    await settle();
+    // The skipped morph's state still renders, but it names nothing: with two
+    // names in B's new state the browser aborts B as well.
+    expect(updateA).toHaveBeenCalledTimes(1);
+    expect(updateB).toHaveBeenCalledTimes(1);
+    expect(transitions[1].next).toEqual([bTo]);
+    expect(nameOf(aTo)).toBe("");
 
-    expect(nameOf(d)).toBe(COVER_MORPH_NAME);
+    // The skipped one settles late; the newer morph keeps its name and its flag.
+    transitions[0].fail();
+    await settle();
+    expect(nameOf(bTo)).toBe(COVER_MORPH_NAME);
     expect(isCoverMorphRunning()).toBe(true);
+
     transitions[1].finish();
     await settle();
-    expect(nameOf(d)).toBe("");
+    expect(namedElements()).toEqual([]);
   });
 
   describe("without a morph, the update still runs, once, and nothing is named", () => {

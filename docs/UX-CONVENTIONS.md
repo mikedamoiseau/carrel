@@ -88,9 +88,15 @@ on purpose (and the web UI does its own in `static/app.js`):
   hand: on the source before the old state is captured, moved to the
   destination inside the update, and taken off when the transition finishes.
   The rule is **one element with a given `view-transition-name` at a time**,
-  per state; two make the browser abort the transition. Mark a cover with
-  `data-cover` (cards) or `data-detail-cover` (the dialog) rather than naming it
-  from the markup. A dialog a cover flies into fades in (`MODAL_MORPH_CLASS`)
+  per state; two make the browser abort the transition. The lookup is
+  `findCardCover(id)`: the `<img>` under `[data-cover]` inside the card carrying
+  `data-book-card="<id>"` (the cover image alone flies, not the hovered card's
+  buttons and badges; a placeholder cover flies as the whole `[data-cover]`),
+  and `findDetailCover()` for the dialog's `data-detail-cover`. Only `BookCard`
+  sets `data-book-card`, so `ShelfBookCard` and `SeriesStackCard` never morph
+  and a book shown on a shelf as well never has two named covers. The attribute
+  names are constants in `lib/viewTransition.ts`; use them in TS/TSX (CSS keeps
+  the literal). A dialog a cover flies into fades in (`MODAL_MORPH_CLASS`)
   instead of scaling in: the cover lands where the panel will have settled, and
   a panel still at `scale(0.97)` when that is measured leaves it short.
 
@@ -238,8 +244,10 @@ beneath it.
   image. The shadows are `index.css` tokens with dark-mode values under
   `.dark`; use them as `shadow-(--shadow-cover)`, and the radius as
   `rounded-cover`. Don't copy the numbers. Anything else that is a cover
-  (the series stack, skeletons) uses the same tokens. `data-cover` marks the one element holding the cover
-  image, for view transitions to name later.
+  (the series stack, skeletons) uses the same tokens. `data-cover` marks the one
+  element holding the cover image; only a grid `BookCard` (which also carries
+  `data-book-card`) lets that cover fly into the book's details, see "View
+  transitions".
 - **Hover** lifts the wrapper with the `translate` property (never
   `transform`) and fades a deeper `--shadow-cover-lift` shadow in on its
   `::after` with opacity. The card's button is the `group` and never moves, so

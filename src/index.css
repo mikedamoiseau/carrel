@@ -224,7 +224,7 @@
    it. */
 @supports not (view-transition-name: none) {
   .route-enter {
-    animation: route-enter 0.25s ease both;
+    animation: route-enter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 
@@ -463,6 +463,12 @@ html[data-cover-morph]::view-transition-old(root) {
 html[data-cover-morph]::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+}
+
+/* The flying snapshot is the cover image alone, which is square-cornered
+   inside the card's rounded, clipping frame: round it as the frame does. */
+html[data-cover-morph] [data-cover] > img {
+  border-radius: inherit;
 }
 
 html[data-cover-morph] [data-state="closed"] [data-detail-cover] {

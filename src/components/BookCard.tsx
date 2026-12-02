@@ -7,6 +7,7 @@ import StarRating from "./StarRating";
 import WantToReadToggle from "./WantToReadToggle";
 import CoverFrame, { COVER_REVEAL_CLASS, COVER_REVEAL_STARTING_CLASS } from "./CoverFrame";
 import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { BOOK_CARD_ATTR } from "../lib/viewTransition";
 import { withPresence, type PresenceProps } from "./withPresence";
 
 export interface BookCardData {
@@ -80,7 +81,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
   return (
     <button
       type="button"
-      data-book-card={id}
+      {...{ [BOOK_CARD_ATTR]: id }}
       onClick={onClick}
       aria-pressed={isSelected}
       onMouseEnter={() => setInteractive(true)}

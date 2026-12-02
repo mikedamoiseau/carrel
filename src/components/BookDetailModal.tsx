@@ -15,7 +15,7 @@ import {
   usePresence,
 } from "../hooks/usePresence";
 import type { PresenceProps } from "./withPresence";
-import { isCoverMorphRunning } from "../lib/viewTransition";
+import { DETAIL_COVER_ATTR, isCoverMorphRunning } from "../lib/viewTransition";
 
 interface BookReadingStats {
   totalReadingTimeSecs: number;
@@ -202,13 +202,13 @@ function BookDetailDialog({
         <div className="flex gap-4 p-5">
           {coverSrc ? (
             <img
-              data-detail-cover
+              {...{ [DETAIL_COVER_ATTR]: true }}
               src={coverSrc}
               alt={t("detail.coverAlt", { title: book.title })}
               className="w-[100px] h-[150px] object-cover rounded-lg shadow-sm flex-shrink-0"
             />
           ) : (
-            <div data-detail-cover className="w-[100px] h-[150px] bg-warm-subtle rounded-lg flex items-center justify-center flex-shrink-0">
+            <div {...{ [DETAIL_COVER_ATTR]: true }} className="w-[100px] h-[150px] bg-warm-subtle rounded-lg flex items-center justify-center flex-shrink-0">
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" className="text-ink-muted opacity-50">
                 <path
                   d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20"

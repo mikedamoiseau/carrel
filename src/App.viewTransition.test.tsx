@@ -60,6 +60,7 @@ vi.mock("./hooks/useWhatsNew", () => ({
 
 import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
 import App from "./App";
+import { installViewTransitions, stubViewTransitionHost, uninstallViewTransitions } from "./test/viewTransitions";
 
 const BOOKS = [
   {
@@ -78,38 +79,20 @@ function goTo(path: string) {
 
 const settle = (ms = 20) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 
-interface Snapshot {
-  /** The elements carrying a view-transition-name, with the class each was given. */
-  named: Array<{ el: HTMLElement; name: string; cls: string }>;
-}
+type Named = Array<{ el: HTMLElement; name: string; cls: string }>;
 
-const namedNow = (): Snapshot["named"] =>
+/** The elements carrying a view-transition-name, with the class each was given. */
+const namedNow = (): Named =>
   Array.from(document.querySelectorAll<HTMLElement>("*"))
     // React parks the root at "none" when nothing outside its own boundaries changed.
     .filter((el) => el.style.viewTransitionName && el.style.viewTransitionName !== "none")
     .map((el) => ({ el, name: el.style.viewTransitionName, cls: el.style.viewTransitionClass }));
 
-/** A `document.startViewTransition` that, like a browser, captures the old
- * state when called and runs React's update callback afterwards. */
-function installViewTransitions() {
-  const calls: { old: Snapshot["named"]; next: Snapshot["named"] }[] = [];
-  const start = vi.fn((opts: { update: () => void | Promise<void> } | (() => void)) => {
-    const update = typeof opts === "function" ? opts : opts.update;
-    const rec = { old: namedNow(), next: [] as Snapshot["named"] };
-    calls.push(rec);
-    const done = (async () => {
-      await Promise.resolve();
-      await update();
-      rec.next = namedNow();
-    })();
-    return { ready: done, finished: done, updateCallbackDone: done, skipTransition: () => {}, types: new Set<string>() };
-  });
-  Object.defineProperty(document, "startViewTransition", { value: start, configurable: true, writable: true });
-  // React reads and drives the animations a real browser creates for the transition.
-  Element.prototype.animate = vi.fn(() => ({ cancel() {}, finished: Promise.resolve() })) as unknown as typeof Element.prototype.animate;
-  document.documentElement.getAnimations = () => [];
-  Object.defineProperty(document, "fonts", { value: { status: "loaded", ready: Promise.resolve() }, configurable: true });
-  return { start, calls };
+/** React's own transitions: the update callback runs by itself after the call returns. */
+function installReactTransitions() {
+  stubViewTransitionHost();
+  const { start, transitions } = installViewTransitions<Named>({ snapshot: namedNow, auto: true });
+  return { start, calls: transitions };
 }
 
 beforeEach(() => {
@@ -126,12 +109,12 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  delete (document as unknown as Record<string, unknown>).startViewTransition;
+  uninstallViewTransitions();
 });
 
 describe("Library and Reader crossfade in a view transition", () => {
   it("opening a book runs one view transition: the Library leaves, the Reader enters", async () => {
-    const { start, calls } = installViewTransitions();
+    const { start, calls } = installReactTransitions();
     render(<App />);
     await screen.findAllByTestId("grid-item");
     await settle();
@@ -143,7 +126,8 @@ describe("Library and Reader crossfade in a view transition", () => {
     await settle();
 
     expect(start).toHaveBeenCalledTimes(1);
-    const { old, next } = calls[0];
+    const { old } = calls[0];
+    const next = calls[0].next!;
     const libraryRoot = librarySearch().closest<HTMLElement>("main > *")!;
     // Old state: the Library, about to be hidden, is named and given the "leaving" class.
     expect(old.map((n) => n.el)).toContain(libraryRoot);
@@ -156,7 +140,7 @@ describe("Library and Reader crossfade in a view transition", () => {
   });
 
   it("coming back reverses it: the Reader leaves, the Library enters, and nothing keeps a name afterwards", async () => {
-    const { start, calls } = installViewTransitions();
+    const { start, calls } = installReactTransitions();
     render(<App />);
     await screen.findAllByTestId("grid-item");
     goTo("/reader/b1");
@@ -169,7 +153,8 @@ describe("Library and Reader crossfade in a view transition", () => {
     await settle();
 
     expect(start).toHaveBeenCalledTimes(1);
-    const { old, next } = calls[0];
+    const { old } = calls[0];
+    const next = calls[0].next!;
     expect(old.map((n) => n.cls)).toContain("vt-route-out");
     expect(next.map((n) => n.cls)).toContain("vt-route-in");
     expect(librarySearch()).toBeVisible();
@@ -179,7 +164,7 @@ describe("Library and Reader crossfade in a view transition", () => {
   });
 
   it("does not start a view transition for a change inside the Library", async () => {
-    const { start } = installViewTransitions();
+    const { start } = installReactTransitions();
     render(<App />);
     await screen.findAllByTestId("grid-item");
     await settle();

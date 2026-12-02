@@ -18,12 +18,38 @@ export const COVER_MORPH_NAME = "cover-morph";
 /** Set on `<html>` while a cover morph runs, so `index.css` can scope its rules. */
 export const COVER_MORPH_ATTR = "data-cover-morph";
 
-export function prefersReducedMotion(): boolean {
+/** On a grid card's button: which book the card shows. Only `BookCard` sets it. */
+export const BOOK_CARD_ATTR = "data-book-card";
+
+/** On the element of a card (`CoverFrame`) that holds its cover image. */
+export const COVER_ATTR = "data-cover";
+
+/** On the cover in the detail dialog. */
+export const DETAIL_COVER_ATTR = "data-detail-cover";
+
+/**
+ * The cover on the grid card for `id`, when that card is mounted (the grid is
+ * virtualised, so it may not be). What flies is the cover image alone, not the
+ * hovered card's overlay chrome (buttons, badges, gradient); a cover with no
+ * image (the placeholder) flies as the whole `COVER_ATTR` element. Shelf cards
+ * and series stacks carry no `BOOK_CARD_ATTR`, so they never morph.
+ */
+export function findCardCover(id: string): HTMLElement | null {
+  const frame = `[${BOOK_CARD_ATTR}="${id.replace(/["\\]/g, "\\$&")}"] [${COVER_ATTR}]`;
+  return document.querySelector<HTMLElement>(`${frame} > img`) ?? document.querySelector<HTMLElement>(frame);
+}
+
+/** The cover in the open detail dialog, if there is one. */
+export function findDetailCover(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[${DETAIL_COVER_ATTR}]`);
+}
+
+function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 }
 
 /** True when this webview can run a same-document view transition and the user has not asked for less motion. */
-export function canMorphCovers(): boolean {
+function canMorphCovers(): boolean {
   return typeof document !== "undefined" && typeof document.startViewTransition === "function" && !prefersReducedMotion();
 }
 
@@ -62,11 +88,14 @@ interface CoverMorph {
  * Run `update` inside a view transition that carries `from`'s cover to `to()`.
  * Falls back to a plain `update()` when view transitions are missing, the user
  * prefers reduced motion, there is no source cover, or the browser throws.
+ *
+ * Returns true when `update` was handed to the browser and has not run yet (it
+ * runs after the next frame is captured), false when it has already run.
  */
-export function runCoverMorph({ from, to, update }: CoverMorph): void {
+export function runCoverMorph({ from, to, update }: CoverMorph): boolean {
   if (!from || !canMorphCovers()) {
     update();
-    return;
+    return false;
   }
   const mine = ++generation;
   clearNames();
@@ -75,6 +104,13 @@ export function runCoverMorph({ from, to, update }: CoverMorph): void {
   let transition: ViewTransition;
   try {
     transition = document.startViewTransition(() => {
+      // A browser runs the callback of a transition that a newer one has
+      // skipped as well. Its state still has to render, but naming anything now
+      // would put a second `cover-morph` into the newer transition's capture.
+      if (mine !== generation) {
+        update();
+        return;
+      }
       // The new state must not carry the name on the old element too.
       from.style.viewTransitionName = "";
       named.delete(from);
@@ -84,7 +120,7 @@ export function runCoverMorph({ from, to, update }: CoverMorph): void {
   } catch {
     clearNames();
     update();
-    return;
+    return false;
   }
   const finish = () => {
     if (mine === generation) clearNames();
@@ -92,4 +128,5 @@ export function runCoverMorph({ from, to, update }: CoverMorph): void {
   // A skipped transition rejects `ready` with an AbortError, which is expected.
   transition.ready.catch(() => {});
   transition.finished.then(finish, finish);
+  return true;
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { COVER_MORPH_ATTR, COVER_MORPH_NAME } from "./viewTransition";
+import { COVER_ATTR, COVER_MORPH_ATTR, COVER_MORPH_NAME, DETAIL_COVER_ATTR } from "./viewTransition";
 
 // The view-transition rules live in index.css, where jsdom cannot run them, so
 // these pin what a browser would have to be doing.
@@ -42,6 +42,22 @@ describe("view-transition CSS", () => {
   it("keeps the arriving screen fading in over the leaving one, which stays put", () => {
     expect(css).toMatch(/::view-transition-old\(\.vt-route-out\)\s*\{[^}]*animation:\s*none/);
     expect(css).toMatch(/::view-transition-new\(\.vt-route-in\)\s*\{[^}]*animation-duration/);
+  });
+
+  it("styles the markers the helper looks for (the CSS keeps the literal attribute names)", () => {
+    expect(css).toContain(`html[${COVER_MORPH_ATTR}] [${COVER_ATTR}] > img`);
+    expect(css).toContain(`html[${COVER_MORPH_ATTR}] [data-state="closed"] [${DETAIL_COVER_ATTR}]`);
+  });
+
+  it("gives the route-enter fallback an existing token duration and the house ease-out", () => {
+    const tokenDurations = new Set(
+      [...css.matchAll(/--animate-[\w-]+:\s*[\w-]+\s+([\d.]+)s\b/g)].map((m) => m[1]),
+    );
+    const fallback = block(/@supports not \(view-transition-name: none\)\s*\{/);
+    const m = /animation:\s*route-enter\s+([\d.]+)s\s+(cubic-bezier\([^)]*\)|\w+)/.exec(fallback);
+    expect(m, "route-enter animation shorthand not found").not.toBeNull();
+    expect(tokenDurations, `${m![1]}s is not an existing keyframe duration`).toContain(m![1]);
+    expect(m![2]).toBe("cubic-bezier(0.22, 1, 0.36, 1)");
   });
 
   it("uses only durations the --animate-* tokens already use (docs/UX-CONVENTIONS.md)", () => {

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { COVER_ATTR } from "../lib/viewTransition";
 
 /** Hidden until the card is hovered or has keyboard focus: the button itself
  * (`group-focus-visible`) or a control inside it (`:has(:focus-visible)`, which
@@ -28,8 +29,9 @@ interface CoverFrameProps {
  * and only under `motion-safe`) while a deeper shadow fades in on its `::after`
  * via opacity. The ancestor itself never moves, so its hit target stays put.
  *
- * `data-cover` marks the single element holding the cover image, so a view
- * transition can name it later.
+ * `data-cover` (`COVER_ATTR`) marks the single element holding the cover image.
+ * `lib/viewTransition.ts` finds a grid card's cover through it when the cover
+ * flies into the book's details.
  */
 export default function CoverFrame({ children, className = "" }: CoverFrameProps) {
   return (
@@ -38,7 +40,7 @@ export default function CoverFrame({ children, className = "" }: CoverFrameProps
       className="relative isolate transition-[translate] duration-200 motion-safe:group-hover:-translate-y-1 motion-safe:group-focus-visible:-translate-y-1 motion-safe:group-has-[:focus-visible]:-translate-y-1 after:content-[''] after:absolute after:inset-0 after:-z-10 after:rounded-cover after:shadow-(--shadow-cover-lift) after:opacity-0 after:pointer-events-none after:transition-opacity after:duration-200 group-hover:after:opacity-100 group-focus-visible:after:opacity-100 group-has-[:focus-visible]:after:opacity-100"
     >
       <div
-        data-cover
+        {...{ [COVER_ATTR]: true }}
         className={`relative aspect-[2/3] rounded-cover overflow-hidden bg-warm-subtle shadow-(--shadow-cover) ${className}`}
       >
         {children}

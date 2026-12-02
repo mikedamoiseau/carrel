@@ -25,6 +25,10 @@ import Library from "./screens/Library";
 import ReaderSkeleton from "./components/ReaderSkeleton";
 import ReaderErrorBoundary from "./components/ReaderErrorBoundary";
 
+// Library and Reader: the arriving screen fades in over the leaving one
+// (classes styled in index.css), and nothing else inside them animates.
+const ROUTE_TRANSITION = { default: "none", enter: "vt-route-in", exit: "vt-route-out" } as const;
+
 interface ProfileSummary {
   name: string;
   is_active: boolean;
@@ -299,7 +303,7 @@ function AppShell() {
             drag-drop import in the reader) and re-run on return. The key still
             remounts it on a profile switch, which must reload from scratch. */}
         <Activity mode={inReader ? "hidden" : "visible"}>
-          <ViewTransition default="none" enter="vt-route-in" exit="vt-route-out">
+          <ViewTransition {...ROUTE_TRANSITION}>
             <Library key={profileKey} catalogImportedBookIds={catalogImportedBookIds} />
           </ViewTransition>
         </Activity>
@@ -311,7 +315,7 @@ function AppShell() {
           <Route
             path="/reader/:bookId"
             element={
-              <ViewTransition default="none" enter="vt-route-in" exit="vt-route-out">
+              <ViewTransition {...ROUTE_TRANSITION}>
                 <div className="h-full route-enter">
                   <ReaderErrorBoundary>
                     <Suspense fallback={<ReaderSkeleton />}>
