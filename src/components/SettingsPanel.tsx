@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { listen } from "@tauri-apps/api/event";
 import { open as openFilePicker } from "@tauri-apps/plugin-dialog";
+import { notifyLibraryChanged } from "../lib/libraryChanges";
 import { useTranslation } from "react-i18next";
 import { useTheme, MIN_FONT_SIZE, MAX_FONT_SIZE, type ColorTokens } from "../context/ThemeContext";
 import { friendlyError } from "../lib/errors";
@@ -1087,7 +1088,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
       setBackupMessage(t("settings.importedBooks", { count }));
       // Tell the Library screen to re-fetch — restore writes books,
       // collections, and tags directly to the DB.
-      window.dispatchEvent(new Event("carrel-library-changed"));
+      notifyLibraryChanged();
       setRestoreConfirmPath(null);
       setRestoreModalOpen(false);
     } catch (err) {

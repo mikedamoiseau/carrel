@@ -277,6 +277,8 @@ Series data comes from book file metadata (EPUB/CBZ). You can also set or edit s
 
 Click any book card to open it. If you've read it before, Carrel picks up where you left off — same chapter (or page), same scroll position.
 
+Going back to the library is instant and returns you to where you were: the same scroll position, search, filters and collection. Your reading progress updates as you arrive.
+
 ![Reader view](../screenshots/10-reader-epub.png)
 
 ### EPUB reading

@@ -60,8 +60,10 @@ vi.mock("./hooks/useWhatsNew", () => ({
   }),
 }));
 
+import { StrictMode } from "react";
 import { render, screen, cleanup, act, fireEvent, waitFor } from "@testing-library/react";
 import App from "./App";
+import { notifyLibraryChanged } from "./lib/libraryChanges";
 
 const BOOKS = [
   {
@@ -122,22 +124,90 @@ describe("Library stays alive while the reader is open", () => {
     goTo("/reader/b1");
     await screen.findByTestId("reader");
 
-    // Coming back: hold every library reload pending so any blanking or
+    // Coming back: hold every library call pending so any blanking or
     // skeleton is observable instead of racing a quick refetch.
-    const pendingGrid = deferred<unknown>();
-    ipc.get_library_grid = () => pendingGrid.promise;
+    const pending = deferred<unknown>();
+    ipc.get_library_grid = () => pending.promise;
+    ipc.get_all_reading_progress = () => pending.promise;
     goTo("/");
 
     // Same DOM node (not a remount) still holding what was typed ...
     expect(librarySearch()).toBe(input);
     expect(input.value).toBe("dune");
-    // ... the grid is on screen right now, not after the reload ...
+    // ... the grid is on screen right now ...
     expect(screen.getAllByTestId("grid-item").map((n) => n.textContent)).toEqual(["Dune"]);
     // ... and the skeleton never appears, even after the 150ms grace.
     await settle(250);
     expect(document.querySelector(".animate-shimmer")).toBeNull();
     expect(screen.getAllByTestId("grid-item")).toHaveLength(1);
-    pendingGrid.resolve(BOOKS);
+    pending.resolve([]);
+  });
+
+  it("refreshes only reading progress on return to All books, not the books themselves", async () => {
+    render(<App />);
+    await screen.findAllByTestId("grid-item");
+    await settle();
+
+    goTo("/reader/b1");
+    await screen.findByTestId("reader");
+    const mark = issued.length;
+    goTo("/");
+    await settle();
+
+    const after = issued.slice(mark).map((c) => c.cmd);
+    expect(after).toContain("get_all_reading_progress");
+    // Reading cannot change any of these; re-fetching the books would re-render
+    // every card just as the Library reappears.
+    for (const cmd of ["get_library_grid", "get_collections", "get_all_tags", "get_all_book_tags"]) {
+      expect(after).not.toContain(cmd);
+    }
+  });
+
+  it("reloads on return when the library was changed while reading", async () => {
+    render(<App />);
+    await screen.findAllByTestId("grid-item");
+    await settle();
+
+    goTo("/reader/b1");
+    await screen.findByTestId("reader");
+    // e.g. a backup restored from Settings opened in the reader, or the reader
+    // removing a book whose file is missing.
+    ipc.get_library_grid = () => Promise.resolve([BOOKS[1]]);
+    act(() => notifyLibraryChanged());
+    const mark = issued.length;
+    goTo("/");
+
+    await waitFor(() =>
+      expect(screen.getAllByTestId("grid-item").map((n) => n.textContent)).toEqual(["Emma"]),
+    );
+    await settle();
+    // Once, not again for every effect that re-runs on show.
+    expect(issued.slice(mark).filter((c) => c.cmd === "get_library_grid")).toHaveLength(1);
+  });
+
+  it("reloads when the library is changed while it is showing", async () => {
+    render(<App />);
+    await screen.findAllByTestId("grid-item");
+    await settle();
+
+    ipc.get_library_grid = () => Promise.resolve([BOOKS[1]]);
+    act(() => notifyLibraryChanged());
+
+    await waitFor(() =>
+      expect(screen.getAllByTestId("grid-item").map((n) => n.textContent)).toEqual(["Emma"]),
+    );
+  });
+
+  it("loads the library once under StrictMode, whose extra effect run is not a return from the reader", async () => {
+    render(<StrictMode><App /></StrictMode>);
+    await screen.findAllByTestId("grid-item");
+    await settle();
+
+    const cmds = issued.map((c) => c.cmd);
+    expect(cmds.filter((c) => c === "get_library_grid")).toHaveLength(1);
+    // A return-style progress refresh before the books arrive would compute
+    // every percentage against an empty book list.
+    expect(cmds.filter((c) => c === "get_all_reading_progress")).toHaveLength(1);
   });
 
   it("hides the Library while the reader shows, and the reader keeps its entrance animation", async () => {

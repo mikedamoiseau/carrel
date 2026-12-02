@@ -21,6 +21,7 @@ import BookDetailModal from "../components/BookDetailModal";
 import KeyboardShortcutsHelp from "../components/KeyboardShortcutsHelp";
 import TagFilter from "../components/TagFilter";
 import { startDrag, endDrag, isDragging, getDraggedCoverSrc, subscribe } from "../lib/dragState";
+import { getLibraryChangeCount, subscribeLibraryChanges } from "../lib/libraryChanges";
 import { friendlyError } from "../lib/errors";
 import { pickSupportedOpdsLink, getReadingStatus, providerDisplayName, hasActiveLibraryFilters, computeTagBookCounts } from "../lib/utils";
 import { FALLBACK_FORMATS, getSupportedFormats, useSupportedFormats } from "../lib/supportedFormats";
@@ -298,6 +299,31 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   // Keep a stable ref to activeCollectionId for use in callbacks
   const activeCollectionIdRef = useRef(activeCollectionId);
   activeCollectionIdRef.current = activeCollectionId;
+  // Latest books and load state, for the refresh when the Library is shown
+  // again after the reader (an effect that must not re-run when they change).
+  const booksRef = useRef(books);
+  booksRef.current = books;
+  const loadedRef = useRef(loaded);
+  loadedRef.current = loaded;
+
+  // Batch-load all reading progress in a single IPC call
+  const loadProgress = useCallback(async (library: BookGridItem[]) => {
+    const chaptersMap = Object.fromEntries(library.map((b) => [b.id, b.total_chapters]));
+    try {
+      const allProgress = await invoke<ReadingProgress[]>("get_all_reading_progress");
+      const pMap: Record<string, number> = {};
+      const lrMap: Record<string, number> = {};
+      for (const prog of allProgress) {
+        const total = chaptersMap[prog.book_id] ?? 0;
+        pMap[prog.book_id] = total > 0 ? Math.round(((prog.chapter_index + 1) / total) * 100) : 0;
+        lrMap[prog.book_id] = prog.last_read_at;
+      }
+      setProgressMap(pMap);
+      setLastReadMap(lrMap);
+    } catch {
+      addToast(t("library.progressLoadError", { defaultValue: "Could not load reading progress" }), "error");
+    }
+  }, []);
 
   const loadBooks = useCallback(async (collectionId: string | null = activeCollectionIdRef.current) => {
     try {
@@ -311,29 +337,11 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
       // First paint needs only the books; the rest fills in as it arrives.
       setLoaded(true);
 
-      const chaptersMap = Object.fromEntries(library.map((b) => [b.id, b.total_chapters]));
-
       // Progress, tags and series are independent, so they run side by side and
       // each lands as soon as it resolves. None of them can reject (each
       // handles its own failure), so the Promise.all only joins them.
       await Promise.all([
-        // Batch-load all reading progress in a single IPC call
-        (async () => {
-          try {
-            const allProgress = await invoke<ReadingProgress[]>("get_all_reading_progress");
-            const pMap: Record<string, number> = {};
-            const lrMap: Record<string, number> = {};
-            for (const prog of allProgress) {
-              const total = chaptersMap[prog.book_id] ?? 0;
-              pMap[prog.book_id] = total > 0 ? Math.round(((prog.chapter_index + 1) / total) * 100) : 0;
-              lrMap[prog.book_id] = prog.last_read_at;
-            }
-            setProgressMap(pMap);
-            setLastReadMap(lrMap);
-          } catch {
-            addToast(t("library.progressLoadError", { defaultValue: "Could not load reading progress" }), "error");
-          }
-        })(),
+        loadProgress(library),
         // Load tags for filtering
         (async () => {
           try {
@@ -404,32 +412,47 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
     }
   }, []);
 
-  // Runs on mount and again each time the Library is shown after being hidden
-  // behind the reader (effects re-run when an <Activity> becomes visible), so
-  // it doubles as the background refresh for what reading changed. It reads
-  // the active collection from the ref: on first mount that is null (all
-  // books), and on a re-show it keeps the collection the user was in. `loaded`
-  // is already true then, so nothing flips back to the skeleton.
+  // Runs on mount, and again each time the Library is shown after being hidden
+  // behind the reader (effects re-run when an <Activity> becomes visible;
+  // StrictMode also re-runs it once on mount in development). Only the first
+  // run loads everything. A return refreshes only what reading changes:
+  // progress and last-read times, plus the active collection's books, since a
+  // smart collection can match on reading progress. Re-fetching every book
+  // would hand the grid a new array and re-render each card just as the
+  // Library reappears. Recently read refreshes through its own effect below,
+  // which re-runs on show too; writes made elsewhere arrive through
+  // `libraryChanges`.
+  const initialLoadStartedRef = useRef(false);
   useEffect(() => {
+    if (initialLoadStartedRef.current) {
+      if (!loadedRef.current) return; // the initial load fetches progress itself
+      const collectionId = activeCollectionIdRef.current;
+      if (collectionId) loadBooks(collectionId);
+      else loadProgress(booksRef.current);
+      return;
+    }
+    initialLoadStartedRef.current = true;
+    loadCollections();
+    loadBooks(null);
+    loadRecentlyRead();
+    loadSeries();
+  }, [loadCollections, loadBooks, loadProgress, loadRecentlyRead, loadSeries]);
+
+  // Reload everything when the library was changed behind this screen's back:
+  // a backup restore from Settings writes books, collections and tags straight
+  // to the DB, and the reader can remove a book whose file is missing. Both
+  // can happen while the Library is hidden behind the reader; the count is
+  // read again when it is shown, so such a change still reloads it, once.
+  const libraryChanges = useSyncExternalStore(subscribeLibraryChanges, getLibraryChangeCount);
+  const seenLibraryChangesRef = useRef(libraryChanges);
+  useEffect(() => {
+    if (seenLibraryChangesRef.current === libraryChanges) return;
+    seenLibraryChangesRef.current = libraryChanges;
     loadCollections();
     loadBooks(activeCollectionIdRef.current);
     loadRecentlyRead();
     loadSeries();
-  }, [loadCollections, loadBooks, loadRecentlyRead, loadSeries]);
-
-  // Reload the library when a backup is restored from SettingsPanel — it
-  // writes books, collections, and tags straight to the DB, so the grid
-  // must re-fetch to reflect them.
-  useEffect(() => {
-    const handler = () => {
-      loadCollections();
-      loadBooks(activeCollectionIdRef.current);
-      loadRecentlyRead();
-      loadSeries();
-    };
-    window.addEventListener("carrel-library-changed", handler);
-    return () => window.removeEventListener("carrel-library-changed", handler);
-  }, [loadCollections, loadBooks, loadRecentlyRead, loadSeries]);
+  }, [libraryChanges, loadCollections, loadBooks, loadRecentlyRead, loadSeries]);
 
   // Re-fetch recently read when toggled on
   useEffect(() => {

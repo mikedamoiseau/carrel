@@ -58,6 +58,7 @@ import {
   isComicExtractProgressVisible,
 } from "../lib/comicExtractProgress";
 import { resolveJumpTokenGate } from "../lib/jumpTokenGate";
+import { notifyLibraryChanged } from "../lib/libraryChanges";
 
 // ---- Types matching Rust backend ----
 
@@ -2236,6 +2237,8 @@ export default function ReaderPane({
           } catch {
             // Already gone or other error — navigate away regardless
           }
+          // The Library stays mounted behind the reader; tell it to re-fetch.
+          notifyLibraryChanged();
           navigate("/");
         }}
       />
