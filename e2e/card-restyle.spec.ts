@@ -82,6 +82,26 @@ test.describe("M4b — covers are the object", () => {
     });
   }
 
+  // The loading skeleton must lay out like the grid it stands in for, or the
+  // page jumps from one column count to another when the books arrive. Holding
+  // the books request keeps the skeleton on screen.
+  for (const [width, columns] of [
+    [320, 2],
+    [390, 2],
+    [700, 4],
+  ] as const) {
+    test(`the loading skeleton has ${columns} columns at ${width}px, like the grid`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 780 });
+      await page.route("**/api/books?*", () => {}); // never answered
+      await page.goto("/");
+      await page.locator(".skeleton-grid .skeleton-card").first().waitFor();
+      const xs = await page
+        .locator(".skeleton-grid .skeleton-card")
+        .evaluateAll((els) => els.slice(0, 8).map((e) => Math.round(e.getBoundingClientRect().x)));
+      expect(new Set(xs).size).toBe(columns);
+    });
+  }
+
   test("shelf headings are Playfair, sentence case, and the face actually loads", async ({ page }) => {
     await openHome(page);
     const h = page.locator(".shelf-heading").first();
@@ -127,21 +147,40 @@ test.describe("M4b — covers are the object", () => {
     expect(card.x).toBeCloseTo(gutter, 0);
   });
 
-  test("the shelf rail hides its scrollbar and fades its edges", async ({ page }) => {
+  test("the shelf rail hides its scrollbar and fades its edges, wider at the trailing end", async ({ page }) => {
     await openHome(page);
     const s = await page.locator(".shelf-row").first().evaluate((el) => {
       const cs = getComputedStyle(el);
+      const mask = cs.maskImage || cs.webkitMaskImage;
       return {
         scrollbarWidth: cs.scrollbarWidth,
-        mask: cs.maskImage || cs.webkitMaskImage,
+        mask,
         scrolls: el.scrollWidth > el.clientWidth,
         barTakesRoom: el.offsetHeight - el.clientHeight,
+        paddingRight: parseFloat(cs.paddingRight),
       };
     });
     expect(s.scrolls).toBe(true); // 12 continue-reading books overflow the rail
     expect(s.scrollbarWidth).toBe("none");
     expect(s.barTakesRoom).toBe(0);
     expect(s.mask).toContain("linear-gradient");
+    // Leading fade ends at the first opaque stop, trailing fade starts at the
+    // `calc(100% - Npx)` stop.
+    const leading = Number(/rgb\(0, 0, 0\) (\d+(?:\.\d+)?)px/.exec(s.mask)?.[1]);
+    const trailing = Number(/calc\(100% - (\d+(?:\.\d+)?)px\)/.exec(s.mask)?.[1]);
+    expect(leading).toBe(16); // the gutter: at rest the first card is not dimmed
+    expect(trailing).toBeGreaterThanOrEqual(40); // a visible cue that the rail scrolls
+    expect(trailing).toBeGreaterThan(leading);
+    // The end padding clears the trailing fade, so the last card is not dimmed
+    // when scrolled all the way to the end.
+    expect(s.paddingRight).toBeGreaterThanOrEqual(trailing);
+    const clear = await page.locator(".shelf-row").first().evaluate((row) => {
+      row.scrollLeft = row.scrollWidth;
+      const rowRight = row.getBoundingClientRect().right;
+      const cards = row.querySelectorAll(".shelf-card");
+      return rowRight - cards[cards.length - 1].getBoundingClientRect().right;
+    });
+    expect(clear).toBeGreaterThanOrEqual(trailing - 0.5);
   });
 
   test("shelf cards show the title and the author under the cover", async ({ page }) => {
@@ -205,14 +244,15 @@ test.describe("M4b — hover lifts the cover, never the card", () => {
     expect((await box(page, ".shelf-card")).y - rowTop).toBeGreaterThanOrEqual(8);
   });
 
-  test("reduced motion: the cover does not lift, the shadow still fades in", async ({ page }) => {
+  test("reduced motion: the cover does not lift, the deeper shadow still appears", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openHome(page);
     const card = page.locator(".grid .card").first();
     await card.scrollIntoViewIfNeeded();
     const before = await box(page, ".grid .card .cover-lift");
     await card.hover();
-    // The shadow still fades (opacity is kept) ...
+    // The deeper shadow still appears (it snaps: Reduce motion cuts the fade
+    // too, so only the end value is asserted, not a transition) ...
     await expect
       .poll(() => card.evaluate((c) => getComputedStyle(c.querySelector(".cover-lift")!, "::after").opacity))
       .toBe("1");

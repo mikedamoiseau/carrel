@@ -2004,7 +2004,7 @@
     // vanish for the many libraries that have neither). The collection/series
     // dropdowns only appear when there's something to put in them.
     bar.innerHTML = `
-      <button type="button" class="filter-reset" id="filter-reset-btn">All Books</button>
+      <button type="button" class="filter-reset" id="filter-reset-btn">All books</button>
       <button type="button" class="filter-want-toggle" id="filter-want-btn" aria-pressed="false">🔖 Want to read</button>
       ${cachedCollections.length > 0 ? filterDropdownHtml("collection", "Collections") : ""}
       ${cachedSeries.length > 0 ? filterDropdownHtml("series", "Series") : ""}

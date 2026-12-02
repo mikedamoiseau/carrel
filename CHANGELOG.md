@@ -91,13 +91,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   page still shows it), and shelf cards gained the author line. On hover, or
   when you tab to a card, the cover lifts and its shadow deepens; the card
   itself never moves, so the click target stays put. With Reduce motion on, the
-  shadow still fades but the cover stays put. The home shelves' headings are now
-  sentence case ("Continue reading", "Recently added", "All books") in Playfair
+  cover stays put and its deeper shadow simply appears, without movement. The
+  home shelves' headings are now sentence case ("Continue reading", "Recently added", "All books") in Playfair
   Display, which the web UI now ships (no external font download). Each shelf
-  row starts on the same left edge as its heading, fades at its edges instead
-  of cutting off, hides its scrollbar, and leaves room above and below so a
-  lifted cover is not clipped. The grid's columns are a little narrower to
-  match the desktop (more columns on wide windows; phones still get two).
+  row starts on the same left edge as its heading, fades out toward its right
+  edge (a cue that it scrolls, since its scrollbar is now hidden), and leaves
+  room above and below so a lifted cover is not clipped. The "All Books" filter
+  button is now "All books" to match. The grid's columns are a little narrower
+  to match the desktop (more columns on wide windows; phones still get two).
 - **Web UI book page** reserves space for the cover while it loads, so the
   text below no longer jumps down by a whole cover's height.
 - **Web UI menus, popovers and drawers now animate in and out.** The Aa text

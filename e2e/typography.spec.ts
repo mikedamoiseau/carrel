@@ -134,6 +134,11 @@ async function openLongChapterMidScroll(page: Page) {
   await page.locator("#reader-stage").focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#reader-content")).toContainText("chapter one", { timeout: 10_000 });
+  // Let the reader finish its own chapter-open scroll restore (a rAF that sets
+  // scrollTop) before scrolling. A web font still loading (Playfair, for the
+  // chapter heading) can push that frame past our scroll, which it then resets
+  // to 0 — observed as ~1 in 2 runs under load once Playfair shipped.
+  await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
   await page.locator("#reader-stage").evaluate((s) => {
     s.scrollTop = Math.round((s.scrollHeight - s.clientHeight) / 2);
   });

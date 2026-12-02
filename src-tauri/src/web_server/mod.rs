@@ -1019,6 +1019,36 @@ mod tests {
         None
     }
 
+    /// Every rule in `css` as (selector parts, body), comments stripped and
+    /// rules nested in `@media` included. `css_block` only finds the *first*
+    /// rule for a header and misses grouped selectors (`.card, .x {`), so a
+    /// second or grouped rule slipped past guards built on it; guards about a
+    /// class as a whole read this instead.
+    fn css_rules(css: &str) -> Vec<(Vec<String>, String)> {
+        let comments = regex::Regex::new(r"(?s)/\*.*?\*/").unwrap();
+        let stripped = comments.replace_all(css, "");
+        let rule = regex::Regex::new(r"([^{}]+)\{([^{}]*)\}").unwrap();
+        rule.captures_iter(&stripped)
+            .map(|c| {
+                let parts = c[1].split(',').map(|p| p.trim().to_string()).collect();
+                (parts, c[2].to_string())
+            })
+            .collect()
+    }
+
+    /// True for a selector that styles the card element itself (`.card`,
+    /// `.shelf-card`, with or without pseudo-classes such as `:active`), not
+    /// a descendant of it.
+    fn selects_card_itself(selector: &str) -> bool {
+        let re = regex::Regex::new(r"^\.(card|shelf-card)(:[\w-]+(\([^)]*\))?)*$").unwrap();
+        re.is_match(selector)
+    }
+
+    /// A `:hover` rule on a card (itself or a descendant).
+    fn is_card_hover_selector(selector: &str) -> bool {
+        selector.starts_with(".card:hover") || selector.starts_with(".shelf-card:hover")
+    }
+
     #[test]
     fn test_get_local_ip() {
         // Should return Some on machines with network access
@@ -4795,21 +4825,21 @@ mod tests {
         // moves). Require every `:hover` rule that targets a card or its cover to
         // sit inside that gate, so a stray ungated one (which would re-latch on
         // touch) fails loudly rather than slipping through a file-wide `contains`.
-        // One rule per line in this file, so a line scan is exact.
-        let is_card_hover = |l: &&str| {
-            l.contains(":hover")
-                && (l.contains(".card") || l.contains(".shelf-card"))
-                && l.contains('{')
+        let hover_rules = |css: &str| {
+            css_rules(css)
+                .into_iter()
+                .filter(|(sels, _)| sels.iter().any(|s| is_card_hover_selector(s)))
+                .count()
         };
-        let total = APP_CSS.lines().filter(is_card_hover).count();
-        let gated = gate.lines().filter(is_card_hover).count();
+        let total = hover_rules(APP_CSS);
+        let gated = hover_rules(gate);
         assert!(
             total > 0 && total == gated,
             "every card :hover rule must be inside the hover+fine-pointer gate \
              so it never sticks after a touch tap — found {total} total, {gated} gated (Item D)"
         );
         assert!(
-            gate.contains("translate: 0 var(--cover-lift)"),
+            gate.contains("translate: 0 var(--cover-lift-y)"),
             "the gated hover must lift the cover with the `translate` property (M4b)"
         );
     }
@@ -4822,31 +4852,33 @@ mod tests {
     fn card_hover_never_animates_transform() {
         const APP_CSS: &str = include_str!("static/app.css");
 
-        for header in [".card {", ".shelf-card {", ".cover-lift {"] {
-            let block = css_block(APP_CSS, header)
-                .unwrap_or_else(|| panic!("app.css must define `{header}`"));
-            assert!(
-                !block.contains("transform"),
-                "`{header}` must not animate or set transform: {block}"
-            );
+        // Every rule that styles the card itself or the lift wrapper, wherever it
+        // sits and however it is grouped: none may set or animate `transform`.
+        let mut seen_hover = 0;
+        let mut seen_card = 0;
+        for (sels, body) in css_rules(APP_CSS) {
+            let on_card = sels.iter().any(|s| selects_card_itself(s));
+            let on_lift = sels.iter().any(|s| s.contains(".cover-lift"));
+            if on_card || on_lift {
+                seen_card += 1;
+                assert!(
+                    !body.contains("transform"),
+                    "{sels:?} must not set or animate transform: {body}"
+                );
+            }
+            if sels.iter().any(|s| is_card_hover_selector(s)) {
+                seen_hover += 1;
+                assert!(
+                    sels.iter().all(|s| s.contains(".cover-lift")),
+                    "a card :hover rule must act on the inner cover, never the card itself: {sels:?}"
+                );
+            }
         }
-        let mut seen = 0;
-        for line in APP_CSS.lines().filter(|l| {
-            l.contains(":hover")
-                && (l.contains(".card") || l.contains(".shelf-card"))
-                && l.contains('{')
-        }) {
-            seen += 1;
-            assert!(
-                !line.contains("transform"),
-                "a card :hover rule must not set transform: {line}"
-            );
-            let selector = line.split('{').next().unwrap();
-            assert!(
-                selector.contains(".cover-lift"),
-                "a card :hover rule must act on the inner cover, never the card itself: {line}"
-            );
-        }
+        assert!(
+            seen_card > 0,
+            "app.css must style the card and its cover wrapper"
+        );
+        let seen = seen_hover;
         assert!(seen > 0, "app.css must have a card :hover rule");
     }
 
@@ -4858,16 +4890,21 @@ mod tests {
         const APP_CSS: &str = include_str!("static/app.css");
         const APP_JS: &str = include_str!("static/app.js");
 
-        for header in [".card {", ".shelf-card {"] {
-            let block = css_block(APP_CSS, header)
-                .unwrap_or_else(|| panic!("app.css must define `{header}`"));
+        // Every rule styling the card element, grouped or not, draws no box.
+        let mut seen = 0;
+        for (sels, body) in css_rules(APP_CSS) {
+            if !sels.iter().any(|s| selects_card_itself(s)) {
+                continue;
+            }
+            seen += 1;
             for boxy in ["background", "border", "overflow", "box-shadow"] {
                 assert!(
-                    !block.contains(boxy),
-                    "`{header}` must not draw a card box ({boxy}): {block}"
+                    !body.contains(boxy),
+                    "{sels:?} must not draw a card box ({boxy}): {body}"
                 );
             }
         }
+        assert!(seen > 0, "app.css must style the card element");
         let cover = css_block(APP_CSS, ".cover-obj {").expect("app.css must define `.cover-obj`");
         assert!(
             cover.contains("border-radius: var(--radius-cover)"),
@@ -4937,6 +4974,32 @@ mod tests {
         assert!(
             APP_CSS.contains(".shelf-row::-webkit-scrollbar"),
             "WebKit needs its own scrollbar-hiding rule"
+        );
+    }
+
+    // M4b review: `.skeleton-line` is shared with the book detail page's loading
+    // skeleton, which is not a card. The card skeleton's flush-left lines (they
+    // sit on the paper under a bare cover, like the real card's text) are scoped
+    // to `.skeleton-card`, so the detail skeleton keeps its inset margin.
+    #[test]
+    fn card_skeleton_margin_is_scoped_to_the_card_skeleton() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        // All rules naming the selector (grouped ones included), bodies joined.
+        let body_of = |selector: &str| {
+            css_rules(APP_CSS)
+                .into_iter()
+                .filter(|(sels, _)| sels.iter().any(|s| s == selector))
+                .map(|(_, body)| body)
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        assert!(
+            body_of(".skeleton-line").contains("margin: 10px 10px 0"),
+            "the shared `.skeleton-line` keeps its inset margin (the detail skeleton uses it)"
+        );
+        assert!(
+            body_of(".skeleton-card .skeleton-line").contains("margin: 10px 0 0"),
+            "the card skeleton's lines sit flush left under the cover"
         );
     }
 
