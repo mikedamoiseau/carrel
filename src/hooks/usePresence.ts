@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type AnimationEvent } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type AnimationEvent } from "react";
 
 /**
  * Exit duration (ms) of the shared overlay exit keyframes
- * (`--animate-scrim-out` / `--animate-modal-out` in `src/index.css`). Pass it
+ * (`--animate-fade-out` / `--animate-modal-out` in `src/index.css`). Pass it
  * to `usePresence` so the fallback timer matches the CSS.
  */
 export const OVERLAY_EXIT_MS = 150;
@@ -23,16 +23,34 @@ const FALLBACK_MARGIN_MS = 50;
  * The fallback timer lives in an effect on purpose: a hidden React
  * `<Activity>` tears effects down, so a Library hidden mid-exit would
  * otherwise leave a dead closed overlay mounted forever. The effect re-runs
- * (re-arming the timer) when the Activity is shown again.
+ * when the Activity is shown again and ends the exit, or the rest of it.
  */
 export function usePresence(open: boolean, exitMs: number) {
   const [present, setPresent] = useState(open);
   // Opening is derived during render so the first open frame is not empty.
   if (open && !present) setPresent(true);
 
-  useEffect(() => {
+  // When the exit started. Recorded during render because the close can land
+  // in the same update that hides an enclosing <Activity>, and then no effect
+  // runs until it is shown again.
+  const closedAt = useRef<number | null>(null);
+  if (open) closedAt.current = null;
+  else if (present && closedAt.current === null) closedAt.current = Date.now();
+
+  // A layout effect, so that on being shown again it runs before the first
+  // paint: `display: none` cancelled the CSS exit, and the browser would
+  // otherwise replay it from the top over whatever is now on screen. An exit
+  // whose time has passed ends at once; one interrupted early finishes the
+  // rest.
+  useLayoutEffect(() => {
     if (open || !present) return;
-    const timer = setTimeout(() => setPresent(false), exitMs + FALLBACK_MARGIN_MS);
+    const elapsed = Date.now() - (closedAt.current ?? Date.now());
+    const left = exitMs + FALLBACK_MARGIN_MS - elapsed;
+    if (left <= 0) {
+      setPresent(false);
+      return;
+    }
+    const timer = setTimeout(() => setPresent(false), left);
     return () => clearTimeout(timer);
   }, [open, present, exitMs]);
 
@@ -78,7 +96,7 @@ export function presenceAttrs(state: "open" | "closed") {
  * z-index.
  */
 export const SCRIM_CLASS =
-  "bg-ink/40 backdrop-blur-sm animate-scrim-in data-[state=closed]:animate-scrim-out data-[state=closed]:pointer-events-none";
+  "bg-ink/40 backdrop-blur-sm animate-fade-in data-[state=closed]:animate-fade-out data-[state=closed]:pointer-events-none";
 
 /** Dialog panel classes: scale-and-fade in and out. */
 export const MODAL_CLASS =

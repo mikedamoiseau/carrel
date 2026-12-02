@@ -225,7 +225,7 @@ function ToastItem({
   return (
     <div
       {...presenceAttrs(state)}
-      className={`pointer-events-auto data-[state=closed]:pointer-events-none px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium animate-fade-in data-[state=closed]:animate-scrim-out flex items-center gap-2 max-w-sm ${TYPE_STYLES[toast.type]}`}
+      className={`pointer-events-auto data-[state=closed]:pointer-events-none px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium animate-fade-in data-[state=closed]:animate-fade-out flex items-center gap-2 max-w-sm ${TYPE_STYLES[toast.type]}`}
       onAnimationEnd={onAnimationEnd}
       onMouseEnter={() => onPause?.(toast.id)}
       onMouseLeave={() => onResume?.(toast.id)}

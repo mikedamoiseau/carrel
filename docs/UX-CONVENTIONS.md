@@ -51,12 +51,13 @@ A scanner test enforces this — `duration-250`, `duration-450`, and arbitrary
 
 CSS `@keyframes` durations live in `src/index.css` under `--animate-*` theme
 tokens (`fade-in 0.18s`, `slide-in-* 0.22s`, `progress-fill 0.6s`,
-`shimmer 1.5s`, and the overlay presence pair `scrim-in 0.18s` /
-`modal-in 0.22s` with their exits `scrim-out` / `modal-out 0.15s` on the
-house ease-in `cubic-bezier(0.55, 0, 1, 0.45)`; the exit length is exported
-as `OVERLAY_EXIT_MS` from `hooks/usePresence.ts`). Those are per-animation tuning and not subject to the
-Tailwind cluster rule, but new keyframes should reuse one of those tokens
-where possible rather than introducing a fresh duration.
+`shimmer 1.5s`, and for overlays `modal-in 0.22s` with the exits
+`fade-out` / `modal-out 0.15s` on the house ease-in
+`cubic-bezier(0.55, 0, 1, 0.45)`; scrims enter on `fade-in`, and the exit
+length is exported as `OVERLAY_EXIT_MS` from `hooks/usePresence.ts`).
+Those are per-animation tuning and not subject to the Tailwind cluster
+rule, but new keyframes should reuse one of those tokens where possible
+rather than introducing a fresh duration.
 
 The `prefers-reduced-motion: reduce` block in `src/index.css` collapses
 animation/transition durations to `0.01ms` — that override is exempt from

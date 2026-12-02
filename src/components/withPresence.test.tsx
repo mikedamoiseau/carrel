@@ -55,12 +55,14 @@ describe("withPresence", () => {
     expect(screen.getByLabelText("draft")).toHaveValue("");
   });
 
-  it("keeps internal state when reopened mid-exit", () => {
+  it("starts fresh when reopened mid-exit, too", () => {
+    // Cancel editing one book and open Edit on another within the exit: the
+    // form must not carry the first book's fields over to the second.
     const { rerender } = render(<Dialog open label="a" />);
     fireEvent.change(screen.getByLabelText("draft"), { target: { value: "typed" } });
     rerender(<Dialog open={false} label="a" />);
     act(() => vi.advanceTimersByTime(50));
-    rerender(<Dialog open label="a" />);
-    expect(screen.getByLabelText("draft")).toHaveValue("typed");
+    rerender(<Dialog open label="b" />);
+    expect(screen.getByLabelText("draft")).toHaveValue("");
   });
 });

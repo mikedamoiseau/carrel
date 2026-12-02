@@ -102,9 +102,9 @@
   /* Overlay presence (usePresence): enter on the house ease-out, exit ~0.7x
      as long on the house ease-in. `both` keeps the first/last frame applied so
      a closing overlay never flashes back to visible before it unmounts. The
-     exit duration is mirrored by OVERLAY_EXIT_MS in src/hooks/usePresence.ts. */
-  --animate-scrim-in:       fade-in   0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-scrim-out:      fade-out  0.15s cubic-bezier(0.55, 0, 1, 0.45) both;
+     exit duration is mirrored by OVERLAY_EXIT_MS in src/hooks/usePresence.ts
+     (a test keeps the two in step). Scrims and toasts enter on fade-in. */
+  --animate-fade-out:       fade-out  0.15s cubic-bezier(0.55, 0, 1, 0.45) both;
   --animate-modal-in:       modal-in  0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-modal-out:      modal-out 0.15s cubic-bezier(0.55, 0, 1, 0.45) both;
   --animate-chapter-load-indeterminate: chapter-load-indeterminate 1.2s ease-in-out infinite;

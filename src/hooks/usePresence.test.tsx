@@ -76,7 +76,11 @@ describe("usePresence", () => {
     expect(screen.getByTestId("root")).toHaveAttribute("data-state", "open");
   });
 
-  it("re-arms the fallback when an Activity hides then shows it mid-exit", () => {
+  // The Library stays mounted in a hidden <Activity> while a book is open, and
+  // `display: none` cancels a running CSS exit. When it is shown again the
+  // browser would restart the exit from the top, so a dialog closed long ago
+  // would fade out over the Library once more. It must already be gone.
+  it("is gone as soon as it is shown again when the exit ran out while hidden", () => {
     const { rerender } = render(
       <Activity mode="visible">
         <Probe open />
@@ -87,7 +91,6 @@ describe("usePresence", () => {
         <Probe open={false} />
       </Activity>,
     );
-    // Hidden mid-exit: effects are torn down, so the timer is gone.
     rerender(
       <Activity mode="hidden">
         <Probe open={false} />
@@ -99,8 +102,57 @@ describe("usePresence", () => {
         <Probe open={false} />
       </Activity>,
     );
-    expect(screen.getByTestId("root")).toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(EXIT_MS + 200));
+    expect(screen.queryByTestId("root")).not.toBeInTheDocument();
+  });
+
+  it("is gone when shown again after being closed in the same update that hid it", () => {
+    // e.g. "Open" in the book details: the dialog closes and the reader
+    // replaces the Library in one go.
+    const { rerender } = render(
+      <Activity mode="visible">
+        <Probe open />
+      </Activity>,
+    );
+    rerender(
+      <Activity mode="hidden">
+        <Probe open={false} />
+      </Activity>,
+    );
+    act(() => vi.advanceTimersByTime(EXIT_MS * 4));
+    rerender(
+      <Activity mode="visible">
+        <Probe open={false} />
+      </Activity>,
+    );
+    expect(screen.queryByTestId("root")).not.toBeInTheDocument();
+  });
+
+  it("finishes only the rest of the exit when shown again before it would have ended", () => {
+    const { rerender } = render(
+      <Activity mode="visible">
+        <Probe open />
+      </Activity>,
+    );
+    rerender(
+      <Activity mode="visible">
+        <Probe open={false} />
+      </Activity>,
+    );
+    act(() => vi.advanceTimersByTime(50));
+    // Hidden mid-exit tears the fallback timer down; showing re-arms it.
+    rerender(
+      <Activity mode="hidden">
+        <Probe open={false} />
+      </Activity>,
+    );
+    act(() => vi.advanceTimersByTime(50));
+    rerender(
+      <Activity mode="visible">
+        <Probe open={false} />
+      </Activity>,
+    );
+    expect(screen.getByTestId("root")).toHaveAttribute("data-state", "closed");
+    act(() => vi.advanceTimersByTime(EXIT_MS));
     expect(screen.queryByTestId("root")).not.toBeInTheDocument();
   });
 });
