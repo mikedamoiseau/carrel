@@ -4568,7 +4568,7 @@
 
   function tocPanelHtml() {
     return `
-      <div class="toc-panel drawer" id="toc-panel" role="dialog" aria-label="Table of contents">
+      <div class="drawer" id="toc-panel" role="dialog" aria-label="Table of contents">
         <div class="toc-head">
           <span class="toc-title">Contents</span>
           <button type="button" id="toc-close" class="toc-close" aria-label="Close contents">&times;</button>
@@ -4659,7 +4659,7 @@
   // ── Bookmarks (left slide-in drawer, present in both reader modes) ───────
   function bookmarkPanelHtml() {
     return `
-      <div class="bookmark-panel drawer" id="bookmark-panel" role="dialog" aria-label="Bookmarks">
+      <div class="drawer" id="bookmark-panel" role="dialog" aria-label="Bookmarks">
         <div class="bookmark-head">
           <span class="bookmark-title">Bookmarks</span>
           <button id="bookmark-close" class="bookmark-close" aria-label="Close">&times;</button>
@@ -5460,7 +5460,7 @@
     // Reachable only through this drawer, which is itself gated on
     // vocabularyAvailable() (the trigger button), so no separate gating.
     return `
-      <div class="vocab-panel drawer" id="vocab-panel" role="dialog" aria-label="Saved words">
+      <div class="drawer" id="vocab-panel" role="dialog" aria-label="Saved words">
         <div class="vocab-head">
           <span class="vocab-title">Saved words</span>
           <a href="#/vocabulary" id="vocab-see-all" class="vocab-see-all">See all</a>
@@ -6027,6 +6027,7 @@
       endOffset: captured.endOffset, rect: captured.rect };
     const pop = document.createElement("div");
     pop.id = "hl-popover";
+    pop.className = "popover popover-toolbar";
     pop.setAttribute("role", "toolbar");
     pop.setAttribute("aria-label", "Highlight");
     for (const color of HIGHLIGHT_COLORS) {
@@ -6046,6 +6047,7 @@
     const createNoteBtn = document.createElement("button");
     createNoteBtn.type = "button";
     createNoteBtn.id = "hl-create-note-btn";
+    createNoteBtn.className = "popover-btn";
     createNoteBtn.setAttribute("aria-label", "Highlight with note");
     createNoteBtn.textContent = "✎";
     createNoteBtn.addEventListener("click", async () => {
@@ -6076,6 +6078,7 @@
       const clearBtn = document.createElement("button");
       clearBtn.type = "button";
       clearBtn.id = "hl-clear-btn";
+      clearBtn.className = "popover-btn";
       clearBtn.setAttribute("aria-label", "Remove overlapping highlights");
       clearBtn.textContent = "\u{1F5D1}";
       clearBtn.addEventListener("click", () => {
@@ -6091,6 +6094,7 @@
       const defineBtn = document.createElement("button");
       defineBtn.type = "button";
       defineBtn.id = "hl-define-btn";
+      defineBtn.className = "popover-btn";
       defineBtn.setAttribute("aria-label", "Define");
       defineBtn.textContent = "\u{1F4D6}"; // 📖
       defineBtn.addEventListener("click", () => {
@@ -6239,6 +6243,7 @@
     closeDefinePopover();
     const pop = document.createElement("div");
     pop.id = "dict-popover";
+    pop.className = "popover dict-popover";
     pop.setAttribute("role", "dialog");
     pop.setAttribute("aria-label", `Definition of "${opts.entry ? opts.entry.matchedWord : opts.word}"`);
     pop.innerHTML = renderDefineBody(opts);
@@ -6366,6 +6371,7 @@
     if (!hl || String(hl.id).startsWith("tmp-")) return;
     const pop = document.createElement("div");
     pop.id = "hl-edit-popover";
+    pop.className = "popover popover-toolbar";
     pop.setAttribute("role", "toolbar");
     pop.setAttribute("aria-label", "Edit highlight");
     for (const color of HIGHLIGHT_COLORS) {
@@ -6381,6 +6387,7 @@
     const noteBtn = document.createElement("button");
     noteBtn.type = "button";
     noteBtn.id = "hl-note-btn";
+    noteBtn.className = "popover-btn";
     noteBtn.setAttribute("aria-label", "Edit note");
     noteBtn.textContent = "✎";
     noteBtn.addEventListener("click", () => {
@@ -6394,6 +6401,7 @@
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.id = "hl-delete-btn";
+    delBtn.className = "popover-btn";
     delBtn.setAttribute("aria-label", "Delete highlight");
     delBtn.textContent = "\u{1F5D1}";
     delBtn.addEventListener("click", () => { deleteHighlight(hlId); closeHlEditPopover(); });
@@ -6511,7 +6519,7 @@
   // ── Highlights drawer (spec §4 — cloned from the bookmark panel) ──
   function hlPanelHtml() {
     return `
-      <div class="hl-panel drawer" id="hl-panel" role="dialog" aria-label="Highlights">
+      <div class="drawer" id="hl-panel" role="dialog" aria-label="Highlights">
         <div class="hl-head">
           <span class="hl-title">Highlights</span>
           <button id="hl-close" class="hl-close" aria-label="Close">&times;</button>

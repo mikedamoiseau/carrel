@@ -4936,10 +4936,10 @@ mod tests {
 
     // M3c: the four reader drawers (Contents, Bookmarks, Highlights, Saved
     // words) were four copy-pasted rule sets. They are one `.drawer` component
-    // now; a panel keeps its own class for JS/e2e selection and adds `.drawer`.
-    // A per-panel block that re-declares position/transition would silently
-    // fork the slide again, so the panels must have no rule of their own for
-    // those, and every panel's markup must carry the shared class.
+    // now, and every consumer (JS, e2e, CSS) addresses a panel by its id. A
+    // per-panel class block that re-declares position/transition would silently
+    // fork the slide again, so none may exist, and every panel's markup must
+    // carry the shared class.
     #[test]
     fn reader_drawers_share_one_rule_set() {
         const APP_CSS: &str = include_str!("static/app.css");
@@ -4969,7 +4969,7 @@ mod tests {
                 );
             }
             assert!(
-                APP_JS.contains(&format!(r#"<div class="{panel} drawer" id="{panel}""#)),
+                APP_JS.contains(&format!(r#"<div class="drawer" id="{panel}""#)),
                 "the {panel} markup must carry the shared `drawer` class"
             );
         }
@@ -4996,7 +4996,7 @@ mod tests {
         let drawer_end = APP_CSS[drawer_start..]
             .find(".toc-head {")
             .map(|i| i + drawer_start)
-            .unwrap();
+            .expect("the drawer section must precede `.toc-head`");
 
         for (name, section) in [
             ("overlay motion", &APP_CSS[motion_start..motion_end]),
@@ -5067,23 +5067,100 @@ mod tests {
     }
 
     // M3c: JS-created overlays must leave through dismissOverlay() (which plays
-    // the CSS exit), not a bare `.remove()` that pops them off instantly.
+    // the CSS exit), not a bare `.remove()` that pops them off instantly. Each
+    // close path is checked by name: its body must call dismissOverlay(.
     #[test]
     fn js_created_overlays_leave_through_dismiss_overlay() {
         const APP_JS: &str = include_str!("static/app.js");
-        for bare in [
-            "hlPopoverEl.remove()",
-            "hlEditPopoverEl.remove()",
-            "dictPopoverEl.remove()",
-            r##"$("#shortcuts-overlay").remove()"##,
-            r##"$("#kids-overlay").remove()"##,
+        assert!(APP_JS.contains("function dismissOverlay("));
+        for name in [
+            "closeShortcutsOverlay",
+            "closeKidsDialog",
+            "closeHlPopover",
+            "closeHlEditPopover",
+            "closeDefinePopover",
         ] {
+            let header = format!("function {name}(");
+            let start = APP_JS
+                .find(&header)
+                .unwrap_or_else(|| panic!("app.js must define {name}"));
+            // Two-space-indented top-level functions end at the next `\n  }\n`.
+            let end = APP_JS[start..]
+                .find("\n  }\n")
+                .map(|i| i + start)
+                .unwrap_or_else(|| panic!("{name} must have a closing brace"));
+            let body = &APP_JS[start..end];
             assert!(
-                !APP_JS.contains(bare),
-                "`{bare}` removes an overlay without its exit animation; use dismissOverlay()"
+                body.contains("dismissOverlay("),
+                "{name} must remove its overlay through dismissOverlay() so the exit \
+                 animation plays:\n{body}"
             );
         }
-        assert!(APP_JS.contains("function dismissOverlay("));
+    }
+
+    // M3c: dismissOverlay() strips the id from a leaving overlay and from
+    // everything inside it, so a replacement opened mid-exit is the only match
+    // for `$("#id")` lookups. A stylesheet that keys an overlay's look on one of
+    // those ids loses it the instant the exit starts: the node falls out of
+    // `position: fixed` into page flow, goes transparent and cannot transition.
+    // Overlays and their contents must be styled by class. The list is the set
+    // of ids app.js gives to elements dismissOverlay() removes; the second
+    // assertion keeps it honest against renames.
+    #[test]
+    fn dismissed_overlays_are_not_styled_by_id() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const APP_JS: &str = include_str!("static/app.js");
+        const DISMISSED_IDS: &[&str] = &[
+            // roots
+            "shortcuts-overlay",
+            "kids-overlay",
+            "hl-popover",
+            "hl-edit-popover",
+            "dict-popover",
+            // inside the shortcuts overlay
+            "shortcuts-close",
+            // inside the highlight / edit / Define popovers
+            "hl-create-note-btn",
+            "hl-clear-btn",
+            "hl-define-btn",
+            "hl-note-btn",
+            "hl-delete-btn",
+            "dict-save-btn",
+            // inside the Kids dialogs
+            "kids-dialog-title",
+            "kids-code",
+            "kids-error",
+            "kids-close",
+            "kids-leave-submit",
+            "kids-lock-leave",
+            "kids-lock-forget",
+            "kids-lock-retry",
+            "kids-forget-pin",
+            "kids-forget-submit",
+            "kids-code-save",
+            "kids-enter-btn",
+        ];
+
+        let comments = regex::Regex::new(r"(?s)/\*.*?\*/").unwrap();
+        let css = comments.replace_all(APP_CSS, "");
+        let mut styled: Vec<&str> = Vec::new();
+        for id in DISMISSED_IDS {
+            assert!(
+                APP_JS.contains(&format!("\"{id}\"")) || APP_JS.contains(&format!("id=\"{id}\"")),
+                "`{id}` is listed as a dismissed-overlay id but app.js never assigns it; \
+                 update the list"
+            );
+            let selector =
+                regex::Regex::new(&format!(r"#{}(?:[^\w-]|$)", regex::escape(id))).unwrap();
+            if selector.is_match(&css) {
+                styled.push(id);
+            }
+        }
+        assert!(
+            styled.is_empty(),
+            "app.css styles overlay elements by id, which dismissOverlay() strips during \
+             the exit; use a class instead: {styled:?}"
+        );
     }
 
     // M3c: reduced motion keeps the fade but not the movement: popovers and

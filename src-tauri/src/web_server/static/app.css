@@ -617,11 +617,11 @@ body:not(:has(.header))::before {
   min-height: 44px; padding: 6px 12px; color: var(--ink); white-space: nowrap;
 }
 /* ── Side drawers ─────────────────────────────── */
-/* Contents, Bookmarks, Highlights and Saved words are one component: each panel
-   keeps its own class (JS and the e2e specs select on it) and adds `.drawer`.
-   `.open` toggles the slide. The transition sits on the DESTINATION state so
-   each direction gets its own curve: 280ms ease-out-quint in, 180ms ease-in
-   out. `visibility` is transitioned too, so the closed drawer stays rendered
+/* Contents, Bookmarks, Highlights and Saved words are one component: every
+   panel is `class="drawer"` and is addressed by its id (#toc-panel, ...) from JS
+   and the e2e specs; no per-panel class exists. `.open` toggles the slide. The
+   transition sits on the DESTINATION state so each direction gets its own
+   curve: 280ms ease-out-quint in, 180ms ease-in out. `visibility` is transitioned too, so the closed drawer stays rendered
    (and therefore visible) for the whole exit and is then taken out of the
    tab order and hit-testing. `translate`, not `transform`. */
 .drawer {
@@ -1051,21 +1051,23 @@ body:not(:has(.header))::before {
 
 /* Created and removed by JS: fixed popovers (selection / edit / Define) and the
    two centred overlays. app.js's dismissOverlay() adds `.leaving` and removes
-   the node once the exit has played. */
-#hl-popover, #hl-edit-popover, #dict-popover {
+   the node once the exit has played. It also strips every id from the leaving
+   node, so these are styled by CLASS only (a guard test enforces it): an id
+   selector would stop matching the moment the exit began. */
+.popover {
   transform-origin: top center;
   transition: opacity 0.18s var(--ease-page-turn), scale 0.18s var(--ease-page-turn);
 }
 .shortcuts-overlay, .kids-overlay { transition: opacity 0.22s var(--ease-page-turn); }
 .shortcuts-panel, .kids-dialog { transition: scale 0.22s var(--ease-page-turn); }
 @starting-style {
-  #hl-popover, #hl-edit-popover, #dict-popover { opacity: 0; scale: var(--overlay-scale); }
+  .popover { opacity: 0; scale: var(--overlay-scale); }
   .shortcuts-overlay, .kids-overlay { opacity: 0; }
   .shortcuts-panel, .kids-dialog { scale: var(--overlay-scale); }
 }
-#hl-popover.leaving, #hl-edit-popover.leaving, #dict-popover.leaving {
+.popover.leaving {
   opacity: 0; scale: var(--overlay-scale); pointer-events: none;
-  transition-duration: 0.13s; transition-timing-function: var(--ease-exit);
+  transition-duration: 0.15s; transition-timing-function: var(--ease-exit);
 }
 .shortcuts-overlay.leaving, .kids-overlay.leaving {
   opacity: 0; pointer-events: none;
@@ -1077,8 +1079,10 @@ body:not(:has(.header))::before {
 }
 
 /* ── Reduced Motion (Item 10) ───────────────────── */
-/* Mirrors the desktop app's block in src/index.css — disables the skeleton
-   shimmer and every hover/transition animation in this file. */
+/* Mirrors the desktop app's block in src/index.css — stops the skeleton shimmer
+   and cuts every hover/transition animation in this file to ~0ms. The overlays
+   (M3c) are the exception by design: they keep a short opacity fade, minus the
+   movement (see the overlay block below). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
@@ -1086,8 +1090,8 @@ body:not(:has(.header))::before {
   }
   /* Overlays (M3c): keep the opacity fade, drop the movement. Popovers and
      dialogs stop scaling; drawers stop sliding and fade instead. The fade is
-     the one transition exempted from the 0.01ms rule above (the longer
-     selector wins between two !important declarations); `visibility` /
+     the one transition exempted from the 0.01ms rule above (between two
+     !important declarations the more specific selector wins); `visibility` /
      `display` follow it, so nothing is left stuck shown or stuck hidden. */
   :root { --overlay-scale: 1; }
   .drawer { translate: none; opacity: 0; }
@@ -1095,7 +1099,7 @@ body:not(:has(.header))::before {
   .drawer, .drawer.open { transition-property: opacity, visibility; }
   .drawer, .drawer-backdrop,
   .typo-panel, .filter-panel, .detail-menu, .profile-panel,
-  #hl-popover, #hl-edit-popover, #dict-popover, .shortcuts-overlay, .kids-overlay {
+  .popover, .shortcuts-overlay, .kids-overlay {
     transition-duration: 0.12s !important;
   }
   /* Finding 10: an animation-duration of 0.01ms with `infinite` still keeps
@@ -1120,29 +1124,31 @@ body:not(:has(.header))::before {
    Highlight marks: reset UA yellow; tint comes from the inline style. */
 .hl-mark { background-color: transparent; color: inherit; }
 
-/* Selection-create + mark-tap edit popovers (fixed, edge-clamped by JS). */
-#hl-popover, #hl-edit-popover {
-  position: fixed; z-index: 60; display: flex; align-items: center; gap: 4px;
-  padding: 4px 6px; border-radius: 10px;
+/* Popover family (.popover): the selection-create, mark-tap edit and Define
+   result popovers — fixed, edge-clamped by JS. Motion lives in the overlay-motion
+   section above; styled by class because dismissOverlay() strips ids. */
+.popover {
+  position: fixed; z-index: 60;
+  border-radius: 10px;
   background: var(--surface); border: 1px solid var(--warm-border);
   box-shadow: 0 4px 16px var(--shadow);
 }
+/* The two icon-button rows (selection / edit). */
+.popover-toolbar { display: flex; align-items: center; gap: 4px; padding: 4px 6px; }
 .hl-swatch {
   min-width: 44px; min-height: 44px; padding: 9px; /* 24px dot, 44px hit area */
   border: 2px solid var(--warm-border); border-radius: 50%; cursor: pointer;
   background-clip: content-box; /* padding stays transparent — dot reads as a circle */
 }
-#hl-note-btn, #hl-delete-btn, #hl-clear-btn, #hl-create-note-btn, #hl-define-btn {
+.popover-btn {
   min-width: 44px; min-height: 44px; background: none; border: none;
   color: var(--ink); font-size: 1.1rem; line-height: 1; cursor: pointer;
 }
 
-/* Define result popover (M2) — same visual family as #hl-popover above. */
-#dict-popover {
-  position: fixed; z-index: 60; max-width: min(320px, 85vw);
-  padding: 10px 12px; border-radius: 10px;
-  background: var(--surface); border: 1px solid var(--warm-border);
-  box-shadow: 0 4px 16px var(--shadow);
+/* Define result popover (M2) — same visual family as the .popover above. */
+.dict-popover {
+  max-width: min(320px, 85vw);
+  padding: 10px 12px;
   color: var(--ink); font-size: 0.9rem;
 }
 .dict-word { font-weight: 600; margin-bottom: 4px; }
