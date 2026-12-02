@@ -16,6 +16,7 @@ import {
 } from "../hooks/usePresence";
 import type { PresenceProps } from "./withPresence";
 import { DETAIL_COVER_ATTR, isCoverMorphRunning } from "../lib/viewTransition";
+import { Icon } from "./Icon";
 
 interface BookReadingStats {
   totalReadingTimeSecs: number;
@@ -209,12 +210,7 @@ function BookDetailDialog({
             />
           ) : (
             <div {...{ [DETAIL_COVER_ATTR]: true }} className="w-[100px] h-[150px] bg-warm-subtle rounded-lg flex items-center justify-center flex-shrink-0">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" className="text-ink-muted opacity-50">
-                <path
-                  d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20"
-                  stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
-                />
-              </svg>
+              <Icon name="book" size={32} className="text-ink-muted opacity-50" />
             </div>
           )}
           <div className="flex flex-col justify-center min-w-0">

@@ -14,6 +14,7 @@ import {
   usePresenceOf,
 } from "../hooks/usePresence";
 import { withPresence, type PresenceProps } from "./withPresence";
+import { Icon } from "./Icon";
 
 interface OpdsCatalog {
   name: string;
@@ -749,9 +750,7 @@ function CatalogBrowserContent({ onClose, onBookImported, state, onAnimationEnd 
                             onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                         ) : (
                           <div className="w-12 h-16 rounded bg-warm-subtle shrink-0 flex items-center justify-center">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="text-ink-muted/40">
-                              <path d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
+                            <Icon name="book" className="text-ink-muted/40" />
                           </div>
                         )}
                         <div className="flex-1 min-w-0">
@@ -796,9 +795,7 @@ function CatalogBrowserContent({ onClose, onBookImported, state, onAnimationEnd 
               {catalogsLoaded && catalogs.length === 0 && !showAddCatalog && (
                 <div className="flex flex-col items-center justify-center text-center px-8 py-12 gap-3">
                   <div className="w-12 h-12 rounded-2xl bg-accent-light flex items-center justify-center">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-accent">
-                      <path d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
+                    <Icon name="book-open" size={24} className="text-accent" />
                   </div>
                   <h3 className="font-serif text-base font-semibold text-ink">{t("catalog.empty.title")}</h3>
                   <p className="text-sm text-ink-muted leading-relaxed max-w-xs">{t("catalog.empty.subtitle")}</p>
@@ -823,9 +820,7 @@ function CatalogBrowserContent({ onClose, onBookImported, state, onAnimationEnd 
                     className="w-full flex items-center gap-3 px-5 py-3 text-left hover:bg-warm-subtle transition-colors"
                   >
                     <div className="w-8 h-8 rounded-lg bg-accent-light flex items-center justify-center shrink-0">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="text-accent">
-                        <path d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
+                      <Icon name="book-open" className="text-accent" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-ink flex items-center gap-1.5">
@@ -1067,9 +1062,7 @@ function CatalogBrowserContent({ onClose, onBookImported, state, onAnimationEnd 
                       />
                     ) : !isNav ? (
                       <div className="w-12 h-16 rounded bg-warm-subtle shrink-0 flex items-center justify-center">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="text-ink-muted/40">
-                          <path d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
+                        <Icon name="book" className="text-ink-muted/40" />
                       </div>
                     ) : null}
 

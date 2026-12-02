@@ -47,6 +47,7 @@ import WhatsNewModal from "../components/WhatsNewModal";
 import { useWhatsNew } from "../hooks/useWhatsNew";
 import { useHeldWhileClosed } from "../hooks/usePresence";
 import type { Book, BookGridItem } from "../types";
+import { Icon, Spinner } from "../components/Icon";
 
 /** How long the initial load may run before the loading skeleton is drawn. */
 const SKELETON_DELAY_MS = 150;
@@ -1051,26 +1052,12 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
             }`}
             aria-label={t("collections.openLabel")}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M2 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <Icon name="folder" />
           </button>
 
           {/* Search input */}
           <div className="flex-1 relative">
-            <svg
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none"
-              viewBox="0 0 24 24"
-              fill="none"
-            >
-              <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
-              <path d="M21 21l-4.35-4.35" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none" />
             <label htmlFor="library-search" className="sr-only">{t("library.searchPlaceholder")}</label>
             <input
               id="library-search"
@@ -1149,9 +1136,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                 : "text-ink-muted bg-warm-subtle hover:text-ink"
             }`}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill={filterWantToRead ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5">
-              <path d="M6 3h12a1 1 0 011 1v17l-7-4-7 4V4a1 1 0 011-1z" strokeLinejoin="round" />
-            </svg>
+            <Icon name="bookmark" filled={filterWantToRead} />
           </button>
 
           {/* Filter: tags */}
@@ -1165,10 +1150,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
           {/* Enrichment edits metadata and names every book it scans. */}
           {kidsMode ? null : scanProgress ? (
             <div className="flex items-center gap-2 text-xs text-ink-muted">
-              <svg className="animate-spin w-3.5 h-3.5 text-accent" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-25" />
-                <path d="M4 12a8 8 0 018-8" stroke="currentColor" strokeWidth="3" strokeLinecap="round" className="opacity-75" />
-              </svg>
+              <Spinner size={14} className="text-accent" />
               <span className="truncate max-w-[200px]">
                 {t("library.enrichingProgress", { current: scanProgress.current, total: scanProgress.total, bookTitle: scanProgress.bookTitle })}
               </span>
@@ -1177,18 +1159,14 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                   {t("library.retryingProvider", { provider: providerDisplayName(retryInfo.provider), attempt: retryInfo.attempt, max: retryInfo.maxAttempts })}
                 </span>
               )}
-              <button onClick={handleCancelScan} className="shrink-0 text-ink-muted hover:text-ink transition-colors" title={t("library.cancelScan")}>
-                <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-                  <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
+              <button onClick={handleCancelScan} className="shrink-0 text-ink-muted hover:text-ink transition-colors" title={t("library.cancelScan")} aria-label={t("library.cancelScan")}>
+                <Icon name="x" size={14} />
               </button>
             </div>
           ) : (
             <button type="button" onClick={handleStartScan} title={t("library.scanLibrary")}
               className="shrink-0 p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-warm-subtle transition-colors" aria-label={t("library.scanLibrary")}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <path d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <Icon name="sparkles" />
             </button>
           )}
           {/* Highlight search */}
@@ -1200,13 +1178,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
               className="p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-warm-subtle transition-colors"
               aria-label={t("highlightSearch.buttonLabel")}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <rect x="5" y="3" width="9" height="15" rx="1" stroke="currentColor" strokeWidth="1.5" fill="currentColor" opacity="0.15" />
-                <line x1="7.5" y1="7" x2="11.5" y2="7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <line x1="7.5" y1="10" x2="11.5" y2="10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <circle cx="17" cy="17" r="4" stroke="currentColor" strokeWidth="1.5" fill="none" />
-                <path d="M20 20l2.5 2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
+              <Icon name="document-search" />
             </button>
           )}
           {/* Bulk select toggle (#60) */}
@@ -1223,13 +1195,9 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
               }}
               className={`p-1.5 rounded-lg transition-colors ${selectMode ? "bg-accent/20 text-accent" : "text-ink-muted hover:text-ink hover:bg-warm-subtle"}`}
               title={selectMode ? t("library.exitSelect") : t("library.selectBooks")}
+              aria-label={selectMode ? t("library.exitSelect") : t("library.selectBooks")}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="3" width="7" height="7" rx="1" />
-                <rect x="14" y="3" width="7" height="7" rx="1" />
-                <rect x="3" y="14" width="7" height="7" rx="1" />
-                <path d="M17 14v7m-3.5-3.5h7" />
-              </svg>
+              <Icon name="grid-plus" />
             </button>
           )}
           {!kidsMode && <ImportButton
@@ -1340,9 +1308,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
             className="text-red-400 hover:text-red-600 dark:text-red-500 dark:hover:text-red-300 p-1 rounded transition-colors"
             aria-label={t("reader.dismiss")}
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-              <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={14} />
           </button>
         </div>
       )}
@@ -1452,9 +1418,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                           />
                         ) : (
                           <div className="flex items-center justify-center w-full h-full">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-ink-muted opacity-40">
-                              <path d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
+                            <Icon name="book" size={24} className="text-ink-muted opacity-40" />
                           </div>
                         )}
                         {plainSummary && (
@@ -1536,9 +1500,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
               className="col-[1/-1] flex items-center gap-2 pb-2 text-left group"
               onClick={() => setActiveSeries(null)}
             >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className="text-ink-muted/50 group-hover:text-accent transition-colors">
-                <path d="M15 18l-6-6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <Icon name="chevron-left" size={10} className="text-ink-muted/50 group-hover:text-accent transition-colors" />
               <span className={`${SECTION_HEADING_CLASS} group-hover:text-accent transition-colors`}>
                 {t("seriesView.backToLibrary", { name: activeSeries })}
               </span>
@@ -1607,9 +1569,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                             return next;
                           })}
                         >
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className={`text-ink-muted/50 transition-transform ${collapsedSeries.has("__other__") ? "" : "rotate-90"}`}>
-                            <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
+                          <Icon name="chevron-right" size={10} className={`text-ink-muted/50 transition-transform ${collapsedSeries.has("__other__") ? "" : "rotate-90"}`} />
                           <span className={SECTION_HEADING_CLASS}>{t("library.otherBooks")}</span>
                           <span className="text-xs text-ink-muted/50">{t("library.booksCount", { count: nonSeriesBooks.length })}</span>
                           <div className="flex-1 border-t border-warm-border/50" />
@@ -1661,12 +1621,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                             return next;
                           })}
                         >
-                          <svg
-                            width="12" height="12" viewBox="0 0 24 24" fill="none"
-                            className={`text-ink-muted/50 transition-transform ${collapsedSeries.has(seriesName) ? "" : "rotate-90"}`}
-                          >
-                            <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
+                          <Icon name="chevron-right" size={10} className={`text-ink-muted/50 transition-transform ${collapsedSeries.has(seriesName) ? "" : "rotate-90"}`} />
                           <span className={SECTION_HEADING_CLASS}>{seriesName}</span>
                           <span className="text-xs text-ink-muted/50">{t("library.booksCount", { count: groups[seriesName].length })}</span>
                           <div className="flex-1 border-t border-warm-border/50" />
@@ -1720,12 +1675,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                           return next;
                         })}
                       >
-                        <svg
-                          width="12" height="12" viewBox="0 0 24 24" fill="none"
-                          className={`text-ink-muted/50 transition-transform ${collapsedSeries.has("__other__") ? "" : "rotate-90"}`}
-                        >
-                          <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
+                        <Icon name="chevron-right" size={10} className={`text-ink-muted/50 transition-transform ${collapsedSeries.has("__other__") ? "" : "rotate-90"}`} />
                         <span className={SECTION_HEADING_CLASS}>{t("library.otherBooks")}</span>
                         <span className="text-xs text-ink-muted/50">{t("library.booksCount", { count: nonSeriesBooks.length })}</span>
                         <div className="flex-1 border-t border-warm-border/50" />
@@ -1844,15 +1794,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
       {dragging && (
         <div className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center bg-accent/[0.06] border-2 border-dashed border-accent rounded-inherit">
           <div className="flex flex-col items-center gap-2">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-accent">
-              <path
-                d="M12 3v14m0 0l-5-5m5 5l5-5M5 21h14"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <Icon name="download" size={24} className="text-accent" />
             <span className="text-sm font-medium text-accent">
               {t("library.dropToAdd")}
             </span>
@@ -1871,10 +1813,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
             />
           ) : (
             <div className="w-20 h-[110px] rounded shadow-lg bg-warm-subtle flex items-center justify-center">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-ink-muted">
-                <path d="M4 19.5A2.5 2.5 0 016.5 17H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <Icon name="book" size={24} className="text-ink-muted" />
             </div>
           )}
         </DragGhost>
@@ -2045,9 +1984,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
             className="text-white/60 hover:text-white"
             aria-label={t("common.close")}
           >
-            <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-              <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={14} />
           </button>
         </div>
       )}

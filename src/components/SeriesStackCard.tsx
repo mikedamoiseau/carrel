@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import CoverFrame from "./CoverFrame";
+import { Icon } from "./Icon";
 
 interface SeriesStackCover {
   id: string;
@@ -69,10 +70,7 @@ export default function SeriesStackCard({
               />
             ) : (
               <div className="flex items-center justify-center w-full h-full">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" className="text-ink-muted/30">
-                  <path d="M4 19.5A2.5 2.5 0 016.5 17H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <Icon name="book" size={32} className="text-ink-muted/30" />
               </div>
             )}
           </CoverFrame>

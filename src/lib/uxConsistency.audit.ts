@@ -154,6 +154,138 @@ export function scanTreeForOffNormStrokeWidth(root: string): Finding[] {
 }
 
 // ---------------------------------------------------------------------------
+// Desktop icons — `components/Icon.tsx` is the single source of glyphs. Its
+// map declares each icon's weight as a literal `stroke: 1.5` / `stroke: 2`
+// (the `strokeWidth={…}` it renders is a variable, which STROKE_RE cannot
+// read), so this scanner reads the map instead and holds it to the same two
+// weights. `declared` lets a caller assert the scanner saw the map at all.
+// ---------------------------------------------------------------------------
+
+const ICON_STROKE_RE = /\bstroke:\s*([0-9.]+)/g;
+
+export function findOffNormIconStroke(
+  source: string,
+  file: string,
+): { declared: number; off: Finding[] } {
+  const off: Finding[] = [];
+  let declared = 0;
+  ICON_STROKE_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = ICON_STROKE_RE.exec(source)) !== null) {
+    declared += 1;
+    if (ALLOWED_STROKES.has(m[1])) continue;
+    const line = source.slice(0, m.index).split("\n").length;
+    off.push({ file, line, match: m[0] });
+  }
+  return { declared, off };
+}
+
+/** Every `<svg` tag — a surface migrated to <Icon> has none. */
+export function findInlineSvg(source: string, file: string): Finding[] {
+  const out: Finding[] = [];
+  const re = /<svg\b/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(source)) !== null) {
+    out.push({ file, line: source.slice(0, m.index).split("\n").length, match: "<svg" });
+  }
+  return out;
+}
+
+// Path prefixes of the three book glyphs that were pasted across the app
+// before `Icon` existed.
+const RAW_BOOK_GLYPHS = ["M4 19.5v-15A2.5", "M6.5 2H20v20H6.5A2.5", "M12 6.042A8.967"];
+
+export function scanTreeForRawBookGlyph(root: string): Finding[] {
+  const out: Finding[] = [];
+  for (const file of collectSourceFiles(root)) {
+    const rel = relative(root, file);
+    if (rel === join("components", "Icon.tsx")) continue;
+    const source = readFileSync(file, "utf8");
+    for (const glyph of RAW_BOOK_GLYPHS) {
+      let at = source.indexOf(glyph);
+      while (at >= 0) {
+        out.push({ file: rel, line: source.slice(0, at).split("\n").length, match: glyph });
+        at = source.indexOf(glyph, at + 1);
+      }
+    }
+  }
+  return out;
+}
+
+/** Index just past the `>` that closes the JSX opening tag starting at `start`. */
+function endOfOpeningTag(source: string, start: number): number {
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = start; i < source.length; i++) {
+    const c = source[i];
+    if (quote) {
+      if (c === quote) quote = null;
+      continue;
+    }
+    if (c === '"' || c === "'" || (c === "`" && depth > 0)) quote = c;
+    else if (c === "{") depth += 1;
+    else if (c === "}") depth -= 1;
+    else if (c === ">" && depth === 0) return i + 1;
+  }
+  return source.length;
+}
+
+/**
+ * Removes the balanced `{…}` groups that only choose between icons — they
+ * contain an icon marker and no `t(…)` call. A group with neither (`{title}`)
+ * is text and stays.
+ */
+function dropIconExpressions(s: string): string {
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] !== "{") {
+      out += s[i];
+      continue;
+    }
+    let depth = 0;
+    let j = i;
+    for (; j < s.length; j++) {
+      if (s[j] === "{") depth += 1;
+      else if (s[j] === "}" && --depth === 0) break;
+    }
+    const body = s.slice(i, j + 1);
+    if (!body.includes("\u0000") || /\bt\(/.test(body)) out += body;
+    i = j;
+  }
+  return out;
+}
+
+/**
+ * Buttons whose only content is an icon (<Icon/>, <Spinner/> or an inline
+ * <svg>) and that carry no `aria-label` / `aria-labelledby`. A `title` alone
+ * is not enough: assistive tech reads it inconsistently.
+ */
+export function findIconOnlyButtonsWithoutLabel(source: string, file: string): Finding[] {
+  const out: Finding[] = [];
+  const re = /<button\b/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(source)) !== null) {
+    const openEnd = endOfOpeningTag(source, m.index);
+    const openTag = source.slice(m.index, openEnd);
+    const close = source.indexOf("</button>", openEnd);
+    if (close < 0) continue;
+    const inner = source.slice(openEnd, close);
+    const withoutIcons = inner
+      .replace(/<svg\b[\s\S]*?<\/svg>/g, "\u0000")
+      .replace(/<(?:Icon|Spinner)\b[^>]*?\/>/g, "\u0000");
+    if (!withoutIcons.includes("\u0000")) continue;
+    const text = dropIconExpressions(withoutIcons.replace(/\{\/\*[\s\S]*?\*\/\}/g, ""))
+      .replace(/<[^>]*>/g, "")
+      .replace(/\u0000/g, "")
+      .trim();
+    if (text !== "") continue;
+    if (/\baria-label(?:ledby)?=/.test(openTag)) continue;
+    out.push({ file, line: source.slice(0, m.index).split("\n").length, match: "<button" });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 // Animation timing — Tailwind duration classes must come from the cluster the
 // codebase already converged on: 150 / 200 / 300 ms. Arbitrary `duration-[…]`
 // brackets are banned outright.

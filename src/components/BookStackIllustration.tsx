@@ -1,3 +1,5 @@
+import { Icon } from "./Icon";
+
 export default function BookStackIllustration() {
   return (
     <div className="relative w-28 h-28 flex items-end justify-center">
@@ -19,15 +21,7 @@ export default function BookStackIllustration() {
         <div className="w-8 h-px bg-accent/40 rounded" />
         <div className="w-6 h-px bg-accent/30 rounded" />
         <div className="w-8 h-px bg-accent/40 rounded" />
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-accent mt-1">
-          <path
-            d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <Icon name="book" size={20} className="text-accent mt-1" />
       </div>
     </div>
   );

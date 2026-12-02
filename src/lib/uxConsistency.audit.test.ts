@@ -3,12 +3,16 @@ import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import {
   findButtonOpensModal,
+  findIconOnlyButtonsWithoutLabel,
+  findInlineSvg,
   findMissingDarkVariants,
   findOffClusterDuration,
   findOffGridSpacing,
+  findOffNormIconStroke,
   findOffNormStrokeWidth,
   findSettingsSections,
   scanTreeForMissingDarkVariants,
+  scanTreeForRawBookGlyph,
   scanTreeForOffClusterDuration,
   scanTreeForOffGridSpacing,
   scanTreeForOffNormStrokeWidth,
@@ -304,6 +308,100 @@ describe("repo dark-mode coverage", () => {
         `Tailwind risk-shade colors missing a dark: companion:\n${detail}`,
       );
     }
+    expect(findings).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Desktop icons (M6b) — `components/Icon.tsx` is the single source of glyphs.
+// ---------------------------------------------------------------------------
+describe("findOffNormIconStroke", () => {
+  it("accepts per-icon stroke weights of 1.5 and 2", () => {
+    const src = `x: { stroke: 2, d: ["M1 1"] },\nbook: { stroke: 1.5, d: ["M2 2"] },`;
+    expect(findOffNormIconStroke(src, "Icon.tsx")).toEqual({ declared: 2, off: [] });
+  });
+
+  it("flags a third weight in the icon map", () => {
+    const src = `x: { stroke: 2, d: ["M1 1"] },\nbad: { stroke: 1.75, d: ["M2 2"] },`;
+    const out = findOffNormIconStroke(src, "Icon.tsx");
+    expect(out.declared).toBe(2);
+    expect(out.off.map((f) => f.match)).toEqual(["stroke: 1.75"]);
+  });
+});
+
+describe("findInlineSvg", () => {
+  it("reports each <svg tag with its line", () => {
+    const src = `a\n<svg width="1">\n</svg>\n<svg/>`;
+    expect(findInlineSvg(src, "x.tsx").map((f) => f.line)).toEqual([2, 4]);
+  });
+
+  it("does not match <Icon or <svgFoo-less words", () => {
+    expect(findInlineSvg(`<Icon name="x" />`, "x.tsx")).toEqual([]);
+  });
+});
+
+describe("findIconOnlyButtonsWithoutLabel", () => {
+  it("flags an icon-only button with no aria-label", () => {
+    const src = `<button type="button" onClick={() => go()} title="Go"><Icon name="x" /></button>`;
+    expect(findIconOnlyButtonsWithoutLabel(src, "x.tsx")).toHaveLength(1);
+  });
+
+  it("flags an icon-only button whose icon is still an inline svg", () => {
+    const src = `<button onClick={() => go()}><svg viewBox="0 0 24 24"><path d="M0 0"/></svg></button>`;
+    expect(findIconOnlyButtonsWithoutLabel(src, "x.tsx")).toHaveLength(1);
+  });
+
+  it("accepts an icon-only button that carries an aria-label", () => {
+    const src = `<button onClick={() => go()} aria-label={t("a.b")}><Icon name="x" /></button>`;
+    expect(findIconOnlyButtonsWithoutLabel(src, "x.tsx")).toEqual([]);
+  });
+
+  it("accepts a button whose icon sits beside a visible label", () => {
+    const src = `<button onClick={() => go()}><Icon name="x" />{t("common.close")}</button>`;
+    expect(findIconOnlyButtonsWithoutLabel(src, "x.tsx")).toEqual([]);
+  });
+
+  it("accepts a button with literal text beside the icon", () => {
+    const src = `<button><Icon name="x" /> Close</button>`;
+    expect(findIconOnlyButtonsWithoutLabel(src, "x.tsx")).toEqual([]);
+  });
+
+  it("reads past => and > inside attribute expressions", () => {
+    const src = `<button onClick={() => a > b && go()} aria-label="x"><Icon name="x" /></button>\n<button onClick={() => a > b && go()}><Icon name="x" /></button>`;
+    const out = findIconOnlyButtonsWithoutLabel(src, "x.tsx");
+    expect(out.map((f) => f.line)).toEqual([2]);
+  });
+});
+
+const MIGRATED_ICON_SURFACES = [
+  "screens/Library.tsx",
+  "components/BookCard.tsx",
+];
+describe("repo icons", () => {
+  it("declares its stroke weights in Icon.tsx, and only 1.5 / 2", () => {
+    const source = readFileSync(resolve(SRC, "components/Icon.tsx"), "utf8");
+    const { declared, off } = findOffNormIconStroke(source, "components/Icon.tsx");
+    // Non-vacuous: the scanner must actually see the map's weights.
+    expect(declared).toBeGreaterThan(10);
+    expect(off).toEqual([]);
+  });
+
+  it.each(MIGRATED_ICON_SURFACES)("%s draws every icon through <Icon>, with no inline svg", (rel) => {
+    const source = readFileSync(resolve(SRC, rel), "utf8");
+    // The one deliberate keep: the Library sort header's stacked ▲▼ carets, two
+    // 8x5 filled triangles that are a typographic marker, not a glyph.
+    const sortCarets = rel === "screens/Library.tsx" ? 2 : 0;
+    expect(findInlineSvg(source, rel)).toHaveLength(sortCarets);
+    if (sortCarets) expect(source.match(/viewBox="0 0 8 5"/g)).toHaveLength(sortCarets);
+  });
+
+  it.each(MIGRATED_ICON_SURFACES)("%s gives every icon-only button an aria-label", (rel) => {
+    const source = readFileSync(resolve(SRC, rel), "utf8");
+    expect(findIconOnlyButtonsWithoutLabel(source, rel)).toEqual([]);
+  });
+
+  it("keeps the book glyph in Icon.tsx only", () => {
+    const findings = scanTreeForRawBookGlyph(SRC);
     expect(findings).toEqual([]);
   });
 });

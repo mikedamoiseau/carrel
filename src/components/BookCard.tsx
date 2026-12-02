@@ -9,6 +9,7 @@ import CoverFrame, { COVER_REVEAL_CLASS, COVER_REVEAL_STARTING_CLASS } from "./C
 import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
 import { BOOK_CARD_ATTR } from "../lib/viewTransition";
 import { withPresence, type PresenceProps } from "./withPresence";
+import { Icon } from "./Icon";
 
 export interface BookCardData {
   id: string;
@@ -110,21 +111,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
               <div className="h-px bg-warm-border w-3/4" />
               <div className="h-px bg-warm-border w-full" />
             </div>
-            <svg
-              width="32"
-              height="32"
-              viewBox="0 0 24 24"
-              fill="none"
-              className="text-ink-muted opacity-50"
-            >
-              <path
-                d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <Icon name="book" size={32} className="text-ink-muted opacity-50" />
           </div>
         )}
 
@@ -165,11 +152,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
                 className="bg-ink/80 text-paper text-xs px-1.5 py-0.5 rounded flex items-center gap-0.5"
                 title={t("bookCard.linkedBadge")}
               >
-                <svg width="9" height="9" viewBox="0 0 16 16" fill="none">
-                  <path d="M6 2H2v12h12v-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M9 1h6v6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M15 1L7 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                </svg>
+                <Icon name="external-link" size={9} />
               </span>
             )}
           </div>
@@ -194,19 +177,14 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
               aria-label={label}
             >
               {status === "finished" ? (
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M5 13l4 4L19 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <Icon name="check" size={11} />
               ) : (
                 <>
                   {status === "active" && (
                     <span className="w-1.5 h-1.5 rounded-full bg-paper" aria-hidden="true" />
                   )}
                   {status === "paused" && (
-                    <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <rect x="6" y="5" width="4" height="14" rx="1" />
-                      <rect x="14" y="5" width="4" height="14" rx="1" />
-                    </svg>
+                    <Icon name="pause" size={9} />
                   )}
                   {progress}%
                 </>
@@ -236,9 +214,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
                 aria-label={t("bookCard.editLabel", { title })}
                 className="w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none"
               >
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
-                  <path d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <Icon name="pencil" size={10} />
               </button>
             )}
             {onScanForMetadata && (
@@ -247,14 +223,13 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
                 onClick={(e) => { e.stopPropagation(); if (!isScanning) onScanForMetadata(id); }}
                 className={`w-6 h-6 rounded-full bg-ink/60 hover:bg-accent text-white flex items-center justify-center transition-opacity duration-150 ${isScanning ? "opacity-100" : COVER_REVEAL_CLASS}`}
                 title={t("bookCard.scanForMetadata")}
+                aria-label={t("bookCard.scanForMetadata")}
                 disabled={isScanning}
               >
                 {isScanning ? (
                   <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-                    <path d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+                  <Icon name="sparkles" size={12} />
                 )}
               </button>
             )}
@@ -265,10 +240,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
                 aria-label={t("bookCard.detailsLabel", { title })}
                 className="w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none"
               >
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" />
-                  <path d="M12 16v-4m0-4h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
+                <Icon name="info" size={10} />
               </button>
             )}
           </div>
@@ -282,9 +254,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
             aria-label={t("bookCard.removeLabel", { title })}
             className={`absolute bottom-2 right-2 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-red-600 focus:opacity-100 focus:outline-none`}
           >
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
-              <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={10} />
           </button>
         )}
 
@@ -297,10 +267,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
             title={t("bookCard.removeFromCollection")}
             className={`absolute bottom-2 left-2 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none`}
           >
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-              <path d="M8 12h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Icon name="minus-circle" size={11} />
           </button>
         )}
 
@@ -388,9 +355,7 @@ function DeleteConfirmContent({ title, author, coverSrc, onConfirm, onCancel, st
               />
             ) : (
               <div className="w-12 h-[72px] shrink-0 rounded bg-warm-subtle border border-warm-border flex items-center justify-center">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-ink-muted opacity-50">
-                  <path d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <Icon name="book" size={20} className="text-ink-muted opacity-50" />
               </div>
             )}
             <div className="min-w-0">

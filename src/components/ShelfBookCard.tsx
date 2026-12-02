@@ -1,5 +1,6 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import CoverFrame from "./CoverFrame";
+import { Icon } from "./Icon";
 
 interface ShelfBookCardProps {
   book: { title: string; author?: string; cover_path: string | null };
@@ -26,9 +27,7 @@ export default function ShelfBookCard({ book, progress = 0, onOpen }: ShelfBookC
           />
         ) : (
           <div className="flex items-center justify-center w-full h-full">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-ink-muted opacity-40">
-              <path d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <Icon name="book" size={24} className="text-ink-muted opacity-40" />
           </div>
         )}
       </CoverFrame>

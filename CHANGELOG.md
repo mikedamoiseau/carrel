@@ -94,7 +94,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   every phone. They are now the same line icons as the header, and every
   icon-only button has a screen-reader name. The reader's Prev / Next buttons
   are chevrons, and a collection with no icon of its own shows a folder icon
-  instead of a folder emoji.
+  instead of a folder emoji. The desktop app now draws its icons from one
+  module too: the book glyph that was pasted into eight files is one icon, and
+  the Library toolbar and the book card's hover buttons use a single stroke
+  weight each, where they used to mix two. The scan and cancel-scan buttons
+  now have screen-reader names.
 - **Desktop book cards put the cover first.** The card box is gone: each book
   is now just its cover, a little rounded with a soft warm shadow and a fine
   inner edge, and the title, author and a thin progress line sit on the page
