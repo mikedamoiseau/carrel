@@ -5,7 +5,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { formatMetadataPills, type ReadingStatus } from "../lib/utils";
 import StarRating from "./StarRating";
 import WantToReadToggle from "./WantToReadToggle";
-import CoverFrame from "./CoverFrame";
+import CoverFrame, { COVER_REVEAL_CLASS, COVER_REVEAL_STARTING_CLASS } from "./CoverFrame";
 import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
 import { withPresence, type PresenceProps } from "./withPresence";
 
@@ -132,7 +132,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
         {((rating != null && rating > 0) || pills.length > 0) && (
           <div
             data-cover-details
-            className="absolute inset-x-0 bottom-0 flex flex-col items-start gap-1.5 px-2 pt-8 pb-10 bg-gradient-to-t from-black/75 via-black/45 to-transparent text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 transition-opacity duration-150 pointer-events-none"
+            className={`absolute inset-x-0 bottom-0 flex flex-col items-start gap-1.5 px-2 pt-8 pb-10 bg-gradient-to-t from-black/75 via-black/45 to-transparent text-white ${COVER_REVEAL_CLASS} transition-opacity duration-150 pointer-events-none`}
           >
             {rating != null && rating > 0 && <StarRating value={Math.round(rating)} size="sm" />}
             {pills.length > 0 && (
@@ -216,7 +216,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
         {/* Metadata action buttons — top-left, vertical stack.
             Mounted only while hovered/focused to keep off-hover cards light. */}
         {interactive && !confirming && (
-          <div className="absolute top-2 left-2 flex flex-col gap-1 opacity-0 group-hover:opacity-100 group-hover:starting:opacity-0 transition-opacity duration-150">
+          <div className={`absolute top-2 left-2 flex flex-col gap-1 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150`}>
             {onWantToReadChange && (
               <span className="w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 hover:bg-accent [&>button]:text-paper">
                 <WantToReadToggle
@@ -243,7 +243,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); if (!isScanning) onScanForMetadata(id); }}
-                className={`w-6 h-6 rounded-full bg-ink/60 hover:bg-accent text-white flex items-center justify-center transition-opacity duration-150 ${isScanning ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
+                className={`w-6 h-6 rounded-full bg-ink/60 hover:bg-accent text-white flex items-center justify-center transition-opacity duration-150 ${isScanning ? "opacity-100" : COVER_REVEAL_CLASS}`}
                 title={t("bookCard.scanForMetadata")}
                 disabled={isScanning}
               >
@@ -278,7 +278,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
             type="button"
             onClick={handleDeleteClick}
             aria-label={t("bookCard.removeLabel", { title })}
-            className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 group-hover:starting:opacity-0 transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-red-600 focus:opacity-100 focus:outline-none"
+            className={`absolute bottom-2 right-2 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-red-600 focus:opacity-100 focus:outline-none`}
           >
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
               <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -293,7 +293,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
             onClick={(e) => { e.stopPropagation(); onRemoveFromCollection(); }}
             aria-label={t("bookCard.removeFromCollection")}
             title={t("bookCard.removeFromCollection")}
-            className="absolute bottom-2 left-2 opacity-0 group-hover:opacity-100 group-hover:starting:opacity-0 transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none"
+            className={`absolute bottom-2 left-2 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none`}
           >
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />

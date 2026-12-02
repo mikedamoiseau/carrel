@@ -193,7 +193,14 @@ describe("Library — Discover shelf, cover as object", () => {
     }
     // The description button still appears on hover of the (re-named) group.
     const info = within(card as HTMLElement).getByLabelText(en.library.showDescription);
-    expect(classes(info)).toContain("group-hover:opacity-100");
+    expect(classes(info)).toContain("opacity-0");
+    // Keyboard focus reveals it too (hover alone leaves it invisible when focused).
+    expect(classes(info)).toEqual(expect.arrayContaining([
+      "group-hover:opacity-100",
+      "group-focus-visible:opacity-100",
+      "group-has-[:focus-visible]:opacity-100",
+      "focus-visible:opacity-100",
+    ]));
   });
 
   it("shows loading placeholders as bare covers, not boxed cards", async () => {

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import CoverFrame from "./CoverFrame";
 
 interface SeriesStackCover {
   id: string;
@@ -34,7 +35,7 @@ export default function SeriesStackCard({
           return (
             <div
               key={book.id}
-              className="absolute aspect-[2/3] rounded-lg overflow-hidden bg-warm-subtle border border-warm-border/40"
+              className="absolute aspect-[2/3] rounded-cover overflow-hidden bg-warm-subtle border border-warm-border/40"
               style={{
                 top: 0,
                 left: 0,
@@ -56,28 +57,25 @@ export default function SeriesStackCard({
             </div>
           );
         })}
-        <div
-          className="relative aspect-[2/3] bg-warm-subtle overflow-hidden rounded-lg transition-transform duration-300 group-hover:scale-[1.02]"
-          style={{
-            zIndex: 2,
-            boxShadow: "0 2px 8px rgba(0,0,0,0.18)",
-          }}
-        >
-          {covers[0]?.coverSrc ? (
-            <img
-              src={covers[0].coverSrc}
-              alt={seriesName}
-              loading="lazy"
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="flex items-center justify-center w-full h-full">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" className="text-ink-muted/30">
-                <path d="M4 19.5A2.5 2.5 0 016.5 17H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
-          )}
+        {/* The front cover: above the stacked covers, lifting on hover like a BookCard's */}
+        <div className="relative" style={{ zIndex: 2 }}>
+          <CoverFrame>
+            {covers[0]?.coverSrc ? (
+              <img
+                src={covers[0].coverSrc}
+                alt={seriesName}
+                loading="lazy"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="flex items-center justify-center w-full h-full">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" className="text-ink-muted/30">
+                  <path d="M4 19.5A2.5 2.5 0 016.5 17H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+            )}
+          </CoverFrame>
         </div>
       </div>
       <div className="mt-2 px-0.5">

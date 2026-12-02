@@ -2,6 +2,8 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import en from "../../locales/en.json";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 // jsdom lacks ResizeObserver, which VirtualizedBookGrid instantiates on mount.
 class ResizeObserverStub {
@@ -264,5 +266,75 @@ describe("Library — home shelves, cover as object", () => {
     const lines = card.querySelectorAll("[data-progress-line]");
     expect(lines).toHaveLength(1);
     expect(lines[0].firstElementChild).toHaveStyle({ width: "50%" });
+  });
+});
+
+describe("Library — shelf author line and section headings", () => {
+  const book = (id: string, title: string, extra: Record<string, unknown> = {}) => ({
+    ...gridBook(id, title, false),
+    cover_path: `/covers/${id}.jpg`,
+    ...extra,
+  });
+
+  it("shows the author under the title on a shelf card, truncated, ink-muted, 12px+", async () => {
+    localStorage.setItem("carrel-show-want-to-read", "true");
+    localStorage.setItem("carrel-library-sort-by", "series");
+    invokeResponses["get_library_grid"] = [{ ...book("f", "Flagged Book", { author: "Ursula Le Guin" }), want_to_read: true }];
+    render(<Library />);
+    const shelf = await screen.findByTestId("want-to-read-section");
+    const card = within(shelf).getByText("Flagged Book").closest("button")!;
+    const author = within(card).getByText("Ursula Le Guin");
+    expect(card.querySelector("[data-cover]")!.contains(author)).toBe(false);
+    expect(classes(author)).toEqual(expect.arrayContaining(["text-xs", "text-ink-muted", "truncate"]));
+    // Directly below the title.
+    expect(within(card).getByText("Flagged Book").nextElementSibling).toBe(author);
+  });
+
+  it("omits the author line when a book has no author", async () => {
+    localStorage.setItem("carrel-show-want-to-read", "true");
+    localStorage.setItem("carrel-library-sort-by", "series");
+    invokeResponses["get_library_grid"] = [{ ...book("f", "Flagged Book", { author: "" }), want_to_read: true }];
+    render(<Library />);
+    const shelf = await screen.findByTestId("want-to-read-section");
+    const card = within(shelf).getByText("Flagged Book").closest("button")!;
+    expect(within(card).getByText("Flagged Book").nextElementSibling).toBeNull();
+  });
+
+  it("titles the series sections in Playfair, sentence case, with counts of at least 12px", async () => {
+    localStorage.setItem("carrel-library-sort-by", "series");
+    invokeResponses["get_library_grid"] = [
+      book("a", "Dune", { series: "Dune Saga", volume: 1 }),
+      book("b", "Dune Messiah", { series: "Dune Saga", volume: 2 }),
+      book("c", "Standalone"),
+    ];
+    render(<Library />);
+    const seriesHeading = await screen.findByText("Dune Saga");
+    const otherHeading = screen.getByText("Other books");
+    for (const heading of [seriesHeading, otherHeading]) {
+      expect(classes(heading), heading.textContent!).toEqual(expect.arrayContaining(["font-serif", "text-lg", "text-ink"]));
+      expect(classes(heading).filter((c) => /uppercase|tracking-/.test(c))).toEqual([]);
+      // The count beside it.
+      const count = heading.nextElementSibling!;
+      // (this file's i18n mock does not resolve plurals, so the key shows)
+      expect(count).toHaveTextContent(/books/i);
+      expect(classes(count).filter((c) => /^text-\[\d+px\]$/.test(c))).toEqual([]);
+    }
+  });
+});
+
+describe("Library — one definition of the heading and the rail", () => {
+  const library = readFileSync(resolve(__dirname, "../Library.tsx"), "utf8");
+
+  it("uses SECTION_HEADING_CLASS for every shelf and section heading, with no uppercase micro-labels", () => {
+    // 3 shelves + collection/series header + back button + 3x "Other books"/series-name rows
+    expect(library.match(/SECTION_HEADING_CLASS/g)!.length).toBeGreaterThanOrEqual(8);
+    expect(library).not.toMatch(/uppercase tracking-/);
+    expect(library).not.toMatch(/font-serif text-lg/);
+    expect(library).not.toMatch(/text-\[10px\]/);
+  });
+
+  it("uses SHELF_RAIL_CLASS for all three rails", () => {
+    expect(library.match(/className=\{SHELF_RAIL_CLASS\}/g)).toHaveLength(3);
+    expect(library).not.toContain("overflow-x-auto");
   });
 });

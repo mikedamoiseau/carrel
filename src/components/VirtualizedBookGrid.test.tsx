@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { render } from "@testing-library/react";
-import { BOOK_GRID_CLASS, GAP, MIN_CARD_WIDTH } from "../lib/bookGrid";
+import { BOOK_GRID_CLASS, GRID_GAP, MIN_CARD_WIDTH, skeletonCardCount } from "../lib/bookGrid";
 import { GridRow, calcColumns, chunkRows } from "./VirtualizedBookGrid";
 
 /** What the browser does for `repeat(auto-fill, minmax(min, 1fr))` with a
@@ -45,7 +45,7 @@ describe("calcColumns", () => {
 
   it("agrees with the browser's auto-fill column count at every width", () => {
     for (let w = 148; w <= 2400; w++) {
-      expect(calcColumns(w), `width ${w}`).toBe(cssAutoFillColumns(w, MIN_CARD_WIDTH, GAP));
+      expect(calcColumns(w), `width ${w}`).toBe(cssAutoFillColumns(w, MIN_CARD_WIDTH, GRID_GAP));
     }
   });
 });
@@ -54,7 +54,7 @@ describe("the CSS grid and the virtualized math share one min width and gap", ()
   it("BOOK_GRID_CLASS declares the same min width and gap as the JS constants", () => {
     // Fails if either side is edited without the other: the CSS grid would
     // then lay out a different column count than the virtualized rows.
-    expect(cssGridFromClass(BOOK_GRID_CLASS)).toEqual({ min: MIN_CARD_WIDTH, gap: GAP });
+    expect(cssGridFromClass(BOOK_GRID_CLASS)).toEqual({ min: MIN_CARD_WIDTH, gap: GRID_GAP });
   });
 
   it("calcColumns matches the columns the CSS class would produce, whatever the constants", () => {
@@ -88,6 +88,22 @@ describe("the CSS grid and the virtualized math share one min width and gap", ()
   });
 });
 
+describe("skeletonCardCount", () => {
+  it("fills the first screen using the grid's own column math", () => {
+    // 1200 - 64 = 1136 of content -> calcColumns = 6; (900 - 120) / 300 -> 3 rows.
+    expect(skeletonCardCount(1200, 900)).toBe(calcColumns(1136) * 3);
+    // Capped at 24, floored at 4.
+    expect(skeletonCardCount(4000, 4000)).toBe(24);
+    expect(skeletonCardCount(300, 200)).toBe(4);
+  });
+
+  it("is derived from the shared constants, not a second hard-coded card width", () => {
+    const library = readFileSync(resolve(__dirname, "../screens/Library.tsx"), "utf8");
+    expect(library).not.toMatch(/\/ 168\b|\/ 180\b/);
+    expect(library).toContain("skeletonCardCount(");
+  });
+});
+
 describe("GridRow", () => {
   it("lays a row out as equal fluid columns with the shared gap", () => {
     const { container } = render(
@@ -96,7 +112,7 @@ describe("GridRow", () => {
     const row = container.firstElementChild as HTMLElement;
     expect(row.style.display).toBe("grid");
     expect(row.style.gridTemplateColumns).toBe("repeat(4, minmax(0, 1fr))");
-    expect(row.style.columnGap).toBe(`${GAP}px`);
+    expect(row.style.columnGap).toBe(`${GRID_GAP}px`);
     // A short last row keeps its cards in the leading columns, same width as a full row.
     expect(Array.from(row.children).map((c) => c.textContent)).toEqual(["8:a", "9:b"]);
   });

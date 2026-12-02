@@ -18,6 +18,7 @@ vi.mock("react-i18next", () => ({
 
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import BookCard, { type BookCardData } from "./BookCard";
+import { GRID_GAP } from "../lib/bookGrid";
 
 afterEach(() => cleanup());
 
@@ -76,11 +77,10 @@ describe("BookCard — the cover is the object, not a boxed card", () => {
   it("gives the cover a 4-6px radius, the layered cover shadow and a 1px inner highlight", () => {
     const { card } = renderCard();
     const cover = card.querySelector("[data-cover]")!;
-    const radius = classes(cover)
-      .map((c) => /^rounded-\[(\d+)px\]$/.exec(c)?.[1])
-      .find(Boolean);
-    expect(Number(radius)).toBeGreaterThanOrEqual(4);
-    expect(Number(radius)).toBeLessThanOrEqual(6);
+    // The radius comes from the --radius-cover token, not a literal.
+    expect(classes(cover)).toContain("rounded-cover");
+    expect(classes(cover).filter((c) => /^rounded-\[/.test(c))).toEqual([]);
+    expect(classes(card.querySelector("[data-cover-lift]")!)).toContain("after:rounded-cover");
     expect(classes(cover)).toContain("shadow-(--shadow-cover)");
     // The highlight must sit above the image, so it is its own overlay.
     const edge = cover.querySelector("[data-cover-edge]")!;
@@ -98,6 +98,13 @@ describe("BookCard — the cover is the object, not a boxed card", () => {
 });
 
 describe("BookCard — hover lift", () => {
+  it("is the `group` the cover's hover and focus variants key off", () => {
+    // Without it the lift, the shadow fade, the details overlay and the
+    // action buttons all stop responding to hover and focus.
+    const { card } = renderCard();
+    expect(classes(card)).toContain("group");
+  });
+
   it("lifts an inner wrapper with the translate property, never the button", () => {
     const { card } = renderCard();
     const lift = card.querySelector("[data-cover-lift]")!;
@@ -236,11 +243,17 @@ describe("BookCard — reading-status colours come from tokens", () => {
   });
 
   it("keeps finished on the accent and a status-less badge on ink", () => {
-    const fin = renderCard({ progress: 100, status: "finished" });
-    expect(classes(fin.card.querySelector("[data-cover] span[title]")!)).toContain("bg-accent");
+    // A linked book also has a titled badge on the cover; pick the status one.
+    const statusBadge = (card: HTMLElement) =>
+      card.querySelector('[data-cover] span[title][aria-label^="bookCard."]')!;
+    const fin = renderCard({ progress: 100, status: "finished", isImported: false });
+    expect(fin.card.querySelector('[data-cover] [title="bookCard.linkedBadge"]')).not.toBeNull();
+    expect(statusBadge(fin.card)).toHaveAttribute("aria-label", expect.stringContaining("statusFinished"));
+    expect(classes(statusBadge(fin.card))).toContain("bg-accent");
     cleanup();
-    const plain = renderCard({ progress: 10 });
-    expect(classes(plain.card.querySelector("[data-cover] span[title]")!)).toContain("bg-ink/70");
+    const plain = renderCard({ progress: 10, isImported: false });
+    expect(statusBadge(plain.card)).toHaveAttribute("aria-label", expect.stringContaining("progressRead"));
+    expect(classes(statusBadge(plain.card))).toContain("bg-ink/70");
   });
 });
 
@@ -265,15 +278,30 @@ describe("index.css — cover and status tokens", () => {
     expect(theme).toContain("--color-status-paused:");
   });
 
-  it("lets the cover shadow and lift escape .card-cv's paint containment", () => {
+  it("lets the cover shadow and lift escape .card-cv's paint containment without overlapping neighbours", () => {
     // content-visibility:auto implies paint containment, which clips at the
     // padding box. Padding with an equal negative margin gives the shadow room
-    // without moving the card in the grid.
+    // without moving the card in the grid, but the grid gap is 20px, so more
+    // than half of it (10px) would overlap the neighbours' hit areas.
     const card = block(".card-cv");
-    const pad = /padding:\s*(\d+)px/.exec(card)?.[1];
-    const margin = /margin:\s*-(\d+)px/.exec(card)?.[1];
-    expect(Number(pad)).toBeGreaterThanOrEqual(12);
+    const pad = Number(/padding:\s*(\d+)px/.exec(card)?.[1]);
+    const margin = Number(/margin:\s*-(\d+)px/.exec(card)?.[1]);
+    expect(pad).toBeGreaterThanOrEqual(8);
+    expect(pad).toBeLessThanOrEqual(GRID_GAP / 2);
     expect(margin).toBe(pad);
+  });
+
+  it("sizes .card-cv's placeholder for the fluid card, not the old 160px column", () => {
+    const card = block(".card-cv");
+    expect(card).not.toContain("160px");
+    expect(card).toMatch(/contain-intrinsic-height:\s*auto\s+\d+px/);
+    expect(card).not.toMatch(/contain-intrinsic-width/);
+  });
+
+  it("defines the cover radius token as 4-6px", () => {
+    const radius = /--radius-cover:\s*(\d+)px/.exec(block("@theme"))?.[1];
+    expect(Number(radius)).toBeGreaterThanOrEqual(4);
+    expect(Number(radius)).toBeLessThanOrEqual(6);
   });
 
   it("layers the cover shadow (more than one shadow) and does not use pure black", () => {
@@ -334,5 +362,42 @@ describe("BookCard — behaviours that must survive the restyle", () => {
     const cover = card.querySelector("[data-cover]")!;
     expect(cover).toHaveTextContent("pdf");
     expect(cover.querySelector('[title="bookCard.linkedBadge"]')).not.toBeNull();
+  });
+});
+
+describe("BookCard — keyboard focus reveals what hover reveals", () => {
+  const REVEAL = ["group-hover:opacity-100", "group-focus-visible:opacity-100", "group-has-[:focus-visible]:opacity-100"];
+  const STARTING = [
+    "group-hover:starting:opacity-0",
+    "group-focus-visible:starting:opacity-0",
+    "group-has-[:focus-visible]:starting:opacity-0",
+  ];
+
+  it("shows the quick-action stack on keyboard focus, so its buttons are not invisible", () => {
+    const { card } = renderCard({}, { onEdit: vi.fn(), onInfo: vi.fn(), onWantToReadChange: vi.fn() });
+    fireEvent.focus(card);
+    // The stack's own opacity multiplies its buttons', so a button's
+    // focus:opacity-100 cannot rescue a hidden stack.
+    const stack = screen.getByLabelText(/bookCard.editLabel/).parentElement!;
+    const tokens = classes(stack);
+    expect(tokens).toContain("opacity-0");
+    for (const c of [...REVEAL, ...STARTING]) expect(tokens, c).toContain(c);
+  });
+
+  it.each([
+    ["delete", /bookCard.removeLabel/, { onDelete: vi.fn() }],
+    ["remove-from-collection", /bookCard.removeFromCollection/, { onRemoveFromCollection: vi.fn() }],
+  ])("shows the %s button when the card has keyboard focus", (_name, label, actions) => {
+    const { card } = renderCard({}, actions);
+    fireEvent.focus(card);
+    const tokens = classes(screen.getAllByLabelText(label)[0]);
+    for (const c of [...REVEAL, ...STARTING]) expect(tokens, c).toContain(c);
+  });
+
+  it("shows the scan button on keyboard focus too", () => {
+    const { card } = renderCard({}, { onScanForMetadata: vi.fn() });
+    fireEvent.focus(card);
+    const scan = screen.getByTitle("bookCard.scanForMetadata");
+    for (const c of REVEAL) expect(classes(scan), c).toContain(c);
   });
 });

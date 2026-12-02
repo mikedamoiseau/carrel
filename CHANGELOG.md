@@ -77,9 +77,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   lifts and its shadow deepens (with Reduce motion on, the shadow still fades
   but the cover stays put). The grid's columns now stretch to fill the window
   instead of leaving a gap at the right edge, and the Continue reading, Want to
-  read and Discover rows use the same covers under serif, sentence-case
-  headings. Card text is never smaller than 12px, and the green and amber
-  Active/Paused badge colours now adapt to dark mode.
+  read and Discover rows use the same covers (with the author under the title)
+  under serif, sentence-case headings. The series and collection headers
+  ("Other books", a series name) and the stacked-series cards follow the same
+  style. Card text is never smaller than 12px, the quick-action buttons and
+  details now also appear when you tab to a card, and the green and amber
+  Active/Paused badge colours adapt to dark mode.
 - **Web UI book page** reserves space for the cover while it loads, so the
   text below no longer jumps down by a whole cover's height.
 - **Web UI menus, popovers and drawers now animate in and out.** The Aa text

@@ -149,6 +149,9 @@ Reach for these before hand-rolling:
 | `useFocusTrap` | Tab/Escape trapping + autofocus for any modal |
 | `usePresence` / `withPresence` | Enter *and* exit animation for a centred dialog, drawer, popover or toast: keeps it mounted (`data-state="closed"`, `inert`, focus trap suspended) until its own `animationend`. Pair with `SCRIM_CLASS` / `MODAL_CLASS` for a centred dialog (the scrim is always `bg-ink/40 backdrop-blur-sm`), `DRAWER_SCRIM_CLASS` (light tint, no blur) / `DRAWER_LEFT_CLASS` / `DRAWER_RIGHT_CLASS` for a side drawer, and `POPOVER_CLASS` / `popoverAttrs` for a dropdown |
 | `useUndoableRemoval` | Deferred-execution undo for list removals |
+| `CoverFrame` | A book cover as an object (radius, shadow, inner highlight, hover/focus lift); see "Book covers" below. Also exports `COVER_REVEAL_CLASS` / `COVER_REVEAL_STARTING_CLASS` for anything shown on hover or keyboard focus |
+| `ShelfBookCard` | A card on a Library home shelf (Continue reading, Want to read): `CoverFrame` plus title, author and a thin progress line |
+| `BookCardSlot` | What a Library grid puts around every `BookCard`: the drag handlers and the select-mode checkbox, anchored to an inner box that is exactly the card |
 
 ## Dark mode — semantic tokens by default; risk-shade colors need `dark:`
 
@@ -185,11 +188,13 @@ card box: no `bg-surface`, border, `rounded-xl` or `shadow-sm`. Wrap the cover
 in `CoverFrame` (`components/CoverFrame.tsx`) and put the text on the paper
 beneath it.
 
-- **`CoverFrame`** gives the 5px radius, the layered warm shadow
-  `--shadow-cover`, and a 1px inner highlight (`--shadow-cover-edge`) drawn as
-  an overlay so it sits above the image. All three are `index.css` tokens with
-  dark-mode values under `.dark`; use them as `shadow-(--shadow-cover)`, don't
-  copy the numbers. `data-cover` marks the one element holding the cover
+- **`CoverFrame`** gives the corner radius (`--radius-cover`, 5px, used as
+  `rounded-cover`), the layered warm shadow `--shadow-cover`, and a 1px inner
+  highlight (`--shadow-cover-edge`) drawn as an overlay so it sits above the
+  image. The shadows are `index.css` tokens with dark-mode values under
+  `.dark`; use them as `shadow-(--shadow-cover)`, and the radius as
+  `rounded-cover`. Don't copy the numbers. Anything else that is a cover
+  (the series stack, skeletons) uses the same tokens. `data-cover` marks the one element holding the cover
   image, for view transitions to name later.
 - **Hover** lifts the wrapper with the `translate` property (never
   `transform`) and fades a deeper `--shadow-cover-lift` shadow in on its
@@ -198,13 +203,21 @@ beneath it.
   `motion-safe:` only, so Reduce motion never leaves it mid-lift. Keyboard
   focus does the same as hover: it needs both `group-focus-visible:` (the
   button itself) and `group-has-[:focus-visible]:` (a control inside it),
-  because `:has()` never matches the element itself.
+  because `:has()` never matches the element itself. Don't type that trio by
+  hand: `COVER_REVEAL_CLASS` (`opacity-0` until hover or focus) and, for
+  something mounted on demand, `COVER_REVEAL_STARTING_CLASS` carry it. Anything
+  shown on hover must also appear on keyboard focus.
 - **Hover details** (stars, metadata pills) live in the cover's bottom overlay,
   always mounted so they stay reachable without a mouse.
 - **A shelf rail needs room.** `overflow-x-auto` clips on y too, so a rail of
-  covers carries `pt-2 pb-5` (with a matching negative margin) for the lift and
-  shadow, and `.card-cv` pads and negatively margins itself for the same
-  reason (`content-visibility: auto` implies paint containment).
+  covers uses `SHELF_RAIL_CLASS` (`lib/sectionStyles.ts`), which pads for the
+  lift and shadow and takes the room back with a negative margin. `.card-cv`
+  (the series-sort grid's wrapper) does the same with 10px of padding and
+  margin, for the same reason (`content-visibility: auto` implies paint
+  containment); keep it at or below half the 20px grid gap so neighbouring
+  hit areas never overlap, and never position anything against it. Put
+  absolutely positioned extras (the select checkbox) inside `BookCardSlot`'s
+  anchor, which is exactly the card.
 - **Text under 12px is not allowed** on a card.
 - **Status colours** (reading-status badge) are tokens, `bg-status-active` /
   `bg-status-paused`, defined for both themes. Don't write hex colours in
@@ -214,7 +227,7 @@ beneath it.
 
 The desktop grid is fluid: `repeat(auto-fill, minmax(148px, 1fr))` with a 20px
 gap. `lib/bookGrid.ts` is the single source: `BOOK_GRID_CLASS` for the
-non-virtualized views and `MIN_CARD_WIDTH` / `GAP` for the virtualized rows'
+non-virtualized views and `MIN_CARD_WIDTH` / `GRID_GAP` for the virtualized rows'
 column math (`calcColumns`). A test parses the class and fails if the two
 drift apart, because virtualization would then lay rows out in a different
 column count than the CSS grid. Change them together, and keep the class a
@@ -222,5 +235,7 @@ literal string (Tailwind scans source text).
 
 ## Section headings — Playfair, sentence case
 
-A shelf or section heading is `font-serif text-lg text-ink` in sentence case
-("Continue reading"), not an uppercase tracked micro-label.
+A shelf or section heading (a Library shelf, a series or collection header,
+"Other books") uses `SECTION_HEADING_CLASS` (`lib/sectionStyles.ts`, which is
+`font-serif text-lg text-ink`) in sentence case ("Continue reading"), not an
+uppercase tracked micro-label. The count beside it is at least 12px.

@@ -1,14 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Virtuoso } from "react-virtuoso";
-import { GAP, MIN_CARD_WIDTH } from "../lib/bookGrid";
+import { GRID_GAP, calcColumns } from "../lib/bookGrid";
 
-/** Columns that fit in `width` px, mirroring the CSS
- * `repeat(auto-fill, minmax(MIN_CARD_WIDTH, 1fr))` with a `GAP` gap that
- * `BOOK_GRID_CLASS` declares: the most columns whose minimums and gaps fit.
- * Exported for testing. */
-export function calcColumns(width: number): number {
-  return Math.max(1, Math.floor((width + GAP) / (MIN_CARD_WIDTH + GAP)));
-}
+// The column math lives in lib/bookGrid (the Library skeleton shares it).
+export { calcColumns };
 
 /** Chunk a flat list into rows of `columns`. Exported for testing. */
 export function chunkRows<T>(items: T[], columns: number): T[][] {
@@ -47,8 +42,8 @@ export function GridRow<T>({ items, startIndex, columns, renderItem, itemKey }: 
       style={{
         display: "grid",
         gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-        columnGap: GAP,
-        paddingBottom: GAP,
+        columnGap: GRID_GAP,
+        paddingBottom: GRID_GAP,
       }}
     >
       {items.map((item, colIndex) => (

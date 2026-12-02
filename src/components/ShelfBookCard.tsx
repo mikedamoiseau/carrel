@@ -2,7 +2,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import CoverFrame from "./CoverFrame";
 
 interface ShelfBookCardProps {
-  book: { id: string; title: string; cover_path: string | null };
+  book: { title: string; author?: string; cover_path: string | null };
   /** 0-100; the progress line shows only when above zero. */
   progress?: number;
   onOpen: () => void;
@@ -34,6 +34,7 @@ export default function ShelfBookCard({ book, progress = 0, onOpen }: ShelfBookC
       </CoverFrame>
       <div className="pt-2">
         <p className="text-xs font-semibold text-ink truncate">{book.title}</p>
+        {book.author && <p className="text-xs text-ink-muted truncate">{book.author}</p>}
         {progress > 0 && (
           <div data-progress-line className="mt-1 h-0.5 rounded-full bg-warm-subtle">
             <div className="h-full rounded-full bg-accent" style={{ width: `${progress}%` }} />

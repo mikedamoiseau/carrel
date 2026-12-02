@@ -118,6 +118,9 @@
   --color-status-active: var(--status-active);
   --color-status-paused: var(--status-paused);
 
+  /* Book cover corner radius (CoverFrame, the series stack, skeletons) */
+  --radius-cover: 5px;
+
   /* Animation */
   /* Default curve for every `transition-*` utility that names no easing:
      the house ease-out, so state changes settle the same way. Duration
@@ -289,12 +292,17 @@
 /* Browser skips layout/paint for cards scrolled far off-screen */
 .card-cv {
   content-visibility: auto;
-  contain-intrinsic-size: 160px 310px;
+  /* Only the height needs a placeholder (the width comes from the fluid
+     grid): a cover at the narrowest column plus its text. `auto` remembers the
+     real height once the card has rendered. */
+  contain-intrinsic-height: auto 320px;
   /* content-visibility:auto implies paint containment, which would clip the
      cover's shadow and hover lift at the card's edge. The padding is room for
-     them; the equal negative margin keeps the card where the grid put it. */
-  padding: 12px;
-  margin: -12px;
+     them; the equal negative margin keeps the card where the grid put it. It is
+     half the 20px grid gap at most, so neighbouring cards' hit areas never
+     overlap. */
+  padding: 10px;
+  margin: -10px;
 }
 
 /* ── Form focus enhancement ─────────────────────────────────── */
