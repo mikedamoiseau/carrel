@@ -324,7 +324,7 @@ function AppShell() {
         </Routes>
       </main>
 
-      {statsOpen && <ReadingStats onClose={() => setStatsOpen(false)} />}
+      <ReadingStats open={statsOpen} onClose={() => setStatsOpen(false)} />
       {vocabularyOpen && <VocabularyPanel onClose={() => setVocabularyOpen(false)} />}
       {catalogOpen && (
         <CatalogBrowser

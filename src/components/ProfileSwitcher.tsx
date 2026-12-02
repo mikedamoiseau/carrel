@@ -286,26 +286,24 @@ export default function ProfileSwitcher({ onSwitch }: ProfileSwitcherProps) {
         </div>
       )}
 
-      {pendingDelete && (
-        <ConfirmDialog
-          title={t("profiles.deleteConfirmTitle", { name: pendingDelete })}
-          message={t("profiles.deleteConfirmMessage")}
-          confirmLabel={t("profiles.deleteConfirm")}
-          confirmDisabled={deleting}
-          onConfirm={() => handleDelete(pendingDelete)}
-          onCancel={() => { setPendingDelete(null); setError(null); }}
-        >
-          {error && <p className="text-xs text-red-500">{error}</p>}
-        </ConfirmDialog>
-      )}
+      <ConfirmDialog
+        open={pendingDelete != null}
+        title={t("profiles.deleteConfirmTitle", { name: pendingDelete })}
+        message={t("profiles.deleteConfirmMessage")}
+        confirmLabel={t("profiles.deleteConfirm")}
+        confirmDisabled={deleting}
+        onConfirm={() => { if (pendingDelete) handleDelete(pendingDelete); }}
+        onCancel={() => { setPendingDelete(null); setError(null); }}
+      >
+        {error && <p className="text-xs text-red-500">{error}</p>}
+      </ConfirmDialog>
 
-      {lockPrompt && (
-        <ProfileUnlockDialog
-          profile={lockPrompt}
-          onUnlocked={handleUnlocked}
-          onCancel={() => setLockPrompt(null)}
-        />
-      )}
+      <ProfileUnlockDialog
+        open={lockPrompt != null}
+        profile={lockPrompt ?? ""}
+        onUnlocked={handleUnlocked}
+        onCancel={() => setLockPrompt(null)}
+      />
     </div>
   );
 }

@@ -23,7 +23,7 @@ export default function KidsModeBanner() {
           {t("kids.leave")}
         </button>
       </div>
-      {leaving && <KidsExitDialog onClose={() => setLeaving(false)} onExited={() => setLeaving(false)} />}
+      <KidsExitDialog open={leaving} onClose={() => setLeaving(false)} onExited={() => setLeaving(false)} />
     </>
   );
 }

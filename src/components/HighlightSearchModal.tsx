@@ -3,6 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { useDebounce } from "../hooks/useDebounce";
 import { useFocusTrap } from "../lib/useFocusTrap";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 
 interface HighlightSearchResult {
   highlightId: string;
@@ -21,17 +23,19 @@ interface HighlightSearchModalProps {
   onNavigate: (bookId: string, chapterIndex: number) => void;
 }
 
-export default function HighlightSearchModal({
+function HighlightSearchDialog({
   onClose,
   onNavigate,
-}: HighlightSearchModalProps) {
+  state,
+  onAnimationEnd,
+}: HighlightSearchModalProps & PresenceProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<HighlightSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const debouncedQuery = useDebounce(query, 250);
   const inputRef = useRef<HTMLInputElement>(null);
-  const trapRef = useFocusTrap(onClose);
+  const trapRef = useFocusTrap(onClose, state === "open");
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -73,15 +77,19 @@ export default function HighlightSearchModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh]"
+      {...presenceAttrs(state)}
     >
       <div
-        className="absolute inset-0 bg-black/40"
+        className={`absolute inset-0 ${SCRIM_CLASS}`}
+        data-state={state}
         onClick={onClose}
         role="presentation"
       />
       <div
         ref={trapRef}
-        className="relative z-10 w-full max-w-2xl max-h-[70vh] flex flex-col bg-surface rounded-xl shadow-2xl border border-warm-border overflow-hidden"
+        className={`relative z-10 w-full max-w-2xl max-h-[70vh] flex flex-col bg-surface rounded-xl shadow-2xl border border-warm-border overflow-hidden ${MODAL_CLASS}`}
+        data-state={state}
+        onAnimationEnd={onAnimationEnd}
         role="dialog"
         aria-label={t("highlightSearch.title")}
       >
@@ -183,3 +191,5 @@ export default function HighlightSearchModal({
     </div>
   );
 }
+
+export default withPresence<HighlightSearchModalProps>(HighlightSearchDialog);

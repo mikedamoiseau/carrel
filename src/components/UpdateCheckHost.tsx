@@ -13,6 +13,8 @@ import UpdateModal from "./UpdateModal";
 export default function UpdateCheckHost({ deferWhilePresent }: { deferWhilePresent: boolean }) {
   const { isActive: onboardingActive } = useOnboardingContext();
   const { modal, close } = useUpdateCheck(onboardingActive);
-  if (!modal || deferWhilePresent || onboardingActive) return null; // held; shows once the overlay closes
-  return <UpdateModal state={modal} onClose={close} />;
+  // Held while `deferWhilePresent` / onboarding; shows once the overlay closes.
+  // Always mounted so the modal can play its exit when `modal` is cleared.
+  const open = modal != null && !deferWhilePresent && !onboardingActive;
+  return <UpdateModal open={open} state={modal} onClose={close} />;
 }

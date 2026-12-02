@@ -107,6 +107,9 @@ describe("Toast undo action", () => {
 
     expect(onTimeout).toHaveBeenCalledTimes(1);
     expect(onUndo).not.toHaveBeenCalled();
+    // The commit ran at the deadline; the toast then lingers through its exit.
+    expect(screen.getByText("Book removed")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(500));
     expect(screen.queryByText("Book removed")).not.toBeInTheDocument();
   });
 
@@ -134,6 +137,9 @@ describe("Toast undo action", () => {
     expect(screen.getByText("Book removed")).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(1));
     expect(onTimeout).toHaveBeenCalledTimes(1);
+    // Commit ran at the deadline; the node stays only for its exit.
+    expect(screen.getByText("Book removed")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(500));
     expect(screen.queryByText("Book removed")).not.toBeInTheDocument();
   });
 
@@ -151,5 +157,112 @@ describe("Toast undo action", () => {
 
     expect(onTimeout).toHaveBeenCalledTimes(1);
     expect(onUndo).not.toHaveBeenCalled();
+  });
+});
+
+describe("Toast exit", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanup();
+  });
+
+  function Trigger({ onTimeout }: { onTimeout: () => void }) {
+    const { addToast } = useToast();
+    return (
+      <button
+        onClick={() =>
+          addToast("Saved", "info", {
+            durationMs: 5000,
+            action: { label: "Undo", onClick: () => {} },
+            onTimeout,
+          })
+        }
+      >
+        trigger
+      </button>
+    );
+  }
+
+  function setup(onTimeout = vi.fn()) {
+    render(
+      <ToastProvider>
+        <Trigger onTimeout={onTimeout} />
+      </ToastProvider>
+    );
+    act(() => fireEvent.click(screen.getByText("trigger")));
+    return onTimeout;
+  }
+
+  const toastNode = () => screen.getByText("Saved").parentElement as HTMLElement;
+
+  it("runs onTimeout at the deadline but keeps the node through its exit", () => {
+    const onTimeout = setup();
+    expect(toastNode()).toHaveAttribute("data-state", "open");
+    act(() => vi.advanceTimersByTime(4999));
+    expect(onTimeout).not.toHaveBeenCalled();
+
+    act(() => vi.advanceTimersByTime(1));
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+    // Still on screen, now closing and not interactive.
+    expect(toastNode()).toHaveAttribute("data-state", "closed");
+    expect(toastNode()).toHaveAttribute("inert");
+
+    // Gone once the exit has had time to finish.
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+  });
+
+  it("is removed as soon as its own exit animation ends", () => {
+    setup();
+    act(() => vi.advanceTimersByTime(5000));
+    expect(toastNode()).toHaveAttribute("data-state", "closed");
+    fireEvent.animationEnd(toastNode());
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+  });
+
+  it("manual dismiss commits at once and then plays the exit", () => {
+    const onTimeout = setup();
+    act(() => fireEvent.click(screen.getByLabelText("Dismiss")));
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+    expect(toastNode()).toHaveAttribute("data-state", "closed");
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+  });
+
+  it("a toast that is already closing cannot be undone after its commit ran", () => {
+    const onTimeout = setup();
+    act(() => vi.advanceTimersByTime(5000));
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+    // inert blocks real clicks; the handler must also be a no-op if reached.
+    act(() => fireEvent.click(screen.getByText("Undo")));
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+  });
+
+  it("closing one toast does not disturb another", () => {
+    render(
+      <ToastProvider>
+        <Two />
+      </ToastProvider>
+    );
+    function Two() {
+      const { addToast } = useToast();
+      return (
+        <button
+          onClick={() => {
+            addToast("First", "info", { durationMs: 1000 });
+            addToast("Second", "info", { durationMs: 9000 });
+          }}
+        >
+          go
+        </button>
+      );
+    }
+    act(() => fireEvent.click(screen.getByText("go")));
+    act(() => vi.advanceTimersByTime(1000));
+    act(() => vi.advanceTimersByTime(500));
+    expect(screen.queryByText("First")).not.toBeInTheDocument();
+    expect(screen.getByText("Second").parentElement).toHaveAttribute("data-state", "open");
   });
 });

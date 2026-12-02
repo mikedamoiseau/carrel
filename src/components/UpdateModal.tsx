@@ -3,6 +3,15 @@ import { useTranslation } from "react-i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useToast } from "./Toast";
 import { friendlyError } from "../lib/errors";
+import {
+  MODAL_CLASS,
+  OVERLAY_EXIT_MS,
+  SCRIM_CLASS,
+  presenceAttrs,
+  useHeldWhileClosed,
+  usePresence,
+} from "../hooks/usePresence";
+import type { PresenceProps } from "./withPresence";
 
 export interface UpdateCheck {
   update_available: boolean;
@@ -39,17 +48,47 @@ export function isTrustedChangelogUrl(raw: string): boolean {
 }
 
 interface Props {
-  state: UpdateModalState;
+  /** Defaults to `true`; drive it so the dialog can play its exit. */
+  open?: boolean;
+  /**
+   * What to show. Clearing it on close is fine: the modal keeps rendering the
+   * last non-null state until it has finished closing.
+   */
+  state: UpdateModalState | null;
   onClose: () => void;
 }
 
-export default function UpdateModal({ state, onClose }: Props) {
+export default function UpdateModal({ open = true, state: liveState, onClose }: Props) {
+  const state = useHeldWhileClosed(open && liveState != null, liveState);
+  const presence = usePresence(open && liveState != null, OVERLAY_EXIT_MS);
+  if (!presence.mounted || !state) return null;
+  return (
+    <UpdateDialog
+      state={state}
+      onClose={onClose}
+      presence={presence.state}
+      onAnimationEnd={presence.onAnimationEnd}
+    />
+  );
+}
+
+function UpdateDialog({
+  state,
+  onClose,
+  presence,
+  onAnimationEnd,
+}: Omit<Props, "open" | "state"> & Pick<PresenceProps, "onAnimationEnd"> & {
+  state: UpdateModalState;
+  presence: PresenceProps["state"];
+}) {
   const { t } = useTranslation();
   const { addToast } = useToast();
   const dialogRef = useRef<HTMLDivElement>(null);
   const downloadRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    // Suspended while closing: Escape stops during the exit.
+    if (presence !== "open") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopImmediatePropagation();
@@ -62,7 +101,7 @@ export default function UpdateModal({ state, onClose }: Props) {
     // states without a primary action don't show a focus ring on the ✕.
     (downloadRef.current ?? dialogRef.current)?.focus();
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, presence]);
 
   const title =
     state.status === "available"
@@ -74,17 +113,17 @@ export default function UpdateModal({ state, onClose }: Props) {
           : t("updateCheck.loading");
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center" {...presenceAttrs(presence)}>
+      <div className={`absolute inset-0 ${SCRIM_CLASS}`} data-state={presence} onClick={onClose} />
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="bg-surface border border-warm-border rounded-2xl shadow-xl max-w-lg w-full mx-4 max-h-[80vh] flex flex-col overflow-hidden focus:outline-none"
+        data-state={presence}
+        className={`relative bg-surface border border-warm-border rounded-2xl shadow-xl max-w-lg w-full mx-4 max-h-[80vh] flex flex-col overflow-hidden focus:outline-none ${MODAL_CLASS}`}
+        onAnimationEnd={onAnimationEnd}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between p-5 border-b border-warm-border">

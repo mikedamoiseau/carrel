@@ -118,10 +118,22 @@ describe("UpdateModal", () => {
 
   it("closes via close button, backdrop, and Escape", () => {
     const onClose = vi.fn();
-    const { container } = render(<UpdateModal state={{ status: "loading" }} onClose={onClose} />);
+    render(<UpdateModal state={{ status: "loading" }} onClose={onClose} />);
     fireEvent.click(screen.getByLabelText("updateCheck.close"));
-    fireEvent.click(container.firstChild as Element); // backdrop
+    // The backdrop is the scrim layer sitting behind the dialog panel.
+    fireEvent.click(screen.getByRole("dialog").previousElementSibling as Element);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps showing the last state while closing after the host clears it", () => {
+    const { rerender } = render(
+      <UpdateModal open state={{ status: "available", data: sample }} onClose={() => {}} />,
+    );
+    rerender(<UpdateModal open={false} state={null} onClose={() => {}} />);
+    expect(screen.getByText("updateCheck.newVersion:2.8.0")).toBeTruthy();
+    expect(screen.getByRole("dialog", { hidden: true }).closest("[inert]")).not.toBeNull();
+    fireEvent.animationEnd(screen.getByRole("dialog", { hidden: true }));
+    expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
   });
 });

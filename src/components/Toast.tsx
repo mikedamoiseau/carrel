@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from "react";
+import { OVERLAY_EXIT_MS, presenceAttrs, usePresence } from "../hooks/usePresence";
 
 export type ToastType = "success" | "error" | "info";
 
@@ -35,6 +36,8 @@ interface Toast {
   message: string;
   type: ToastType;
   action?: ToastAction;
+  /** Decided (timed out, dismissed, undone) and playing its exit animation. */
+  closing?: boolean;
 }
 
 interface ToastContextValue {
@@ -72,8 +75,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Remove a toast and clear its timer. When `runTimeout` is true, fire the
-  // toast's onTimeout (commit). The undo action passes `false` to suppress it.
+  // Take a toast out of play: clear its timer and, when `runTimeout` is true,
+  // fire its onTimeout (commit; the undo action passes `false` to suppress
+  // it). The toast is only *marked* closing here so its exit can play; the
+  // container removes it afterwards through `remove`.
   const finalize = useCallback((id: number, runTimeout: boolean) => {
     const timer = timers.current.get(id);
     if (timer) {
@@ -84,8 +89,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     remaining.current.delete(id);
     const cb = onTimeouts.current.get(id);
     onTimeouts.current.delete(id);
-    setToasts((prev) => prev.filter((t) => t.id !== id));
+    setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, closing: true } : t)));
     if (runTimeout && cb) cb();
+  }, []);
+
+  const remove = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
   const startTimer = useCallback(
@@ -134,8 +143,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         onDismiss={(id) => finalize(id, true)}
         onPause={pause}
         onResume={resume}
+        onExited={remove}
         onAction={(id) => {
           const toast = toasts.find((t) => t.id === id);
+          // A closing toast has already committed; it is too late to undo.
+          if (toast?.closing) return;
           finalize(id, false);
           toast?.action?.onClick();
         }}
@@ -156,12 +168,15 @@ export function ToastContainer({
   onAction,
   onPause,
   onResume,
+  onExited,
 }: {
   toasts?: Toast[];
   onDismiss?: (id: number) => void;
   onAction?: (id: number) => void;
   onPause?: (id: number) => void;
   onResume?: (id: number) => void;
+  /** Called once a closing toast's exit has finished; drop it from `toasts`. */
+  onExited?: (id: number) => void;
 }) {
   return (
     <div
@@ -170,32 +185,69 @@ export function ToastContainer({
       className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none"
     >
       {toasts.map((toast) => (
-        <div
+        <ToastItem
           key={toast.id}
-          className={`pointer-events-auto px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium animate-fade-in flex items-center gap-2 max-w-sm ${TYPE_STYLES[toast.type]}`}
-          onMouseEnter={() => onPause?.(toast.id)}
-          onMouseLeave={() => onResume?.(toast.id)}
-        >
-          <span className="flex-1">{toast.message}</span>
-          {toast.action && onAction && (
-            <button
-              onClick={() => onAction(toast.id)}
-              className="font-semibold underline underline-offset-2 hover:opacity-80 text-xs whitespace-nowrap"
-            >
-              {toast.action.label}
-            </button>
-          )}
-          {onDismiss && (
-            <button
-              onClick={() => onDismiss(toast.id)}
-              className="opacity-60 hover:opacity-100 text-xs ml-1"
-              aria-label="Dismiss"
-            >
-              &times;
-            </button>
-          )}
-        </div>
+          toast={toast}
+          onDismiss={onDismiss}
+          onAction={onAction}
+          onPause={onPause}
+          onResume={onResume}
+          onExited={onExited}
+        />
       ))}
+    </div>
+  );
+}
+
+function ToastItem({
+  toast,
+  onDismiss,
+  onAction,
+  onPause,
+  onResume,
+  onExited,
+}: {
+  toast: Toast;
+  onDismiss?: (id: number) => void;
+  onAction?: (id: number) => void;
+  onPause?: (id: number) => void;
+  onResume?: (id: number) => void;
+  onExited?: (id: number) => void;
+}) {
+  const { mounted, state, onAnimationEnd } = usePresence(!toast.closing, OVERLAY_EXIT_MS);
+
+  useEffect(() => {
+    if (!mounted) onExited?.(toast.id);
+  }, [mounted, onExited, toast.id]);
+
+  if (!mounted) return null;
+
+  return (
+    <div
+      {...presenceAttrs(state)}
+      className={`pointer-events-auto data-[state=closed]:pointer-events-none px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium animate-fade-in data-[state=closed]:animate-scrim-out flex items-center gap-2 max-w-sm ${TYPE_STYLES[toast.type]}`}
+      onAnimationEnd={onAnimationEnd}
+      onMouseEnter={() => onPause?.(toast.id)}
+      onMouseLeave={() => onResume?.(toast.id)}
+    >
+      <span className="flex-1">{toast.message}</span>
+      {toast.action && onAction && (
+        <button
+          onClick={() => onAction(toast.id)}
+          className="font-semibold underline underline-offset-2 hover:opacity-80 text-xs whitespace-nowrap"
+        >
+          {toast.action.label}
+        </button>
+      )}
+      {onDismiss && (
+        <button
+          onClick={() => onDismiss(toast.id)}
+          className="opacity-60 hover:opacity-100 text-xs ml-1"
+          aria-label="Dismiss"
+        >
+          &times;
+        </button>
+      )}
     </div>
   );
 }

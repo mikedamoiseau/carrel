@@ -3,6 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { friendlyError } from "../lib/errors";
 import { useFocusTrap } from "../lib/useFocusTrap";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 
 interface ProfileUnlockDialogProps {
   /** The locked profile this prompt unlocks. */
@@ -30,13 +32,15 @@ interface ProfileUnlockDialogProps {
  *    clears the lock without the old password and never touches the
  *    library.
  */
-export default function ProfileUnlockDialog({
+function ProfileUnlockContent({
   profile,
   onUnlocked,
   onCancel,
-}: ProfileUnlockDialogProps) {
+  state,
+  onAnimationEnd,
+}: ProfileUnlockDialogProps & PresenceProps) {
   const { t } = useTranslation();
-  const dialogRef = useFocusTrap(onCancel ?? (() => {}));
+  const dialogRef = useFocusTrap(onCancel ?? (() => {}), state === "open");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,16 +80,19 @@ export default function ProfileUnlockDialog({
   return (
     <>
       <div
-        className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[90] animate-fade-in"
+        {...presenceAttrs(state)}
+        className={`fixed inset-0 z-[90] ${SCRIM_CLASS}`}
         onClick={onCancel}
       />
-      <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 pointer-events-none">
+      <div {...presenceAttrs(state)} className="fixed inset-0 z-[90] flex items-center justify-center p-4 pointer-events-none">
         <div
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={t("profiles.unlockTitle", { name: profile })}
-          className="bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-sm pointer-events-auto animate-slide-in-up overflow-hidden"
+          data-state={state}
+          className={`bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-sm pointer-events-auto ${MODAL_CLASS} overflow-hidden`}
+          onAnimationEnd={onAnimationEnd}
           onClick={(e) => e.stopPropagation()}
         >
           {!recovering ? (
@@ -182,3 +189,5 @@ export default function ProfileUnlockDialog({
     </>
   );
 }
+
+export default withPresence<ProfileUnlockDialogProps>(ProfileUnlockContent);

@@ -3,6 +3,8 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import type { BookGridItem } from "../types";
 import { useFocusTrap } from "../lib/useFocusTrap";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 
 interface BookPickerModalProps {
   /** Currently-selected book in the pane that's being changed. Hidden
@@ -22,11 +24,13 @@ interface BookPickerModalProps {
  * controls, no detail popups. Library.tsx already provides those for
  * the main library surface; split-view picking is a one-shot decision.
  */
-export default function BookPickerModal({
+function BookPickerContent({
   excludeBookId,
   onSelect,
   onClose,
-}: BookPickerModalProps) {
+  state,
+  onAnimationEnd,
+}: BookPickerModalProps & PresenceProps) {
   const { t } = useTranslation();
   const [books, setBooks] = useState<BookGridItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -35,7 +39,7 @@ export default function BookPickerModal({
   const searchInputRef = useRef<HTMLInputElement>(null);
   // Trap Tab + Escape inside the dialog so a keyboard user cannot
   // reach the reader behind the modal while the picker is open.
-  const dialogRef = useFocusTrap(onClose);
+  const dialogRef = useFocusTrap(onClose, state === "open");
 
   useEffect(() => {
     let cancelled = false;
@@ -78,16 +82,19 @@ export default function BookPickerModal({
   return (
     <>
       <div
-        className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-50 animate-fade-in"
+        {...presenceAttrs(state)}
+        className={`fixed inset-0 z-50 ${SCRIM_CLASS}`}
         onClick={onClose}
       />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-6 pointer-events-none">
+      <div {...presenceAttrs(state)} className="fixed inset-0 z-50 flex items-center justify-center p-6 pointer-events-none">
         <div
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={t("reader.pickCompanionBook")}
-          className="bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-3xl max-h-[80vh] pointer-events-auto animate-fade-in flex flex-col"
+          data-state={state}
+          className={`bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-3xl max-h-[80vh] pointer-events-auto ${MODAL_CLASS} flex flex-col`}
+          onAnimationEnd={onAnimationEnd}
         >
           <div className="px-5 py-4 border-b border-warm-border flex items-center justify-between gap-3">
             <h2 className="font-serif text-base font-semibold text-ink">
@@ -178,3 +185,5 @@ export default function BookPickerModal({
     </>
   );
 }
+
+export default withPresence<BookPickerModalProps>(BookPickerContent);

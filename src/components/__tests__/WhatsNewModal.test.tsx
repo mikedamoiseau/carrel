@@ -57,7 +57,8 @@ describe("WhatsNewModal", () => {
   it("calls onClose when backdrop clicked", () => {
     const onClose = vi.fn();
     render(<WhatsNewModal release={release} onClose={onClose} />);
-    fireEvent.click(screen.getByRole("dialog").parentElement!);
+    // The backdrop is the scrim layer sitting behind the dialog panel.
+    fireEvent.click(screen.getByRole("dialog").previousElementSibling!);
     expect(onClose).toHaveBeenCalled();
   });
 

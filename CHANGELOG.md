@@ -47,6 +47,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   are loaded instead of waiting for progress, tags and series, which now load
   alongside it. The loading skeleton only shows if loading takes noticeably
   long.
+- **Desktop dialogs and toasts now animate out as well as in.** Confirmations,
+  the book details, edit and bulk-edit dialogs, reading stats, shortcuts help,
+  the update and What's New windows and the like fade and settle away instead
+  of vanishing, and toasts fade out when they expire. All share one backdrop
+  (a soft blur of the page); while a dialog is closing it no longer takes
+  clicks or keystrokes. With Reduce motion on they disappear at once.
 - **Web UI book page** reserves space for the cover while it loads, so the
   text below no longer jumps down by a whole cover's height.
 

@@ -5,6 +5,15 @@ import type { Book } from "../types";
 import { formatDuration, formatDate } from "../lib/utils";
 import WantToReadToggle from "./WantToReadToggle";
 import KidsMarkControl from "./KidsMarkControl";
+import {
+  MODAL_CLASS,
+  OVERLAY_EXIT_MS,
+  SCRIM_CLASS,
+  presenceAttrs,
+  useHeldWhileClosed,
+  usePresence,
+} from "../hooks/usePresence";
+import type { PresenceProps } from "./withPresence";
 
 interface BookReadingStats {
   totalReadingTimeSecs: number;
@@ -14,7 +23,14 @@ interface BookReadingStats {
 }
 
 interface BookDetailModalProps {
-  book: Book;
+  /** Defaults to `true`; drive it so the dialog can play its exit. */
+  open?: boolean;
+  /**
+   * The book to show. A parent that clears it on close (`detailBook → null`)
+   * is fine: the modal keeps rendering the last non-null book until it has
+   * finished closing.
+   */
+  book: Book | null;
   onClose: () => void;
   // Action handlers are optional: when none are provided (e.g. the reader's
   // read-only "book details" popup) the action footer is omitted entirely.
@@ -52,7 +68,26 @@ function ScanButton({ bookId, onScan }: { bookId: string; onScan: (id: string) =
   );
 }
 
-export default function BookDetailModal({ book, onClose, onOpen, onEdit, onScan, onWantToReadChange, onWantToReadError }: BookDetailModalProps) {
+export default function BookDetailModal({ open = true, book: liveBook, ...rest }: BookDetailModalProps) {
+  const book = useHeldWhileClosed(open && liveBook != null, liveBook);
+  const { mounted, state, onAnimationEnd } = usePresence(open && liveBook != null, OVERLAY_EXIT_MS);
+  // Mounted only while on screen so the reading stats are fetched afresh on
+  // every open.
+  if (!mounted || !book) return null;
+  return <BookDetailDialog {...rest} book={book} state={state} onAnimationEnd={onAnimationEnd} />;
+}
+
+function BookDetailDialog({
+  book,
+  state,
+  onAnimationEnd,
+  onClose,
+  onOpen,
+  onEdit,
+  onScan,
+  onWantToReadChange,
+  onWantToReadError,
+}: Omit<BookDetailModalProps, "open" | "book"> & PresenceProps & { book: Book }) {
   const { t } = useTranslation();
   const dialogRef = useRef<HTMLDivElement>(null);
   // Read-only variant (e.g. the reader's info popup) has no action footer, so
@@ -82,6 +117,8 @@ export default function BookDetailModal({ book, onClose, onOpen, onEdit, onScan,
   }, [book.id]);
 
   useEffect(() => {
+    // Suspended while closing: Escape and Tab cycling stop during the exit.
+    if (state !== "open") return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -116,7 +153,7 @@ export default function BookDetailModal({ book, onClose, onOpen, onEdit, onScan,
       firstBtn?.focus();
     }
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, readOnly]);
+  }, [onClose, readOnly, state]);
 
   const coverSrc = book.cover_path ? convertFileSrc(book.cover_path) : null;
 
@@ -130,17 +167,17 @@ export default function BookDetailModal({ book, onClose, onOpen, onEdit, onScan,
   if (book.publisher) metadataRows.push({ label: t("detail.publisher"), value: book.publisher });
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center" {...presenceAttrs(state)}>
+      <div className={`absolute inset-0 ${SCRIM_CLASS}`} data-state={state} onClick={onClose} />
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t("detail.detailsFor", { title: book.title })}
         tabIndex={-1}
-        className="relative bg-surface border border-warm-border rounded-2xl shadow-xl max-w-md w-full mx-4 overflow-hidden focus:outline-none"
+        data-state={state}
+        className={`relative bg-surface border border-warm-border rounded-2xl shadow-xl max-w-md w-full mx-4 overflow-hidden focus:outline-none ${MODAL_CLASS}`}
+        onAnimationEnd={onAnimationEnd}
         onClick={(e) => e.stopPropagation()}
       >
         {readOnly && (

@@ -24,6 +24,7 @@ import PrivateModeToggle from "./PrivateModeToggle";
 import OverflowMenu from "./OverflowMenu";
 import ReaderSkeleton from "./ReaderSkeleton";
 import { usePrivateMode } from "../hooks/usePrivateMode";
+import { useHeldWhileClosed } from "../hooks/usePresence";
 import { useKidsMode } from "../hooks/useKidsMode";
 import { getVolatilePosition, setVolatilePosition } from "../lib/volatileResume";
 import { sanitizeChapterHtml } from "../lib/sanitizeHtml";
@@ -289,6 +290,13 @@ export default function ReaderPane({
   const [missingFileDialog, setMissingFileDialog] = useState(false);
 
   const completion = useBookCompletion(bookId, chapterIndex, totalChapters);
+  // `dismiss` clears `completionData`; keep the last value so the celebration
+  // keeps its content while it plays its exit.
+  const shownCompletionData = useHeldWhileClosed(
+    completion.showCelebration,
+    completion.completionData,
+  );
+  const shownShareCard = useHeldWhileClosed(shareCard != null, shareCard);
 
   // ---- Navigation history (back/forward) ----
   // Tracks jump-style navigations (TOC clicks, search-result jumps, bookmark
@@ -2307,9 +2315,7 @@ export default function ReaderPane({
       )}
 
       {/* Keyboard shortcuts help */}
-      {showShortcuts && (
-        <KeyboardShortcutsHelp context="reader" onClose={() => setShowShortcuts(false)} />
-      )}
+      <KeyboardShortcutsHelp context="reader" open={showShortcuts} onClose={() => setShowShortcuts(false)} />
 
       {/* Highlights Panel */}
       {highlightsOpen && (
@@ -2334,18 +2340,17 @@ export default function ReaderPane({
       )}
 
       {/* Book details (read-only) popup */}
-      {infoOpen && bookDetail && (
-        <BookDetailModal book={bookDetail} onClose={() => setInfoOpen(false)} />
-      )}
+      <BookDetailModal open={infoOpen} book={bookDetail} onClose={() => setInfoOpen(false)} />
 
       {/* Share as image (F-1-6) */}
-      {shareCard && (
+      {shownShareCard && (
         <ShareCardDialog
-          quote={shareCard.quote}
-          title={shareCard.title}
-          author={shareCard.author}
-          coverPath={shareCard.coverPath}
-          initialMode={shareCard.initialMode}
+          open={shareCard != null}
+          quote={shownShareCard.quote}
+          title={shownShareCard.title}
+          author={shownShareCard.author}
+          coverPath={shownShareCard.coverPath}
+          initialMode={shownShareCard.initialMode}
           onClose={() => setShareCard(null)}
         />
       )}
@@ -3238,12 +3243,13 @@ export default function ReaderPane({
             </footer>
           </>
         )}
-      {completion.showCelebration && completion.completionData && (
+      {shownCompletionData && (
         <BookCompletionModal
+          open={completion.showCelebration}
           bookId={bookId}
-          title={completion.completionData.title}
-          author={completion.completionData.author}
-          coverPath={completion.completionData.coverPath}
+          title={shownCompletionData.title}
+          author={shownCompletionData.author}
+          coverPath={shownCompletionData.coverPath}
           readingTimeSecs={completion.readingTimeSecs}
           onClose={completion.dismiss}
         />

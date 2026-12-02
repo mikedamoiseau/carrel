@@ -37,6 +37,7 @@ import { useImport } from "../context/ImportContext";
 import WhatsNewBanner from "../components/WhatsNewBanner";
 import WhatsNewModal from "../components/WhatsNewModal";
 import { useWhatsNew } from "../hooks/useWhatsNew";
+import { useHeldWhileClosed } from "../hooks/usePresence";
 import type { Book, BookGridItem } from "../types";
 
 /** How long the initial load may run before the loading skeleton is drawn. */
@@ -164,6 +165,9 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
     return () => clearTimeout(timer);
   }, [loaded]);
   const [editingBook, setEditingBook] = useState<Book | null>(null);
+  // Closing clears `editingBook`; keep the last one so the dialog's content
+  // stays put while it plays its exit.
+  const shownEditingBook = useHeldWhileClosed(editingBook != null, editingBook);
   const [detailBook, setDetailBook] = useState<Book | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const latestDetailRequestRef = useRef<string | null>(null);
@@ -1918,71 +1922,68 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
 
       {/* Collections sidebar */}
       {/* Keyboard shortcuts help */}
-      {showShortcuts && (
-        <KeyboardShortcutsHelp context="library" onClose={() => setShowShortcuts(false)} />
-      )}
+      <KeyboardShortcutsHelp context="library" open={showShortcuts} onClose={() => setShowShortcuts(false)} />
 
-      {highlightSearchOpen && (
-        <HighlightSearchModal
-          onClose={() => setHighlightSearchOpen(false)}
-          onNavigate={(bookId, chapterIndex) => navigate(`/reader/${bookId}`, { state: { chapterIndex } })}
-        />
-      )}
+      <HighlightSearchModal
+        open={highlightSearchOpen}
+        onClose={() => setHighlightSearchOpen(false)}
+        onNavigate={(bookId, chapterIndex) => navigate(`/reader/${bookId}`, { state: { chapterIndex } })}
+      />
 
       {/* Loading overlay for book detail fetch */}
       {detailLoading && !detailBook && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/30 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/40 backdrop-blur-sm">
           <div className="w-10 h-10 border-3 border-warm-border border-t-accent rounded-full animate-spin" />
         </div>
       )}
 
-      {detailBook && (
-        <BookDetailModal
-          book={detailBook}
-          onClose={() => { latestDetailRequestRef.current = null; setDetailLoading(false); setDetailBook(null); }}
-          onOpen={(id) => {
-            setDetailBook(null);
-            openBook(id);
-          }}
-          onEdit={kidsMode ? undefined : handleEditBook}
-          onWantToReadChange={selectMode ? undefined : handleWantToReadChange}
-          onWantToReadError={handleWantToReadError}
-          onScan={kidsMode ? undefined : async (id) => {
-            setScanningBookId(id);
-            try {
-              const updatedBook = await invoke<Book>("scan_single_book", { bookId: id });
-              await loadBooks(activeCollectionIdRef.current);
-              setDetailBook(updatedBook);
-              addToast(t("library.metadataUpdated"), "success");
-              setScanToastMessage(t("library.metadataUpdated"));
-            } catch (err) {
-              const msg = String(err);
-              const errorMsg = msg.includes("No match") ? t("library.noMetadataFound") : t("library.scanFailed");
-              addToast(errorMsg, "error");
-              setScanToastMessage(errorMsg);
-            } finally {
-              setScanningBookId(null);
-            }
-          }}
-        />
-      )}
+      <BookDetailModal
+        open={detailBook != null}
+        book={detailBook}
+        onClose={() => { latestDetailRequestRef.current = null; setDetailLoading(false); setDetailBook(null); }}
+        onOpen={(id) => {
+          setDetailBook(null);
+          openBook(id);
+        }}
+        onEdit={kidsMode ? undefined : handleEditBook}
+        onWantToReadChange={selectMode ? undefined : handleWantToReadChange}
+        onWantToReadError={handleWantToReadError}
+        onScan={kidsMode ? undefined : async (id) => {
+          setScanningBookId(id);
+          try {
+            const updatedBook = await invoke<Book>("scan_single_book", { bookId: id });
+            await loadBooks(activeCollectionIdRef.current);
+            setDetailBook(updatedBook);
+            addToast(t("library.metadataUpdated"), "success");
+            setScanToastMessage(t("library.metadataUpdated"));
+          } catch (err) {
+            const msg = String(err);
+            const errorMsg = msg.includes("No match") ? t("library.noMetadataFound") : t("library.scanFailed");
+            addToast(errorMsg, "error");
+            setScanToastMessage(errorMsg);
+          } finally {
+            setScanningBookId(null);
+          }
+        }}
+      />
 
       {/* Edit book dialog */}
-      {editingBook && (
+      {shownEditingBook && (
         <EditBookDialog
-          bookId={editingBook.id}
-          initialTitle={editingBook.title}
-          initialAuthor={editingBook.author}
-          description={editingBook.description}
-          genres={editingBook.genres}
-          rating={editingBook.rating}
-          openlibraryKey={editingBook.openlibrary_key}
-          initialSeries={editingBook.series}
-          initialVolume={editingBook.volume}
-          initialLanguage={editingBook.language}
-          initialPublisher={editingBook.publisher}
-          initialPublishYear={editingBook.publish_year}
-          isImported={editingBook.is_imported}
+          open={editingBook != null}
+          bookId={shownEditingBook.id}
+          initialTitle={shownEditingBook.title}
+          initialAuthor={shownEditingBook.author}
+          description={shownEditingBook.description}
+          genres={shownEditingBook.genres}
+          rating={shownEditingBook.rating}
+          openlibraryKey={shownEditingBook.openlibrary_key}
+          initialSeries={shownEditingBook.series}
+          initialVolume={shownEditingBook.volume}
+          initialLanguage={shownEditingBook.language}
+          initialPublisher={shownEditingBook.publisher}
+          initialPublishYear={shownEditingBook.publish_year}
+          isImported={shownEditingBook.is_imported}
           onClose={() => setEditingBook(null)}
           onSaved={() => {
             setEditingBook(null);
@@ -2132,47 +2133,45 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
 
       {/* Toast notifications now rendered by ToastProvider at app root */}
 
-      {bulkDeleteConfirm && (
-        <ConfirmDialog
-          title={t("library.bulkDeleteTitle", { count: selectedIds.size })}
-          message={t("library.bulkDeleteConfirm", { count: selectedIds.size })}
-          confirmLabel={t("common.delete")}
-          onCancel={() => setBulkDeleteConfirm(false)}
-          onConfirm={() => {
-            const ids = [...selectedIds];
-            setBulkDeleteConfirm(false);
-            removeWithUndo(ids, {
-              message: t("library.bulkRemovedUndo", { count: ids.length }),
-              undoLabel: t("common.undo"),
-              commit: async () => {
-                await invoke("bulk_delete_books", { bookIds: ids });
-                await loadBooks(activeCollectionIdRef.current);
-              },
-              onError: (e) => addToast(friendlyError(e, t), "error"),
-            });
-            setSelectedIds(new Set());
-            setSelectMode(false);
-          }}
-        />
-      )}
+      <ConfirmDialog
+        open={bulkDeleteConfirm}
+        title={t("library.bulkDeleteTitle", { count: selectedIds.size })}
+        message={t("library.bulkDeleteConfirm", { count: selectedIds.size })}
+        confirmLabel={t("common.delete")}
+        onCancel={() => setBulkDeleteConfirm(false)}
+        onConfirm={() => {
+          const ids = [...selectedIds];
+          setBulkDeleteConfirm(false);
+          removeWithUndo(ids, {
+            message: t("library.bulkRemovedUndo", { count: ids.length }),
+            undoLabel: t("common.undo"),
+            commit: async () => {
+              await invoke("bulk_delete_books", { bookIds: ids });
+              await loadBooks(activeCollectionIdRef.current);
+            },
+            onError: (e) => addToast(friendlyError(e, t), "error"),
+          });
+          setSelectedIds(new Set());
+          setSelectMode(false);
+        }}
+      />
 
-      {bulkEditing && (
-        <BulkEditDialog
-          bookIds={[...selectedIds]}
-          // Pass the full library, not `filtered`: selection can include books
-          // hidden by the active search/filter, and the dialog must detect
-          // differing values across the *entire* selection it will overwrite.
-          books={books}
-          onClose={() => setBulkEditing(false)}
-          onSave={async (updatedCount) => {
-            setBulkEditing(false);
-            setSelectedIds(new Set());
-            setSelectMode(false);
-            await loadBooks(activeCollectionIdRef.current);
-            addToast(t("library.bulkEditSuccess", { count: updatedCount }), "success");
-          }}
-        />
-      )}
+      <BulkEditDialog
+        open={bulkEditing}
+        bookIds={[...selectedIds]}
+        // Pass the full library, not `filtered`: selection can include books
+        // hidden by the active search/filter, and the dialog must detect
+        // differing values across the *entire* selection it will overwrite.
+        books={books}
+        onClose={() => setBulkEditing(false)}
+        onSave={async (updatedCount) => {
+          setBulkEditing(false);
+          setSelectedIds(new Set());
+          setSelectMode(false);
+          await loadBooks(activeCollectionIdRef.current);
+          addToast(t("library.bulkEditSuccess", { count: updatedCount }), "success");
+        }}
+      />
 
       {/* Screen reader announcements for import and scan progress */}
       <LiveRegion
@@ -2183,8 +2182,8 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
         }
       />
 
-      {whatsNew.showModal && whatsNew.currentRelease && (
-        <WhatsNewModal release={whatsNew.currentRelease} onClose={whatsNew.closeModal} />
+      {whatsNew.currentRelease && (
+        <WhatsNewModal open={whatsNew.showModal} release={whatsNew.currentRelease} onClose={whatsNew.closeModal} />
       )}
     </div>
   );

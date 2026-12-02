@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ReleaseVersion } from "../../vite-plugin-release-notes";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 
 interface WhatsNewModalProps {
   release: ReleaseVersion;
@@ -10,11 +12,13 @@ interface WhatsNewModalProps {
 
 const CHANGELOG_URL = "https://github.com/mikedamoiseau/carrel/blob/main/CHANGELOG.md";
 
-export default function WhatsNewModal({ release, onClose }: WhatsNewModalProps) {
+function WhatsNewDialog({ release, onClose, state, onAnimationEnd }: WhatsNewModalProps & PresenceProps) {
   const { t } = useTranslation();
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    // Suspended while closing: Escape stops during the exit.
+    if (state !== "open") return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -26,20 +30,20 @@ export default function WhatsNewModal({ release, onClose }: WhatsNewModalProps) 
     // (the ✕), so opening the modal doesn't paint a focus ring on Close.
     dialogRef.current?.focus();
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [onClose, state]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center" {...presenceAttrs(state)}>
+      <div className={`absolute inset-0 ${SCRIM_CLASS}`} data-state={state} onClick={onClose} />
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t("whatsNew.modalTitle", { version: release.version })}
         tabIndex={-1}
-        className="bg-surface border border-warm-border rounded-2xl shadow-xl max-w-lg w-full mx-4 max-h-[80vh] flex flex-col overflow-hidden focus:outline-none"
+        data-state={state}
+        className={`relative bg-surface border border-warm-border rounded-2xl shadow-xl max-w-lg w-full mx-4 max-h-[80vh] flex flex-col overflow-hidden focus:outline-none ${MODAL_CLASS}`}
+        onAnimationEnd={onAnimationEnd}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -93,3 +97,5 @@ export default function WhatsNewModal({ release, onClose }: WhatsNewModalProps) 
     </div>
   );
 }
+
+export default withPresence<WhatsNewModalProps>(WhatsNewDialog);

@@ -5,6 +5,8 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { formatMetadataPills, type ReadingStatus } from "../lib/utils";
 import StarRating from "./StarRating";
 import WantToReadToggle from "./WantToReadToggle";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 
 export interface BookCardData {
   id: string;
@@ -48,6 +50,9 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
   const { t } = useTranslation();
   const coverSrc = coverPath ? convertFileSrc(coverPath) : null;
   const [confirming, setConfirming] = useState(false);
+  // The confirm modal is only mounted once it has been asked for, then stays
+  // (rendering nothing when closed) so it can play its exit.
+  const [confirmAsked, setConfirmAsked] = useState(false);
   const pills = formatMetadataPills({ language, publishYear, series, volume });
 
   // The cover-overlay action buttons (edit/scan/info/delete/remove) only need
@@ -58,6 +63,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
 
   const handleDeleteClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    setConfirmAsked(true);
     setConfirming(true);
   };
 
@@ -279,8 +285,9 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
         )}
 
         {/* Delete confirmation — rendered as a centered portal modal */}
-        {confirming && createPortal(
+        {confirmAsked && createPortal(
           <DeleteConfirmModal
+            open={confirming}
             title={title}
             author={author}
             coverSrc={coverSrc}
@@ -329,29 +336,41 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
   );
 }
 
+interface DeleteConfirmModalProps {
+  title: string;
+  author: string;
+  coverSrc: string | null;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
 /** Centered modal dialog for confirming book deletion. */
-function DeleteConfirmModal({ title, author, coverSrc, onConfirm, onCancel }: { title: string; author: string; coverSrc: string | null; onConfirm: () => void; onCancel: () => void }) {
+function DeleteConfirmContent({ title, author, coverSrc, onConfirm, onCancel, state, onAnimationEnd }: DeleteConfirmModalProps & PresenceProps) {
   const { t } = useTranslation();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    // Suspended while closing: Escape stops during the exit.
+    if (state !== "open") return;
     cancelRef.current?.focus();
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.stopPropagation(); onCancel(); }
     };
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
-  }, [onCancel]);
+  }, [onCancel, state]);
 
   return (
     <>
-      <div className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[80]" onClick={onCancel} aria-hidden="true" />
-      <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+      <div {...presenceAttrs(state)} className={`fixed inset-0 z-[80] ${SCRIM_CLASS}`} onClick={onCancel} aria-hidden="true" />
+      <div {...presenceAttrs(state)} className="fixed inset-0 z-[90] flex items-center justify-center p-4">
         <div
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="delete-confirm-title"
-          className="bg-surface rounded-2xl shadow-2xl w-full max-w-sm border border-warm-border p-6 space-y-4"
+          data-state={state}
+          className={`bg-surface rounded-2xl shadow-2xl w-full max-w-sm border border-warm-border p-6 space-y-4 ${MODAL_CLASS}`}
+          onAnimationEnd={onAnimationEnd}
           onClick={(e) => e.stopPropagation()}
         >
           <h3 id="delete-confirm-title" className="font-serif text-base font-semibold text-ink">
@@ -401,3 +420,5 @@ function DeleteConfirmModal({ title, author, coverSrc, onConfirm, onCancel }: { 
     </>
   );
 }
+
+const DeleteConfirmModal = withPresence<DeleteConfirmModalProps>(DeleteConfirmContent);
