@@ -1500,7 +1500,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
               className="col-[1/-1] flex items-center gap-2 pb-2 text-left group"
               onClick={() => setActiveSeries(null)}
             >
-              <Icon name="chevron-left" size={10} className="text-ink-muted/50 group-hover:text-accent transition-colors" />
+              <Icon name="chevron-left" size={12} className="text-ink-muted/50 group-hover:text-accent transition-colors" />
               <span className={`${SECTION_HEADING_CLASS} group-hover:text-accent transition-colors`}>
                 {t("seriesView.backToLibrary", { name: activeSeries })}
               </span>
@@ -1569,7 +1569,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                             return next;
                           })}
                         >
-                          <Icon name="chevron-right" size={10} className={`text-ink-muted/50 transition-transform ${collapsedSeries.has("__other__") ? "" : "rotate-90"}`} />
+                          <Icon name="chevron-right" size={12} className={`text-ink-muted/50 transition-transform ${collapsedSeries.has("__other__") ? "" : "rotate-90"}`} />
                           <span className={SECTION_HEADING_CLASS}>{t("library.otherBooks")}</span>
                           <span className="text-xs text-ink-muted/50">{t("library.booksCount", { count: nonSeriesBooks.length })}</span>
                           <div className="flex-1 border-t border-warm-border/50" />
@@ -1621,7 +1621,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                             return next;
                           })}
                         >
-                          <Icon name="chevron-right" size={10} className={`text-ink-muted/50 transition-transform ${collapsedSeries.has(seriesName) ? "" : "rotate-90"}`} />
+                          <Icon name="chevron-right" size={12} className={`text-ink-muted/50 transition-transform ${collapsedSeries.has(seriesName) ? "" : "rotate-90"}`} />
                           <span className={SECTION_HEADING_CLASS}>{seriesName}</span>
                           <span className="text-xs text-ink-muted/50">{t("library.booksCount", { count: groups[seriesName].length })}</span>
                           <div className="flex-1 border-t border-warm-border/50" />
@@ -1675,7 +1675,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                           return next;
                         })}
                       >
-                        <Icon name="chevron-right" size={10} className={`text-ink-muted/50 transition-transform ${collapsedSeries.has("__other__") ? "" : "rotate-90"}`} />
+                        <Icon name="chevron-right" size={12} className={`text-ink-muted/50 transition-transform ${collapsedSeries.has("__other__") ? "" : "rotate-90"}`} />
                         <span className={SECTION_HEADING_CLASS}>{t("library.otherBooks")}</span>
                         <span className="text-xs text-ink-muted/50">{t("library.booksCount", { count: nonSeriesBooks.length })}</span>
                         <div className="flex-1 border-t border-warm-border/50" />

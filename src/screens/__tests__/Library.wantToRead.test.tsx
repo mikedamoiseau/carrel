@@ -338,3 +338,62 @@ describe("Library — one definition of the heading and the rail", () => {
     expect(library).not.toContain("overflow-x-auto");
   });
 });
+
+// The toolbar row is one icon family: every icon-only button draws at the same
+// weight, so no glyph in the row reads heavier than its neighbours.
+describe("Library — toolbar and section icons", () => {
+  beforeEach(() => localStorage.setItem("carrel-library-sort-by", "series"));
+
+  function weightsOf(button: HTMLElement): string[] {
+    return Array.from(button.querySelectorAll("svg path"))
+      .map((p) => p.getAttribute("stroke-width"))
+      .filter((w): w is string => w !== null);
+  }
+
+  it("draws every icon-only toolbar button at one stroke weight", async () => {
+    invokeResponses["get_library_grid"] = [gridBook("a", "Book A", false)];
+    render(<Library />);
+    await screen.findByText("Book A");
+
+    const names = [
+      en.collections.openLabel,
+      en.library.wantToRead,
+      en.library.scanLibrary,
+      en.highlightSearch.buttonLabel,
+      en.library.selectBooks,
+    ];
+    const weights = names.map((name) => {
+      const button = screen.getByRole("button", { name });
+      const w = weightsOf(button);
+      // Each button must actually contain an icon, or the comparison is vacuous.
+      expect(w.length).toBeGreaterThan(0);
+      expect(button.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+      return new Set(w);
+    });
+    const all = new Set(weights.flatMap((s) => [...s]));
+    expect([...all]).toEqual(["2"]);
+  });
+
+  it("keeps the section-heading chevron in its 12px box", async () => {
+    // "Other books" heads the non-series group, and only beside a series group.
+    invokeResponses["get_library_grid"] = [
+      { ...gridBook("a", "Book A", false), series: "Saga", volume: 1 },
+      gridBook("b", "Book B", false),
+    ];
+    render(<Library />);
+    await screen.findByText("Book B");
+    const heading = screen.getByText(en.library.otherBooks).closest("button")!;
+    const chevron = heading.querySelector("svg")!;
+    // The box sets where the heading text starts; shrinking it shifts the heading.
+    expect(chevron).toHaveAttribute("width", "12");
+    expect(chevron).toHaveAttribute("height", "12");
+  });
+
+  it("names the select toggle with an aria-label, not just a title", async () => {
+    invokeResponses["get_library_grid"] = [gridBook("a", "Book A", false)];
+    render(<Library />);
+    await screen.findByText("Book A");
+    const button = screen.getByRole("button", { name: en.library.selectBooks });
+    expect(button).toHaveAttribute("aria-label", en.library.selectBooks);
+  });
+});

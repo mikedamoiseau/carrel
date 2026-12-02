@@ -5,9 +5,8 @@
 //
 // Stroke weight is declared per icon, not per call site: the conventions
 // assign weight by icon family (1.5 outline, 2 filled-edge), so a glyph looks
-// the same wherever it appears. The literal `stroke: 1.5 | 2` below is what the
-// scanner in `lib/uxConsistency.audit.ts` reads, and the type keeps a third
-// weight from compiling. Glyphs that were drawn on a 20 or 16 grid before this
+// the same wherever it appears. The `stroke: 1.5 | 2` type below keeps a third
+// weight from compiling, so `pnpm run type-check` is the guard. Glyphs that were drawn on a 20 or 16 grid before this
 // module existed are re-expressed here ×1.2 / ×1.5, so at a given size they
 // span the same pixels as they used to.
 
@@ -65,7 +64,7 @@ const ICONS = {
     stroke: 2,
     d: ["M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"],
   },
-  info: { stroke: 2, d: ["M21 12a9 9 0 11-18 0 9 9 0 0118 0z", "M12 16v-4M12 8h.01"] },
+  info: { stroke: 2, d: ["M22 12a10 10 0 11-20 0 10 10 0 0120 0z", "M12 16v-4M12 8h.01"] },
   "minus-circle": { stroke: 2, d: ["M21 12a9 9 0 11-18 0 9 9 0 0118 0z", "M8 12h8"] },
   "external-link": { stroke: 2, d: ["M9 3H3v18h18v-6", "M13.5 1.5h9v9", "M22.5 1.5L10.5 13.5"] },
 
@@ -88,16 +87,13 @@ interface IconProps {
   className?: string;
   /** Fills a stroked glyph with currentColor (e.g. an active bookmark). */
   filled?: boolean;
-  /** Exposes the glyph as an image with this name; omitted, it is decorative. */
-  label?: string;
 }
 
-export function Icon({ name, size = 16, className, filled = false, label }: IconProps): ReactElement {
+export function Icon({ name, size = 16, className, filled = false }: IconProps): ReactElement {
   const def: Def = ICONS[name];
-  const a11y = label ? { role: "img", "aria-label": label } : { "aria-hidden": true as const };
   if ("solid" in def) {
     return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} {...a11y}>
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
         {def.d.map((d) => (
           <path key={d} d={d} fill="currentColor" />
         ))}
@@ -111,7 +107,7 @@ export function Icon({ name, size = 16, className, filled = false, label }: Icon
       viewBox="0 0 24 24"
       fill={filled ? "currentColor" : "none"}
       className={className}
-      {...a11y}
+      aria-hidden="true"
     >
       {def.d.map((d) => (
         <path

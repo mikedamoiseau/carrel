@@ -23,13 +23,15 @@ If you find yourself reaching for `p-[5px]`, the answer is almost always `p-1`
 
 ## Inline SVG icons — strokeWidth 1.5 or 2
 
-Desktop glyphs now come from `Icon.tsx` (see "Desktop icons" below), which assigns
-each glyph its family; the two families below still describe what the weights mean.
+Desktop glyphs come from `Icon.tsx` (see "Desktop icons" below), which assigns
+each glyph one of these two weights. Both draw with round caps and joins.
 
-- **Outline icons** (Heroicons-style): `strokeWidth="1.5"`. Used for icons
-  where the stroke carries the meaning (chevrons, arrows, tab-bar glyphs).
-- **Filled-edge icons** (chunkier, square-cap glyphs): `strokeWidth="2"`.
-  Used for header buttons, badges, X / + / checkmark glyphs.
+- **Outline icons**: `strokeWidth="1.5"`. In `Icon.tsx` this is the illustrative
+  book glyphs (`book`, and `book-open`, which is also the App header's logo),
+  where the stroke carries the meaning.
+- **Filled-edge icons**: `strokeWidth="2"`. In `Icon.tsx` this is all chrome:
+  chevrons, arrows, X / + / checkmark glyphs, and toolbar, header, overlay and
+  badge glyphs.
 - **Loading spinners** (`<svg className="animate-spin">…`): `strokeWidth="3"`
   or `"4"` allowed — small spinners need a thicker arc to read.
 
@@ -40,7 +42,7 @@ the icon family you're cribbing from; don't introduce a third stroke weight.
 ### Desktop icons live in `src/components/Icon.tsx`
 
 `Icon.tsx` is the single source of desktop glyphs: a `name` over one path map,
-24 grid, `currentColor`, `aria-hidden` unless you pass `label`. Use
+24 grid, `currentColor`, always `aria-hidden` (the button carries the name). Use
 `<Icon name="x" size={14} className="…" />` instead of pasting an `<svg>`;
 `<Spinner />` is the `animate-spin` arc (stroke 3). Add a new glyph to the map
 rather than inline.
@@ -48,11 +50,9 @@ rather than inline.
 Weight is declared **per icon in the map** (`stroke: 1.5` or `stroke: 2`), not
 at the call site, so a glyph looks the same wherever it appears and a row of
 buttons never mixes the two by accident. The map's type allows only those two
-values, and the scanner reads the `stroke:` literals in `Icon.tsx`, so a third
-weight fails both `pnpm run type-check` and the tests. Today the outline family
-(1.5) is the illustrative book glyphs; everything that is chrome (toolbar,
-header, overlay buttons, badges, chevrons) is filled-edge (2). `Icon` has no
-per-use weight override on purpose.
+values (`stroke: 1.5 | 2`), so a third weight fails `pnpm run type-check`; the
+`strokeWidth=` scanner above still covers any remaining inline svgs and the
+`Spinner`. `Icon` has no per-use weight override on purpose.
 
 A glyph that was drawn on a 20 or 16 grid is re-expressed on the 24 grid
 (coordinates ×1.2 or ×1.5), so at a given `size` it spans the same pixels. The
@@ -60,10 +60,12 @@ stroke is in grid units, so a 2 on the 24 grid is thinner on screen than a 2 on
 the old 20 grid at the same size (1.5 px against 1.8 px at 18 px) — which also
 makes glyphs from the two grids match each other.
 
-Not migrated yet: the other inline `<svg>`s outside Library, `BookCard` and the
-book glyph (the reader toolbar among them). Source guards in
-`uxConsistency.audit.test.ts` hold the migrated files to no inline `<svg>` and
-to an `aria-label` on every icon-only button.
+Not migrated yet: the other inline `<svg>`s outside Library, `BookCard`,
+`TagFilter`, `WantToReadToggle` and the book glyph (the reader toolbar among
+them). Source guards in `uxConsistency.audit.test.ts` hold those four files to no
+inline `<svg>` and to an `aria-label` on every icon-only button. The one
+exception is Library's two 8×5 solid sort carets (the ▲▼ in the sort header), which
+the guard allows by count and by their `viewBox="0 0 8 5"`.
 
 ### Web UI icons
 

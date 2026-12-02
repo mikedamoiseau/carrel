@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Icon } from "./Icon";
 
 /**
  * Controlled "want to read" bookmark toggle. The parent owns the value; on
@@ -52,16 +53,7 @@ export default function WantToReadToggle({
       aria-disabled={pending}
       className={`shrink-0 ${value ? "text-accent" : "text-ink-muted"} ${pending ? "opacity-50 cursor-not-allowed" : ""}`}
     >
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill={value ? "currentColor" : "none"}
-        stroke="currentColor"
-        strokeWidth="1.5"
-      >
-        <path d="M6 3h12a1 1 0 011 1v17l-7-4-7 4V4a1 1 0 011-1z" strokeLinejoin="round" />
-      </svg>
+      <Icon name="bookmark" size={18} filled={value} />
     </button>
   );
 }

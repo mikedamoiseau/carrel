@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { OVERLAY_EXIT_MS, POPOVER_CLASS, popoverAttrs, usePresence } from "../hooks/usePresence";
+import { Icon } from "./Icon";
 
 interface Tag {
   id: string;
@@ -123,8 +124,9 @@ export default function TagFilter({
                   if (id) toggleTag(id);
                 }}
                 className="hover:text-accent-hover ml-0.5"
+                aria-label={t("editor.removeTagLabel", { name: name })}
               >
-                ×
+                <Icon name="x" size={10} />
               </button>
             </span>
           ))
@@ -140,8 +142,9 @@ export default function TagFilter({
                   if (id) toggleTag(id);
                 }}
                 className="hover:text-accent-hover ml-0.5"
+                aria-label={t("editor.removeTagLabel", { name: selectedNames[0] })}
               >
-                ×
+                <Icon name="x" size={10} />
               </button>
             </span>
             <span className="text-[10px] text-ink-muted">+{selectedNames.length - 1}</span>
@@ -187,9 +190,7 @@ export default function TagFilter({
                   {/* Checkmark */}
                   <span className="w-3.5 shrink-0">
                     {selectedSet.has(tag.id) && (
-                      <svg width="12" height="12" viewBox="0 0 20 20" fill="none">
-                        <path d="M4 10l4 4 8-8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
+                      <Icon name="check" size={12} />
                     )}
                   </span>
                   <span className="flex-1 text-left truncate">{tag.name}</span>

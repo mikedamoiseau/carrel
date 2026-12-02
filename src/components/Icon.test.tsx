@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
-import { Icon, ICON_NAMES, type IconName } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 
 function svgOf(name: IconName, props: Partial<Parameters<typeof Icon>[0]> = {}) {
   const { container } = render(<Icon name={name} {...props} />);
@@ -23,20 +23,13 @@ describe("Icon", () => {
     );
   });
 
+  it("keeps the info circle at radius 10, as drawn before the module existed", () => {
+    expect(svgOf("info").querySelector("path")?.getAttribute("d")).toBe("M22 12a10 10 0 11-20 0 10 10 0 0120 0z");
+  });
+
   it("gives the book the outline weight and the X the filled-edge weight", () => {
     expect(svgOf("book").querySelector("path")?.getAttribute("stroke-width")).toBe("1.5");
     expect(svgOf("x").querySelector("path")?.getAttribute("stroke-width")).toBe("2");
-  });
-
-  it("only ever uses the two weights of the conventions", () => {
-    const weights = new Set<string>();
-    for (const name of ICON_NAMES) {
-      for (const p of svgOf(name).querySelectorAll("path")) {
-        const w = p.getAttribute("stroke-width");
-        if (w) weights.add(w);
-      }
-    }
-    expect([...weights].sort()).toEqual(["1.5", "2"]);
   });
 
   it("sizes the box from the size prop", () => {
@@ -58,13 +51,6 @@ describe("Icon", () => {
     const path = svgOf("pause").querySelector("path")!;
     expect(path.getAttribute("fill")).toBe("currentColor");
     expect(path.getAttribute("stroke")).toBeNull();
-  });
-
-  it("is exposed as an image when given a label", () => {
-    const svg = svgOf("book", { label: "Cover" });
-    expect(svg.getAttribute("role")).toBe("img");
-    expect(svg.getAttribute("aria-label")).toBe("Cover");
-    expect(svg.getAttribute("aria-hidden")).toBeNull();
   });
 
   it("rejects an unknown name at compile time", () => {

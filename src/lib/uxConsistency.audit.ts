@@ -7,6 +7,11 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
+/** 1-based line of the character at `index`. */
+function lineAt(source: string, index: number): number {
+  return source.slice(0, index).split("\n").length;
+}
+
 export interface Finding {
   file: string;
   line: number;
@@ -122,7 +127,7 @@ export function findOffNormStrokeWidth(source: string, file: string): Finding[] 
     const value = (m[1] ?? m[2]).trim();
     if (ALLOWED_STROKES.has(value)) continue;
     if (SPINNER_STROKES.has(value) && enclosingSvgIsSpinner(source, m.index)) continue;
-    const line = source.slice(0, m.index).split("\n").length;
+    const line = lineAt(source, m.index);
     out.push({ file, line, match: m[0] });
   }
   return out;
@@ -155,30 +160,10 @@ export function scanTreeForOffNormStrokeWidth(root: string): Finding[] {
 
 // ---------------------------------------------------------------------------
 // Desktop icons — `components/Icon.tsx` is the single source of glyphs. Its
-// map declares each icon's weight as a literal `stroke: 1.5` / `stroke: 2`
-// (the `strokeWidth={…}` it renders is a variable, which STROKE_RE cannot
-// read), so this scanner reads the map instead and holds it to the same two
-// weights. `declared` lets a caller assert the scanner saw the map at all.
+// stroke weights are typed `1.5 | 2`, so `pnpm run type-check` rejects a third
+// weight; the `strokeWidth=` scanner above still covers inline svgs and the
+// Spinner. The guards below keep migrated files on <Icon>.
 // ---------------------------------------------------------------------------
-
-const ICON_STROKE_RE = /\bstroke:\s*([0-9.]+)/g;
-
-export function findOffNormIconStroke(
-  source: string,
-  file: string,
-): { declared: number; off: Finding[] } {
-  const off: Finding[] = [];
-  let declared = 0;
-  ICON_STROKE_RE.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = ICON_STROKE_RE.exec(source)) !== null) {
-    declared += 1;
-    if (ALLOWED_STROKES.has(m[1])) continue;
-    const line = source.slice(0, m.index).split("\n").length;
-    off.push({ file, line, match: m[0] });
-  }
-  return { declared, off };
-}
 
 /** Every `<svg` tag — a surface migrated to <Icon> has none. */
 export function findInlineSvg(source: string, file: string): Finding[] {
@@ -186,7 +171,7 @@ export function findInlineSvg(source: string, file: string): Finding[] {
   const re = /<svg\b/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(source)) !== null) {
-    out.push({ file, line: source.slice(0, m.index).split("\n").length, match: "<svg" });
+    out.push({ file, line: lineAt(source, m.index), match: "<svg" });
   }
   return out;
 }
@@ -204,7 +189,7 @@ export function scanTreeForRawBookGlyph(root: string): Finding[] {
     for (const glyph of RAW_BOOK_GLYPHS) {
       let at = source.indexOf(glyph);
       while (at >= 0) {
-        out.push({ file: rel, line: source.slice(0, at).split("\n").length, match: glyph });
+        out.push({ file: rel, line: lineAt(source, at), match: glyph });
         at = source.indexOf(glyph, at + 1);
       }
     }
@@ -230,10 +215,28 @@ function endOfOpeningTag(source: string, start: number): number {
   return source.length;
 }
 
+// Stands in for an icon element while a button's content is inspected.
+const ICON_MARK = "\u0000";
+
+/** True when a `{…}` group holding an icon can also render text in some branch. */
+function groupRendersText(group: string): boolean {
+  const inner = group.slice(1, -1);
+  const ternary = inner.search(/\?(?![.?])/);
+  const and = inner.indexOf("&&");
+  // The condition is not content; only what it chooses between is.
+  const branches = ternary >= 0 ? inner.slice(ternary + 1) : and >= 0 ? inner.slice(and + 2) : inner;
+  return /[A-Za-z0-9"'`]/.test(
+    branches
+      .split(ICON_MARK).join("")
+      .replace(/<[^>]*>/g, "")
+      .replace(/\b(?:null|undefined|true|false)\b/g, ""),
+  );
+}
+
 /**
- * Removes the balanced `{…}` groups that only choose between icons — they
- * contain an icon marker and no `t(…)` call. A group with neither (`{title}`)
- * is text and stays.
+ * Removes the balanced `{…}` groups that only choose between icons. A group
+ * with no icon (`{title}`) is text and stays, and so does an icon group whose
+ * branches can render text (`{busy ? <Spinner/> : label}`).
  */
 function dropIconExpressions(s: string): string {
   let out = "";
@@ -249,7 +252,7 @@ function dropIconExpressions(s: string): string {
       else if (s[j] === "}" && --depth === 0) break;
     }
     const body = s.slice(i, j + 1);
-    if (!body.includes("\u0000") || /\bt\(/.test(body)) out += body;
+    if (!body.includes(ICON_MARK) || groupRendersText(body)) out += body;
     i = j;
   }
   return out;
@@ -271,16 +274,16 @@ export function findIconOnlyButtonsWithoutLabel(source: string, file: string): F
     if (close < 0) continue;
     const inner = source.slice(openEnd, close);
     const withoutIcons = inner
-      .replace(/<svg\b[\s\S]*?<\/svg>/g, "\u0000")
-      .replace(/<(?:Icon|Spinner)\b[^>]*?\/>/g, "\u0000");
-    if (!withoutIcons.includes("\u0000")) continue;
+      .replace(/<svg\b[\s\S]*?<\/svg>/g, ICON_MARK)
+      .replace(/<(?:Icon|Spinner)\b[^>]*?\/>/g, ICON_MARK);
+    if (!withoutIcons.includes(ICON_MARK)) continue;
     const text = dropIconExpressions(withoutIcons.replace(/\{\/\*[\s\S]*?\*\/\}/g, ""))
       .replace(/<[^>]*>/g, "")
-      .replace(/\u0000/g, "")
+      .split(ICON_MARK).join("")
       .trim();
     if (text !== "") continue;
     if (/\baria-label(?:ledby)?=/.test(openTag)) continue;
-    out.push({ file, line: source.slice(0, m.index).split("\n").length, match: "<button" });
+    out.push({ file, line: lineAt(source, m.index), match: "<button" });
   }
   return out;
 }
@@ -412,7 +415,7 @@ export function findMissingDarkVariants(source: string, file: string): Finding[]
     const hits = riskClasses(classes);
     for (const hit of hits) {
       if (!hasDarkCompanion(classes, hit)) {
-        const line = source.slice(0, m.index).split("\n").length;
+        const line = lineAt(source, m.index);
         out.push({ file, line, match: hit.full });
       }
     }

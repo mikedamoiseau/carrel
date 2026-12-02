@@ -39,6 +39,7 @@ function renderWithEveryOverlay() {
         onDelete: noop,
         onScanForMetadata: noop,
         onRemoveFromCollection: noop,
+        onWantToReadChange: noop,
       }}
     />,
   );
@@ -53,6 +54,8 @@ describe("BookCard — overlay buttons", () => {
     'bookCard.detailsLabel:{"title":"Dune"}',
     'bookCard.removeLabel:{"title":"Dune"}',
     "bookCard.removeFromCollection",
+    // The want-to-read toggle is a separate component rendered in the same stack.
+    "library.wantToRead",
   ];
 
   it("names every icon-only overlay button with an aria-label", () => {

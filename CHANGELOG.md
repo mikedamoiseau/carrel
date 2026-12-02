@@ -97,8 +97,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   instead of a folder emoji. The desktop app now draws its icons from one
   module too: the book glyph that was pasted into eight files is one icon, and
   the Library toolbar and the book card's hover buttons use a single stroke
-  weight each, where they used to mix two. The scan and cancel-scan buttons
-  now have screen-reader names.
+  weight each, where they used to mix two. The cancel-scan button, the select
+  toggle, the book card's scan-for-metadata button and the tag filter's chip
+  remove buttons now have screen-reader names.
 - **Desktop book cards put the cover first.** The card box is gone: each book
   is now just its cover, a little rounded with a soft warm shadow and a fine
   inner edge, and the title, author and a thin progress line sit on the page

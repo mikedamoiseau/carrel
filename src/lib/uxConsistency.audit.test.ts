@@ -8,7 +8,6 @@ import {
   findMissingDarkVariants,
   findOffClusterDuration,
   findOffGridSpacing,
-  findOffNormIconStroke,
   findOffNormStrokeWidth,
   findSettingsSections,
   scanTreeForMissingDarkVariants,
@@ -315,27 +314,13 @@ describe("repo dark-mode coverage", () => {
 // ---------------------------------------------------------------------------
 // Desktop icons (M6b) — `components/Icon.tsx` is the single source of glyphs.
 // ---------------------------------------------------------------------------
-describe("findOffNormIconStroke", () => {
-  it("accepts per-icon stroke weights of 1.5 and 2", () => {
-    const src = `x: { stroke: 2, d: ["M1 1"] },\nbook: { stroke: 1.5, d: ["M2 2"] },`;
-    expect(findOffNormIconStroke(src, "Icon.tsx")).toEqual({ declared: 2, off: [] });
-  });
-
-  it("flags a third weight in the icon map", () => {
-    const src = `x: { stroke: 2, d: ["M1 1"] },\nbad: { stroke: 1.75, d: ["M2 2"] },`;
-    const out = findOffNormIconStroke(src, "Icon.tsx");
-    expect(out.declared).toBe(2);
-    expect(out.off.map((f) => f.match)).toEqual(["stroke: 1.75"]);
-  });
-});
-
 describe("findInlineSvg", () => {
   it("reports each <svg tag with its line", () => {
     const src = `a\n<svg width="1">\n</svg>\n<svg/>`;
     expect(findInlineSvg(src, "x.tsx").map((f) => f.line)).toEqual([2, 4]);
   });
 
-  it("does not match <Icon or <svgFoo-less words", () => {
+  it("does not match an <Icon element", () => {
     expect(findInlineSvg(`<Icon name="x" />`, "x.tsx")).toEqual([]);
   });
 });
@@ -361,6 +346,20 @@ describe("findIconOnlyButtonsWithoutLabel", () => {
     expect(findIconOnlyButtonsWithoutLabel(src, "x.tsx")).toEqual([]);
   });
 
+  it("accepts a button whose expression can render text in any branch", () => {
+    const busy = `<button onClick={go}>{busy ? <Spinner size={14} /> : label}</button>`;
+    expect(findIconOnlyButtonsWithoutLabel(busy, "x.tsx")).toEqual([]);
+    const str = `<button onClick={go}>{busy ? <Spinner /> : "Import"}</button>`;
+    expect(findIconOnlyButtonsWithoutLabel(str, "x.tsx")).toEqual([]);
+    const tcall = `<button onClick={go}>{busy ? <Spinner /> : t("a.b")}</button>`;
+    expect(findIconOnlyButtonsWithoutLabel(tcall, "x.tsx")).toEqual([]);
+  });
+
+  it("still flags a conditional that only chooses between icons", () => {
+    const src = `<button onClick={go}>{open ? <Icon name="x" /> : <Icon name="menu" />}</button>`;
+    expect(findIconOnlyButtonsWithoutLabel(src, "x.tsx")).toHaveLength(1);
+  });
+
   it("accepts a button with literal text beside the icon", () => {
     const src = `<button><Icon name="x" /> Close</button>`;
     expect(findIconOnlyButtonsWithoutLabel(src, "x.tsx")).toEqual([]);
@@ -376,16 +375,10 @@ describe("findIconOnlyButtonsWithoutLabel", () => {
 const MIGRATED_ICON_SURFACES = [
   "screens/Library.tsx",
   "components/BookCard.tsx",
+  "components/TagFilter.tsx",
+  "components/WantToReadToggle.tsx",
 ];
 describe("repo icons", () => {
-  it("declares its stroke weights in Icon.tsx, and only 1.5 / 2", () => {
-    const source = readFileSync(resolve(SRC, "components/Icon.tsx"), "utf8");
-    const { declared, off } = findOffNormIconStroke(source, "components/Icon.tsx");
-    // Non-vacuous: the scanner must actually see the map's weights.
-    expect(declared).toBeGreaterThan(10);
-    expect(off).toEqual([]);
-  });
-
   it.each(MIGRATED_ICON_SURFACES)("%s draws every icon through <Icon>, with no inline svg", (rel) => {
     const source = readFileSync(resolve(SRC, rel), "utf8");
     // The one deliberate keep: the Library sort header's stacked ▲▼ carets, two
