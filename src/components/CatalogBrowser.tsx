@@ -1000,9 +1000,7 @@ function CatalogBrowserContent({ onClose, onBookImported, state, onAnimationEnd 
           {/* Header */}
           <div className="px-5 py-3 border-b border-warm-border flex items-center gap-3 shrink-0">
             <button onClick={goBack} className="p-1 text-ink-muted hover:text-ink transition-colors rounded" aria-label={t("common.back")}>
-              <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-                <path d="M12 4l-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <Icon name="chevron-left" size={16} />
             </button>
             <h2 className="font-serif text-sm font-semibold text-ink truncate flex-1">{feed.title || t("catalog.catalog")}</h2>
             <button onClick={onClose} className="p-1 text-ink-muted hover:text-ink transition-colors rounded" aria-label={t("common.close")}>
@@ -1107,9 +1105,7 @@ function CatalogBrowserContent({ onClose, onBookImported, state, onAnimationEnd 
 
                     {/* Nav arrow for sub-catalogs */}
                     {isNav && (
-                      <svg width="14" height="14" viewBox="0 0 20 20" fill="none" className="text-ink-muted shrink-0 mt-2">
-                        <path d="M8 4l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
+                      <Icon name="chevron-right" size={14} className="text-ink-muted shrink-0 mt-2" />
                     )}
                   </div>
                 );

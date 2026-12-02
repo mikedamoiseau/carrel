@@ -5861,8 +5861,9 @@ mod tests {
             "no inline svg may paint its own stroke colour"
         );
         assert!(
-            css_block(APP_CSS, ".collection-icon-series").is_some_and(|b| b.contains("color:")),
-            ".collection-icon-series carries the muted colour"
+            css_block(APP_CSS, ".collection-icon-series")
+                .is_some_and(|b| b.contains("color: var(--ink-muted)")),
+            ".collection-icon-series takes the theme's muted ink, so it follows dark mode"
         );
     }
 

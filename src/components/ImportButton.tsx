@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { friendlyError } from "../lib/errors";
 import { isValidHttpUrl } from "../lib/utils";
+import { Icon } from "./Icon";
 import {
   MODAL_CLASS,
   OVERLAY_EXIT_MS,
@@ -159,9 +160,7 @@ export default function ImportButton({
                 onImportFolder();
               }}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" className="shrink-0 text-ink-muted">
-                <path d="M2 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-              </svg>
+              <Icon name="folder" size={15} className="shrink-0 text-ink-muted" />
               {t("import.importFolder")}
             </button>
             <button

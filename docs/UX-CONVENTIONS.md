@@ -60,12 +60,14 @@ stroke is in grid units, so a 2 on the 24 grid is thinner on screen than a 2 on
 the old 20 grid at the same size (1.5 px against 1.8 px at 18 px) — which also
 makes glyphs from the two grids match each other.
 
-Not migrated yet: the many close-X `<svg>`s that are still pasted per file on
-the 20 grid (`M15 5L5 15M5 5l10 10`) or the 24 grid (`M18 6L6 18M6 6l12 12`),
-and a handful of one-off glyphs (the book details' scan sparkles, the profile
-manager's person-plus). They should become `<Icon name="x" />` and friends, but
-no guard holds them yet. Source guards in `uxConsistency.audit.test.ts` hold
-Library, `BookCard`, `TagFilter`, `WantToReadToggle` and `ReaderPane` to no
+Not migrated yet: 84 inline `<svg>`s remain in 33 files. Of those, 9 are
+`animate-spin` spinners (which stay inline by convention), 31 are close-X copies
+in 21 files (the 20-grid `M15 5L5 15M5 5l10 10`, its 24- and 16-grid forms, and
+a fourth `M4 4l12 12M16 4L4 16`), and 44 are one-off shapes in 20 files, all
+different from each other as written, some of them redrawn copies of a glyph the
+map already has. They should become `<Icon name="x" />` and friends. Source
+guards in `uxConsistency.audit.test.ts` hold Library, `BookCard`, `TagFilter`,
+`WantToReadToggle`, `ReaderPane`, `OverflowMenu` and `PrivateModeToggle` to no
 inline `<svg>`. The one exception is Library's two 8×5 solid sort carets (the
 ▲▼ in the sort header), which the guard allows by count and by their
 `viewBox="0 0 8 5"`.
@@ -73,25 +75,32 @@ inline `<svg>`. The one exception is Library's two 8×5 solid sort carets (the
 Two more guards run over all of `src/`:
 
 - **No glyph icons.** No `.tsx` file may put an emoji, pictograph, dingbat,
-  arrow, geometric or technical symbol, or a single guillemet in JSX text or a
-  string, written as a character, an HTML entity or a `\u` escape. These are
-  the same ranges the web UI's guard uses. `×` counts only as the whole text of
-  a node (a close button), so `1200×800` passes, and `−` is never flagged
-  (it is the text half of a `−` / `+` stepper, like `A−` / `A+`). Comments are
-  ignored, and so are the i18n strings in `src/locales/`. A keep names a glyph
-  and a marker that must be on the same source line (`GLYPH_KEEPS` in
-  `uxConsistency.audit.ts`), so reformatting a line does not unprotect it and a
-  second glyph beside it is still caught. The test also asserts it walked the
-  tree and saw its JSX text, so it cannot go blind quietly.
+  arrow, geometric or technical symbol, or a single guillemet where an icon
+  belongs, in the same ranges the web UI's guard uses. A glyph counts written as
+  a character, an HTML entity (`&rarr;`, `&crarr;`) or a `\u` escape. Three
+  places are scanned: JSX text, a `{"…"}` string child, and a string literal made
+  of nothing but glyphs and whitespace (an `{ edit: "✎" }` map value). `×` and
+  `−` count only as the whole text of a node or string (a close button, the
+  minus half of a stepper), so `1200×800` and `A−` pass. Comments are ignored
+  (a `//` inside a string is not a comment).
 - **No unlabelled icon-only button.** Every `<button>` whose only content is an
   icon carries an `aria-label`; a `title` alone is not enough.
 
-Deliberate desktop keeps: the collection emoji picker's `PRESET_ICONS` (the user
-chooses one, so it is their content, not chrome); the shortcut help's key
-legends (`←` `→` `⌥`, which are the keys); the `↵` key hint in the bookmark
-toast (marked `data-key-hint`); and the `A−` / `A+` and `−` stepper text. The
-language switcher's flag emoji live in `src/i18n.ts`, a `.ts` file the guard
-does not read, and are data about a language rather than an icon.
+What the glyph guard does not read: other strings (a `console.warn("a → b")`, an
+`aria-label="Next →"`, a shortcut's `"← / →"` legend), regular expressions and
+`.ts` files (the language flag emoji in `src/i18n.ts` are language data, not an
+icon), and the `src/locales/*.json` prose. Its JSX parser is a small scanner,
+not a real one: a `<` glued to a word (`a<b`) is read as a generic, not a tag.
+The test asserts it walked more than 60 files and 50 JSX text nodes, so it
+cannot go blind quietly.
+
+A keep (`GLYPH_KEEPS` in `uxConsistency.audit.ts`) names a file, a marker and the
+glyphs it excuses. The marker must be on the glyph's own source line; move it
+off (or into another file) and the guard fails loudly instead of excusing the
+glyph. Deliberate desktop keeps: the collection emoji picker's `PRESET_ICONS`
+(the user chooses one, so it is their content, not chrome) and the `↵` key hint
+in the bookmark toast (the Enter key's legend, marked `data-key-hint`, hidden
+from assistive tech). The `A−` / `A+` font-size buttons stay text.
 
 ### Web UI icons
 

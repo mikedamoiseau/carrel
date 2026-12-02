@@ -2575,7 +2575,7 @@ export default function ReaderPane({
                   aria-label={t("reader.toggleMangaMode")}
                   title={t("reader.mangaMode")}
                 >
-                  <Icon name="arrow-left" size={18} />
+                  <Icon name="reading-direction" size={18} />
                 </button>
               )}
               {!isHtmlBook && (
@@ -2669,7 +2669,7 @@ export default function ReaderPane({
               role="menuitem"
               className="flex items-center gap-2 px-3 py-2 text-sm text-ink-muted hover:text-ink hover:bg-warm-subtle transition-colors text-left w-full"
             >
-              <span className="w-[18px] text-center font-medium shrink-0">?</span>
+              <Icon name="keyboard" size={18} className="shrink-0" />
               {t("shortcuts.title")}
             </button>
           </OverflowMenu>

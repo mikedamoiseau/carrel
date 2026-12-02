@@ -8,6 +8,7 @@ import { useTheme, MIN_FONT_SIZE, MAX_FONT_SIZE } from "../context/ThemeContext"
 import { FONT_OPTIONS, type ColorMode } from "../lib/themes";
 import { LANGUAGES } from "../i18n";
 import BookStackIllustration from "./BookStackIllustration";
+import { Icon } from "./Icon";
 
 interface OnboardingWizardProps {
   onImport: () => Promise<void>;
@@ -358,20 +359,20 @@ function PreferencesStep({ onContinue }: { onContinue: () => void }) {
               type="button"
               onClick={() => setFontSize(fontSize - 1)}
               disabled={fontSize <= MIN_FONT_SIZE}
-              className="w-9 h-9 rounded-lg bg-warm-subtle text-ink disabled:opacity-40 hover:bg-warm-border transition-colors"
+              className="w-9 h-9 flex items-center justify-center rounded-lg bg-warm-subtle text-ink disabled:opacity-40 hover:bg-warm-border transition-colors"
               aria-label="Decrease font size"
             >
-              −
+              <Icon name="minus" size={16} />
             </button>
             <span className="flex-1 text-center text-sm text-ink">{fontSize}px</span>
             <button
               type="button"
               onClick={() => setFontSize(fontSize + 1)}
               disabled={fontSize >= MAX_FONT_SIZE}
-              className="w-9 h-9 rounded-lg bg-warm-subtle text-ink disabled:opacity-40 hover:bg-warm-border transition-colors"
+              className="w-9 h-9 flex items-center justify-center rounded-lg bg-warm-subtle text-ink disabled:opacity-40 hover:bg-warm-border transition-colors"
               aria-label="Increase font size"
             >
-              +
+              <Icon name="plus" size={16} />
             </button>
           </div>
         </div>

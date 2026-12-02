@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePrivateMode } from "../hooks/usePrivateMode";
 import { OVERLAY_EXIT_MS, POPOVER_CLASS, popoverAttrs, usePresence } from "../hooks/usePresence";
+import { Icon } from "./Icon";
 
 /**
  * App-wide "Don't track this session" control (B-M2). Mounted once in the
@@ -56,12 +57,7 @@ export default function PrivateModeToggle() {
             : "text-ink-muted hover:text-ink hover:bg-warm-subtle"
         }`}
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-          <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-          <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-          <path d="M2 2l20 20" />
-        </svg>
+        <Icon name="eye-off" size={18} />
         {enabled && (
           <span className="text-xs font-medium whitespace-nowrap">
             {t("privateMode.indicatorBadge")}

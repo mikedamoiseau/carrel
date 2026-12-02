@@ -94,7 +94,7 @@ export default function BookmarkToast({
             placeholder="Bookmark name..."
             className="bg-white/10 border border-white/20 text-white placeholder-white/40 px-2 py-0.5 rounded text-sm w-44 outline-none focus:border-accent"
           />
-          <span data-key-hint className="text-white/30 text-[10px]">↵</span>
+          <span data-key-hint aria-hidden="true" className="text-white/30 text-[10px]">↵</span>
         </>
       )}
       <LiveRegion message={mode === "confirmed" ? "Bookmark saved" : ""} />

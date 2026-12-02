@@ -1692,7 +1692,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
                   className="w-8 h-8 flex items-center justify-center rounded-lg bg-warm-subtle text-ink-muted hover:text-ink hover:bg-warm-border transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
                   aria-label={t("reader.decreaseFontSize")}
                 >
-                  −
+                  <Icon name="minus" size={16} />
                 </button>
                 <div className="flex-1 flex flex-col items-center gap-1">
                   <input
@@ -1715,7 +1715,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
                   className="w-8 h-8 flex items-center justify-center rounded-lg bg-warm-subtle text-ink-muted hover:text-ink hover:bg-warm-border transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
                   aria-label={t("reader.increaseFontSize")}
                 >
-                  +
+                  <Icon name="plus" size={16} />
                 </button>
               </div>
 
@@ -2236,10 +2236,10 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
                             }).catch(() => {});
                           }}
                           disabled={index === 0}
-                          className="text-[10px] leading-none text-ink-muted hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed"
+                          className="text-ink-muted hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed"
                           aria-label={`Move ${provider.name} up`}
                         >
-                          <Icon name="chevron-up" size={12} />
+                          <Icon name="chevron-up" size={10} className="block" />
                         </button>
                         <button
                           onClick={async () => {
@@ -2252,10 +2252,10 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
                             }).catch(() => {});
                           }}
                           disabled={index === enrichmentProviders.length - 1}
-                          className="text-[10px] leading-none text-ink-muted hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed"
+                          className="text-ink-muted hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed"
                           aria-label={`Move ${provider.name} down`}
                         >
-                          <Icon name="chevron-down" size={12} />
+                          <Icon name="chevron-down" size={10} className="block" />
                         </button>
                       </div>
                       <input

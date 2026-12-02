@@ -36,13 +36,33 @@ const ICONS = {
   "chevron-down": { stroke: 2, d: ["M4.8 9.6l7.2 7.2 7.2-7.2"] },
   "arrow-left": { stroke: 2, d: ["M13.2 4.8l-6 7.2 6 7.2M7.2 12h12"] },
   "arrow-right": { stroke: 2, d: ["M10.8 4.8l6 7.2-6 7.2M16.8 12H4.8"] },
+  // A smaller-headed left arrow: the manga (right-to-left) toggle, which sits in
+  // the reader toolbar beside the history-back `arrow-left`, so it must differ.
+  "reading-direction": { stroke: 2, d: ["M19 12H5", "M10 7l-5 5 5 5"] },
   "arrow-down": { stroke: 2, d: ["M4.8 10.8l7.2 6 7.2-6M12 16.8V4.8"] },
-  plus: { stroke: 2, d: ["M12 5v14M5 12h14"] },
-  minus: { stroke: 2, d: ["M5 12h14"] },
+  plus: { stroke: 2, d: ["M12 4.8v14.4M4.8 12h14.4"] },
+  minus: { stroke: 2, d: ["M4.8 12h14.4"] },
   menu: { stroke: 2, d: ["M3.6 6h16.8M3.6 12h16.8M3.6 18h16.8"] },
   swap: { stroke: 2, d: ["M7 8h13l-3-3M17 16H4l3 3"] },
   clock: { stroke: 2, d: ["M21 12a9 9 0 11-18 0 9 9 0 0118 0z", "M12 8v4l2.5 2.5"] },
   cloud: { stroke: 2, d: ["M18 10h-1.26A8 8 0 109 20h9a5 5 0 000-10z"] },
+  "eye-off": {
+    stroke: 2,
+    d: [
+      "M9.88 9.88a3 3 0 1 0 4.24 4.24",
+      "M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68",
+      "M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61",
+      "M2 2l20 20",
+    ],
+  },
+  keyboard: {
+    stroke: 2,
+    d: [
+      "M4 6h16a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2z",
+      "M6 10h.01M10 10h.01M14 10h.01M18 10h.01",
+      "M7 14h10",
+    ],
+  },
   upload: { stroke: 2, d: ["M12 21V7m0 0l-5 5m5-5l5 5M5 3h14"] },
   cog: {
     stroke: 2,
@@ -113,6 +133,15 @@ const ICONS = {
   "minus-circle": { stroke: 2, d: ["M21 12a9 9 0 11-18 0 9 9 0 0118 0z", "M8 12h8"] },
   "external-link": { stroke: 2, d: ["M9 3H3v18h18v-6", "M13.5 1.5h9v9", "M22.5 1.5L10.5 13.5"] },
 
+  // Three dots, solid: the overflow-menu trigger.
+  "more-horizontal": {
+    solid: true,
+    d: [
+      "M6.72 12a1.92 1.92 0 11-3.84 0 1.92 1.92 0 013.84 0z",
+      "M13.92 12a1.92 1.92 0 11-3.84 0 1.92 1.92 0 013.84 0z",
+      "M21.12 12a1.92 1.92 0 11-3.84 0 1.92 1.92 0 013.84 0z",
+    ],
+  },
   pause: {
     solid: true,
     d: [

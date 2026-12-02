@@ -10,6 +10,7 @@ import { computePreloadTargets } from "../lib/preloadTargets";
 import { glyphToPx, highlightBands, selectionOffsets, selectedOffsets, imageLayerActive, type Glyph, type ImageId } from "../lib/pdfText";
 import { HIGHLIGHT_COLORS } from "./HighlightsPanel";
 import { useToast } from "./Toast";
+import { Icon } from "./Icon";
 
 /** A resolved PDF text selection, in the page's char-offset space. */
 export interface PdfSelection {
@@ -1092,9 +1093,7 @@ export default function PageViewer({
           className="flex items-center gap-1.5 px-4 py-1.5 text-sm text-ink-muted bg-warm-subtle hover:bg-warm-border rounded-xl transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           aria-label="Previous page"
         >
-          <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-            <path d="M12 4l-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Icon name="chevron-left" size={14} />
           {t("common.previous")}
         </button>
 
@@ -1136,7 +1135,7 @@ export default function PageViewer({
             className="w-7 h-7 flex items-center justify-center text-xs text-ink-muted hover:text-ink bg-warm-subtle hover:bg-warm-border rounded-lg transition-colors disabled:opacity-30"
             aria-label="Zoom out"
           >
-            −
+            <Icon name="minus" size={14} />
           </button>
           <button
             onClick={zoomReset}
@@ -1151,7 +1150,7 @@ export default function PageViewer({
             className="w-7 h-7 flex items-center justify-center text-xs text-ink-muted hover:text-ink bg-warm-subtle hover:bg-warm-border rounded-lg transition-colors disabled:opacity-30"
             aria-label="Zoom in"
           >
-            +
+            <Icon name="plus" size={14} />
           </button>
         </div>
 
@@ -1162,9 +1161,7 @@ export default function PageViewer({
           aria-label="Next page"
         >
           {t("common.next")}
-          <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-            <path d="M8 4l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Icon name="chevron-right" size={14} />
         </button>
       </div>
     </div>

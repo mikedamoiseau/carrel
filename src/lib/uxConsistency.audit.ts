@@ -294,9 +294,11 @@ export function findIconOnlyButtonsWithoutLabel(source: string, file: string): F
 // ---------------------------------------------------------------------------
 
 export interface GlyphKeep {
+  /** The file the keep belongs to, relative to `src/`, with `/` separators. */
+  file: string;
   /** Text that must sit on the same source line as the glyph. */
   marker: string;
-  /** The glyphs excused on a line carrying the marker. */
+  /** The glyphs excused on a line of that file carrying the marker. */
   glyphs: string;
 }
 
@@ -316,9 +318,15 @@ const GLYPH_RANGES: Array<[number, number]> = [
   [0x2039, 0x203a],
 ];
 const TIMES = 0xd7;
+const MINUS = 0x2212;
+// `×` and `−` are also text ("1200×800", "A−"), so they are icons only when
+// they are all there is: a close button, or the minus half of a stepper.
+const TEXT_LIKE = new Set([TIMES, MINUS]);
 
 const NAMED_ENTITIES: Record<string, number> = {
-  times: TIMES, larr: 0x2190, uarr: 0x2191, rarr: 0x2192, darr: 0x2193, harr: 0x2194,
+  times: TIMES, minus: MINUS,
+  larr: 0x2190, uarr: 0x2191, rarr: 0x2192, darr: 0x2193, harr: 0x2194, crarr: 0x21b5,
+  lArr: 0x21d0, uArr: 0x21d1, rArr: 0x21d2, dArr: 0x21d3, hArr: 0x21d4,
   lsaquo: 0x2039, rsaquo: 0x203a, check: 0x2713, cross: 0x2717, star: 0x2606, starf: 0x2605,
   hearts: 0x2665, equiv: 0x2261,
 };
@@ -346,60 +354,192 @@ function tokenCodePoint(tok: string): number | undefined {
   return tok.codePointAt(0);
 }
 
-const MINUS = 0x2212; // inside the operators block, but text: the half of a `−` / `+` stepper
-const isGlyph = (cp: number) => cp !== MINUS && GLYPH_RANGES.some(([lo, hi]) => cp >= lo && cp <= hi);
-
-/** Replaces every comment with spaces, keeping newlines and offsets. */
-function blankComments(source: string): string {
-  const blank = (m: string) => m.replace(/[^\n]/g, " ");
-  return source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/(^|\s)\/\/.*$/gm, blank);
-}
-
-const JSX_TEXT_RE = />([^<>{}]+)</g;
-
-/** The text between a `>` and the next `<` (JSX text, plus the odd generic's tail). */
-export function jsxTextNodes(source: string): string[] {
-  return [...blankComments(source).matchAll(JSX_TEXT_RE)].map((m) => m[1]);
-}
+const inGlyphRanges = (cp: number) => GLYPH_RANGES.some(([lo, hi]) => cp >= lo && cp <= hi);
+/** An icon wherever it appears: in the ranges, and not text-like. */
+const isIconGlyph = (cp: number) => inGlyphRanges(cp) && !TEXT_LIKE.has(cp);
+// Variation selector and zero-width joiner ride along with an emoji.
+const isInvisible = (tok: string) => tok.trim() === "" || tok === "\ufe0f" || tok === "\u200d";
 
 /**
- * Glyph characters standing in for icons: anything in the web guard's ranges,
- * written as a character, an entity or a `\u` escape, in JSX text or any string.
- * `×` counts only as the whole text of a node (a close button), so "1200×800"
- * passes; `−` is never flagged (it is the text half of a stepper beside a `+`).
- * Comments are ignored. `keeps` excuse a glyph on a line carrying its marker.
+ * End of the quoted string starting at `i` (index just past its closing quote),
+ * or `i + 1` when it is not one: an apostrophe in JSX text has no partner on
+ * its line, and `'` and `"` strings never span lines.
  */
-export function findGlyphIcons(source: string, file: string, keeps: GlyphKeep[] = []): Finding[] {
-  const code = blankComments(source);
-  const lines = code.split("\n");
-  const out: Finding[] = [];
-  const excused = (line: string, cp: number) =>
-    keeps.some((k) => line.includes(k.marker) && [...k.glyphs].some((g) => g.codePointAt(0) === cp));
-  const report = (offset: number, tok: string, cp: number) => {
-    const line = lineAt(code, offset);
-    if (!excused(lines[line - 1], cp)) out.push({ file, line, match: tok });
-  };
-  for (const m of code.matchAll(TOKEN_RE)) {
-    const cp = tokenCodePoint(m[0]);
-    if (cp !== undefined && isGlyph(cp)) report(m.index, m[0], cp);
+function endOfString(s: string, i: number): number {
+  const q = s[i];
+  for (let j = i + 1; j < s.length; j++) {
+    const c = s[j];
+    if (c === "\\") j += 1;
+    else if (c === q) return j + 1;
+    else if (c === "\n" && q !== "`") break;
   }
-  for (const m of code.matchAll(JSX_TEXT_RE)) {
-    const toks = [...m[1].trim().matchAll(TOKEN_RE)].map((t) => t[0]);
-    if (toks.length === 1 && tokenCodePoint(toks[0]) === TIMES) report(m.index + m[0].indexOf(toks[0]), toks[0], TIMES);
+  return i + 1;
+}
+
+/** Replaces every comment with spaces, keeping newlines and offsets. A `//` inside a string is not one. */
+function blankComments(source: string): string {
+  const blank = (t: string) => t.replace(/[^\n]/g, " ");
+  let out = "";
+  let i = 0;
+  while (i < source.length) {
+    const c = source[i];
+    const d = source[i + 1];
+    if (c === "/" && d === "*") {
+      const end = source.indexOf("*/", i + 2);
+      const stop = end < 0 ? source.length : end + 2;
+      out += blank(source.slice(i, stop));
+      i = stop;
+    } else if (c === "/" && d === "/" && source[i - 1] !== ":") {
+      const nl = source.indexOf("\n", i);
+      const stop = nl < 0 ? source.length : nl;
+      out += blank(source.slice(i, stop));
+      i = stop;
+    } else if (c === '"' || c === "'" || c === "`") {
+      const stop = endOfString(source, i);
+      out += source.slice(i, stop);
+      i = stop;
+    } else {
+      out += c;
+      i += 1;
+    }
   }
   return out;
 }
 
-// Deliberate survivors. A keep is a glyph plus a marker on the same line, so
-// reformatting the line cannot silently unprotect it and a stray glyph beside
-// it is still caught.
+/** Index just past the `{…}` group opening at `i`. */
+function endOfGroup(code: string, i: number): number {
+  let depth = 0;
+  for (let j = i; j < code.length; j++) {
+    const c = code[j];
+    if (c === '"' || c === "'" || c === "`") {
+      const stop = endOfString(code, j);
+      if (stop > j + 1) j = stop - 1;
+    } else if (c === "{") depth += 1;
+    else if (c === "}" && --depth === 0) return j + 1;
+  }
+  return code.length;
+}
+
+interface TextRun {
+  text: string;
+  index: number;
+  /** A string that is the whole of a `{…}` child, not text between tags. */
+  expression: boolean;
+}
+
+const WHOLE_STRING_RE = /^(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`$\\]*`)$/;
+
+/**
+ * What a JSX element renders as text: the runs between a tag's `>` and the
+ * next `<`, `{` or `}`, and past each `{…}` child, plus a `{"…"}` child that is
+ * a lone string. A `<` counts as a tag only when it is not glued to a word,
+ * `)` or `]` (so `a < b` and `useState<string>` are not tags), and a tag's
+ * end is read with the same quote- and brace-aware helper the button scanner uses.
+ */
+function jsxTextRuns(code: string): TextRun[] {
+  const out: TextRun[] = [];
+  const tagRe = /<(\/?)(?=[A-Za-z>])/g;
+  const textRe = /[^<>{}]+/y;
+  let depth = 0;
+  let m: RegExpExecArray | null;
+  while ((m = tagRe.exec(code)) !== null) {
+    if (m[1] === "" && /[\w)\]]/.test(code[m.index - 1] ?? "")) continue;
+    let p = endOfOpeningTag(code, m.index);
+    // Text after the outermost closing tag is code (`</b>;`), not a child.
+    if (m[1] === "/") depth = Math.max(0, depth - 1);
+    else if (code[p - 2] !== "/") depth += 1;
+    if (depth === 0) continue;
+    for (;;) {
+      textRe.lastIndex = p;
+      const t = textRe.exec(code);
+      if (t) {
+        out.push({ text: t[0], index: p, expression: false });
+        p += t[0].length;
+      }
+      if (code[p] !== "{") break;
+      const end = endOfGroup(code, p);
+      const inner = code.slice(p + 1, end - 1);
+      if (WHOLE_STRING_RE.test(inner.trim())) {
+        const start = p + 1 + (inner.length - inner.trimStart().length) + 1;
+        out.push({ text: inner.trim().slice(1, -1), index: start, expression: true });
+      }
+      p = end;
+    }
+  }
+  return out;
+}
+
+/** The text nodes of JSX in `source` (a `{"…"}` child is an expression, not a text node). */
+export function jsxTextNodes(source: string): string[] {
+  return jsxTextRuns(blankComments(source))
+    .filter((r) => !r.expression)
+    .map((r) => r.text);
+}
+
+/**
+ * Glyph characters standing in for icons. Scanned: JSX text, a `{"…"}` string
+ * child, and a string literal made of nothing but glyphs and whitespace (an
+ * `{ edit: "✎" }` map value). Not scanned: other strings (log messages, labels,
+ * a shortcut's `"← / →"`), regexes, comments and `.ts` files. A glyph counts in
+ * any form: a character, an entity (`&rarr;`) or a `\u` escape. `×` and `−`
+ * count only as the whole text of a node or string, so "1200×800" and "A−"
+ * pass. `keeps` excuse a glyph in their file, on a line carrying their marker.
+ */
+export function findGlyphIcons(source: string, file: string, keeps: GlyphKeep[] = []): Finding[] {
+  const code = blankComments(source);
+  const lines = code.split("\n");
+  const hits = new Map<number, { tok: string; cp: number }>();
+  const flagTokens = (text: string, at: number, whole: boolean) => {
+    const toks = [...text.matchAll(TOKEN_RE)];
+    const visible = toks.filter((t) => !isInvisible(t[0]));
+    for (const t of toks) {
+      const cp = tokenCodePoint(t[0]);
+      if (cp === undefined || !inGlyphRanges(cp) && cp !== TIMES) continue;
+      const lone = visible.length === 1;
+      if (isIconGlyph(cp) || (whole && lone)) hits.set(at + t.index, { tok: t[0], cp });
+    }
+  };
+  for (const run of jsxTextRuns(code)) flagTokens(run.text, run.index, true);
+  // Strings that are nothing but glyphs and whitespace.
+  for (let i = 0; i < code.length; i += 1) {
+    const c = code[i];
+    if (c !== '"' && c !== "'" && c !== "`") continue;
+    const stop = endOfString(code, i);
+    if (stop === i + 1) continue;
+    const body = code.slice(i + 1, stop - 1);
+    const visible = [...body.matchAll(TOKEN_RE)].filter((t) => !isInvisible(t[0]));
+    const allGlyphs = visible.length > 0 && visible.every((t) => {
+      const cp = tokenCodePoint(t[0]);
+      return cp !== undefined && (inGlyphRanges(cp) || cp === TIMES);
+    });
+    if (allGlyphs) flagTokens(body, i + 1, true);
+    i = stop - 1;
+  }
+  const normalised = file.split("\\").join("/");
+  const excused = (line: string, cp: number) =>
+    keeps.some(
+      (k) =>
+        k.file === normalised &&
+        line.includes(k.marker) &&
+        [...k.glyphs].some((g) => g.codePointAt(0) === cp),
+    );
+  const out: Finding[] = [];
+  for (const [offset, { tok, cp }] of [...hits].sort((x, y) => x[0] - y[0])) {
+    const line = lineAt(code, offset);
+    if (!excused(lines[line - 1], cp)) out.push({ file, line, match: tok });
+  }
+  return out;
+}
+
+// Deliberate survivors. A keep names its file, a marker that must be on the
+// glyph's own line, and the glyphs it excuses, so it cannot leak to another
+// file or another glyph. Move the marker off the glyph's line and the guard
+// fails, which is the point: a keep is visible where it is made.
 export const GLYPH_KEEPS: GlyphKeep[] = [
   // User-chosen collection emoji are the user's content, not chrome.
-  { marker: "PRESET_ICONS", glyphs: "📚⭐❤🔖🎯💡🌟📖🏆✨" },
-  // Keyboard keys shown in the shortcut help are the keys' own legends.
-  { marker: "keys:", glyphs: "←→⌥" },
-  // A key hint beside a toast action, like the shortcut help.
-  { marker: "data-key-hint", glyphs: "↵" },
+  { file: "components/CollectionsSidebar.tsx", marker: "PRESET_ICONS", glyphs: "📚⭐❤🔖🎯💡🌟📖🏆✨" },
+  // A key hint beside a toast action: the Enter key's own legend.
+  { file: "components/BookmarkToast.tsx", marker: "data-key-hint", glyphs: "↵" },
 ];
 
 export function scanTreeForGlyphIcons(root: string): { findings: Finding[]; files: number; textNodes: number } {

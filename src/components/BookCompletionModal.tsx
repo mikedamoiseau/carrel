@@ -150,7 +150,7 @@ function BookCompletionContent({
                 </div>
               </div>
             ) : (
-              <p className="flex items-center justify-center gap-1 text-xs text-accent font-medium">
+              <p className="flex items-center justify-center gap-1 text-center text-xs text-accent font-medium">
                 <Icon name="check" size={12} />
                 {t("celebration.ratingThanks")}
               </p>

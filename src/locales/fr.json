@@ -620,6 +620,7 @@
   "collections": {
     "title": "Collections",
     "closeLabel": "Fermer les collections",
+    "dismissSuggestion": "Ignorer la suggestion",
     "allBooks": "Tous les livres",
     "openLabel": "Ouvrir les collections",
     "newCollection": "Nouvelle collection",

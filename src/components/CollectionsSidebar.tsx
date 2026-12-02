@@ -981,14 +981,7 @@ export default function CollectionsSidebar({
                 }`}
                 onClick={() => { onSelect(null); onSelectSeries(null); }}
               >
-                <svg width="15" height="15" viewBox="0 0 20 20" fill="none" className="shrink-0">
-                  <path
-                    d="M3 5h14M3 10h14M3 15h14"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                <Icon name="menu" size={15} className="shrink-0" />
                 <span>{t("collections.allBooks")}</span>
               </button>
 
@@ -1101,7 +1094,7 @@ export default function CollectionsSidebar({
                         <button
                           onClick={() => handleDismissSuggestion(s)}
                           className="text-[11px] py-1 px-2 rounded text-ink-muted/40 hover:text-ink-muted transition-colors"
-                          aria-label={t("reader.dismiss")}
+                          aria-label={t("collections.dismissSuggestion", "Dismiss suggestion")}
                         >
                           <Icon name="x" size={12} />
                         </button>
@@ -1123,9 +1116,7 @@ export default function CollectionsSidebar({
                 onClick={() => setFormMode({ mode: "create" })}
                 className="w-full flex items-center justify-center gap-1.5 py-2 text-xs font-medium text-ink-muted bg-warm-subtle hover:bg-warm-border rounded-lg transition-colors"
               >
-                <svg width="13" height="13" viewBox="0 0 20 20" fill="none">
-                  <path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
+                <Icon name="plus" size={13} />
                 {t("collections.newCollection")}
               </button>
               <button
