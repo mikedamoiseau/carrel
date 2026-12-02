@@ -22,11 +22,11 @@ describe("VirtualizedBookGrid header", () => {
     // each time, React unmounts and remounts the whole header subtree: images
     // are recreated and carousel scroll positions reset.
     let mounts = 0;
-    function Probe() {
+    function Probe({ label = "header" }: { label?: string }) {
       useEffect(() => {
         mounts++;
       }, []);
-      return <div>header</div>;
+      return <div>{label}</div>;
     }
 
     const scrollParent = document.createElement("div");
@@ -41,8 +41,10 @@ describe("VirtualizedBookGrid header", () => {
     const { rerender, getByText } = render(<VirtualizedBookGrid {...props} header={<Probe />} />);
     expect(getByText("header")).toBeTruthy();
     rerender(<VirtualizedBookGrid {...props} header={<Probe />} />);
-    rerender(<VirtualizedBookGrid {...props} header={<Probe />} />);
+    rerender(<VirtualizedBookGrid {...props} header={<Probe label="updated" />} />);
 
     expect(mounts).toBe(1);
+    // Stable is not frozen: new header content still reaches the screen.
+    expect(getByText("updated")).toBeTruthy();
   });
 });

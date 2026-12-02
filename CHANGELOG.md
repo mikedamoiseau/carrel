@@ -23,22 +23,23 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - **Smoother motion on both apps.**
-  - Desktop transitions share one timing curve.
+  - Desktop transitions that don't set their own easing now share one
+    ease-out curve.
   - Hover buttons on book covers fade in instead of popping.
   - Web UI toasts slide in and out.
   - On phones, tapping a card or button gives a slight press instead of the
     grey tap box.
 - **Reduce motion is respected more fully on desktop.** With the system
   setting on, spinners and pulsing placeholders rest instead of flickering,
-  delayed entrances show at once, and comic page turns fade instead of
-  sliding.
+  delayed entrances show at once, and comic and PDF page turns fade
+  instead of sliding.
 - **Dark mode polish.**
   - Desktop focus rings no longer draw a white halo.
   - The web UI's dropdowns, sliders and scrollbars follow the dark theme.
   - Desktop book cards show their focus ring for keyboard focus only, not on
     a mouse click.
-- **Web UI book page** reserves space for the cover, so the text below no
-  longer jumps down when the cover loads.
+- **Web UI book page** reserves space for the cover while it loads, so the
+  text below no longer jumps down by a whole cover's height.
 
 ## [3.3.0] - 2026-11-24
 

@@ -88,9 +88,9 @@
   --color-private-fg:  var(--private-fg);
 
   /* Animation */
-  /* Default for every un-suffixed `transition-*` utility: the house
-     ease-out curve, so state changes settle the same way everywhere. */
-  --default-transition-duration: 160ms;
+  /* Default curve for every `transition-*` utility that names no easing:
+     the house ease-out, so state changes settle the same way. Duration
+     stays Tailwind's 150ms (docs/UX-CONVENTIONS.md 150/200/300 cluster). */
   --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-slide-in-left:  slide-in-left  0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-slide-in-right: slide-in-right 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;

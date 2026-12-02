@@ -4875,6 +4875,25 @@ mod tests {
         // Display face the web UI does not ship yet; its stacks deliberately
         // fall back to Georgia. Remove from this list when it is self-hosted.
         const NOT_YET_SHIPPED: &[&str] = &["Playfair Display"];
+        // Keywords and generic families name no face, so they can't miss one.
+        const NOT_A_FACE: &[&str] = &[
+            "inherit",
+            "initial",
+            "unset",
+            "revert",
+            "serif",
+            "sans-serif",
+            "monospace",
+            "cursive",
+            "fantasy",
+            "system-ui",
+            "ui-serif",
+            "ui-sans-serif",
+            "ui-monospace",
+            "ui-rounded",
+            "math",
+            "emoji",
+        ];
 
         let face_re =
             regex::Regex::new(r#"@font-face\s*\{[^}]*?font-family:\s*"([^"]+)""#).unwrap();
@@ -4900,8 +4919,10 @@ mod tests {
                     .unwrap()
                     .trim()
                     .trim_matches(['"', '\'']);
-                (!faces.contains(&lead) && !NOT_YET_SHIPPED.contains(&lead))
-                    .then(|| lead.to_string())
+                let exempt = lead.starts_with("var(")
+                    || NOT_A_FACE.contains(&lead)
+                    || NOT_YET_SHIPPED.contains(&lead);
+                (!exempt && !faces.contains(&lead)).then(|| lead.to_string())
             })
             .collect();
         bad.sort_unstable();

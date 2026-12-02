@@ -370,7 +370,7 @@ body:not(:has(.header))::before {
 .detail { max-width: 700px; margin: 0 auto; padding: var(--gap); padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom)); }
 .detail .meta { display: flex; gap: var(--gap); margin-bottom: var(--gap); }
 .detail .cover { width: 200px; border-radius: var(--radius); flex-shrink: 0; }
-.detail .cover img { width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--warm-border); background: var(--warm-subtle); }
+.detail .cover img { width: 100%; aspect-ratio: auto 2 / 3; border-radius: var(--radius); border: 1px solid var(--warm-border); background: var(--warm-subtle); }
 .detail .cover .cover-placeholder { border-radius: var(--radius); padding: 20px; }
 .detail .cover .cover-placeholder span { font-size: 1rem; }
 .detail .info { min-width: 0; }
@@ -723,15 +723,14 @@ body:not(:has(.header))::before {
 /* Item B: base clears the home indicator (reader/login, where no tab bar lifts
    the toast); on tab-bar views the media-query rule lifts it above the bar. */
 .toast-container { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 200; display: flex; flex-direction: column; gap: 8px; max-width: calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
-.toast { background: var(--ink); color: var(--paper); padding: 10px 14px; border-radius: var(--radius); display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 24px var(--shadow); font-size: 0.85rem; }
+.toast { background: var(--ink); color: var(--paper); padding: 10px 14px; border-radius: var(--radius); display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 24px var(--shadow); font-size: 0.85rem; transition: opacity 0.2s ease-out, translate 0.26s var(--ease-page-turn); }
 .toast-close { background: none; border: none; color: inherit; cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 2px; }
 /* Toast enter/exit: rises in on the page-turn ease-out curve, sinks out faster
    with an ease-in (exits should not linger). `translate` rather than
    `transform`, so it can never fight a transform-based position. Browsers
    without @starting-style simply show the toast without the entrance. */
-.toast { transition: opacity 0.2s ease-out, translate 0.26s var(--ease-page-turn); }
 @starting-style { .toast { opacity: 0; translate: 0 8px; } }
-.toast.leaving { opacity: 0; translate: 0 8px; transition-duration: 0.16s; transition-timing-function: ease-in; }
+.toast.leaving { opacity: 0; translate: 0 8px; transition-duration: 0.16s; transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
 
 /* ── Stats ────────────────────────────────────── */
 .stats { max-width: 500px; margin: 0 auto; padding: var(--gap); }
@@ -904,10 +903,11 @@ body:not(:has(.header))::before {
 
 /* Touch press feedback: the counterpart of the lift above for devices that
    can't hover. The pressed object sinks slightly, replacing iOS's grey tap
-   box (suppressed on html). `scale` composes with any transform, so it never
-   disturbs translate-based layout. Hover-capable pointers don't get it, so a
-   desktop click doesn't wobble. */
-html { -webkit-tap-highlight-color: transparent; }
+   box (suppressed only on these elements; everything else keeps the native
+   highlight as its feedback). `scale` composes with any transform, so it
+   never disturbs translate-based layout. Hover-capable pointers don't get it,
+   so a desktop click doesn't wobble. */
+.card, .shelf-card, .collection-row, .btn-primary, .btn-secondary, .back-btn { -webkit-tap-highlight-color: transparent; }
 @media (hover: none) {
   .card, .shelf-card { transition: scale 0.12s ease-out; }
   .collection-row { transition: border-color 0.15s, scale 0.12s ease-out; }
