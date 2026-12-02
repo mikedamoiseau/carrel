@@ -133,6 +133,15 @@ export const MODAL_CLASS =
   "animate-modal-in data-[state=closed]:animate-modal-out data-[state=closed]:pointer-events-none";
 
 /**
+ * `MODAL_CLASS` for a dialog that opens while its cover flies in from a card
+ * (`lib/viewTransition.ts`): fade only. The flying cover lands where the panel
+ * will have settled, so a panel still at `scale(0.97)` when that is measured
+ * would leave the cover a few pixels short, and snap to its place afterwards.
+ */
+export const MODAL_MORPH_CLASS =
+  "animate-fade-in data-[state=closed]:animate-modal-out data-[state=closed]:pointer-events-none";
+
+/**
  * Drawer scrim: a light ink wash that fades in and out, with no backdrop blur
  * (Settings opened from the reader must not blur the page being styled).
  * Add positioning and z-index; a non-modal drawer adds `pointer-events-none`.

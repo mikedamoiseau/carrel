@@ -63,6 +63,50 @@ The `prefers-reduced-motion: reduce` block in `src/index.css` collapses
 animation/transition durations to `0.01ms` — that override is exempt from
 all duration rules.
 
+## View transitions — React for screens, a named cover for the morph
+
+Two things use the browser's view transitions on the desktop, built differently
+on purpose (and the web UI does its own in `static/app.js`):
+
+- **Screen changes (Library ⇄ Reader)** use React's `<ViewTransition>` in
+  `App.tsx`. `BrowserRouter` already wraps a location change in
+  `startTransition`, so nothing else is needed. Give a boundary
+  `default="none"` plus an explicit `enter` / `exit` class (`vt-route-in`,
+  `vt-route-out`) so it animates only for the thing it is for, not for every
+  update inside it. A `<ViewTransition>` only animates when it sits *above* the
+  host element that appears or goes away: `<div><ViewTransition>` inside a newly
+  mounted `div` does nothing. A `<Activity>` going hidden counts as an exit and
+  going visible as an enter. A CSS entrance for the same element belongs inside
+  `@supports not (view-transition-name: none)` (see `.route-enter`), or it plays
+  on top of the transition.
+- **Shared elements that stay mounted (the cover morph)** go through
+  `runCoverMorph` in `lib/viewTransition.ts`, not through a pair of
+  `<ViewTransition name>` boundaries. React pairs a shared element only when one
+  named boundary is *deleted* and another with the same name *inserted* in the
+  same transition; a card that stays mounted under its dialog has nothing to
+  delete, and remounting its `<img>` would flicker. So the name is put on by
+  hand: on the source before the old state is captured, moved to the
+  destination inside the update, and taken off when the transition finishes.
+  The rule is **one element with a given `view-transition-name` at a time**,
+  per state; two make the browser abort the transition. Mark a cover with
+  `data-cover` (cards) or `data-detail-cover` (the dialog) rather than naming it
+  from the markup. A dialog a cover flies into fades in (`MODAL_MORPH_CLASS`)
+  instead of scaling in: the cover lands where the panel will have settled, and
+  a panel still at `scale(0.97)` when that is measured leaves it short.
+
+Rules for both:
+
+- **Durations reuse the keyframe tokens** (0.15s for the root fade, 0.26s for
+  groups and the arriving screen), set in the "View transitions" block of
+  `src/index.css`, not Tailwind `duration-*`.
+- **Reduced motion:** `*` in the global `prefers-reduced-motion` block does not
+  match `::view-transition-*` pseudo-elements. The block at the end of
+  `index.css` drops group movement; the cover morph is skipped in JS
+  (`canMorphCovers`). Opacity-only fades may stay.
+- **Never leave a name behind.** Anything that names an element by hand clears
+  it when the transition finishes or is skipped, and falls back to a plain
+  update when view transitions are missing.
+
 ## Error surfaces — toast vs inline vs dialog
 
 Three surfaces exist; each has a clear job. Pick by *how the user must

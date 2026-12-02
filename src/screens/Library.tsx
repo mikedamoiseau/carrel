@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
@@ -22,6 +23,7 @@ import CollectionsSidebar, {
 } from "../components/CollectionsSidebar";
 import EditBookDialog from "../components/EditBookDialog";
 import BookDetailModal from "../components/BookDetailModal";
+import { runCoverMorph } from "../lib/viewTransition";
 import KeyboardShortcutsHelp from "../components/KeyboardShortcutsHelp";
 import TagFilter from "../components/TagFilter";
 import { startDrag, endDrag, isDragging, getDraggedCoverSrc, subscribe } from "../lib/dragState";
@@ -99,6 +101,11 @@ function DragGhost({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
+
+/** The cover on the grid card for `id`, when that card is mounted. */
+const cardCover = (id: string) => document.querySelector<HTMLElement>(`[data-book-card="${id}"] [data-cover]`);
+/** The cover in the open detail dialog. */
+const detailCover = () => document.querySelector<HTMLElement>("[data-detail-cover]");
 
 export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   const { t } = useTranslation();
@@ -777,13 +784,33 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
     setDetailLoading(true);
     try {
       const found = await invoke<Book>("get_book", { bookId: id });
-      if (found && latestDetailRequestRef.current === id) setDetailBook(found);
+      if (found && latestDetailRequestRef.current === id) {
+        // The cover flies from its card into the dialog (if the card is on screen).
+        runCoverMorph({
+          from: cardCover(id),
+          to: detailCover,
+          update: () => flushSync(() => { setDetailBook(found); setDetailLoading(false); }),
+        });
+      }
     } catch (err) {
       addToast(friendlyError(err, t), "error");
     } finally {
       if (latestDetailRequestRef.current === id) setDetailLoading(false);
     }
   }, [t, addToast]);
+
+  // Closing flies the cover back to its card, if that card is still on screen
+  // (the grid is virtualised, so it may have scrolled away).
+  const closeDetail = useCallback(() => {
+    latestDetailRequestRef.current = null;
+    setDetailLoading(false);
+    const card = detailBook ? cardCover(detailBook.id) : null;
+    runCoverMorph({
+      from: card && detailCover(),
+      to: () => card,
+      update: () => flushSync(() => setDetailBook(null)),
+    });
+  }, [detailBook]);
 
   const handleEditBook = useCallback(async (id: string) => {
     latestEditRequestRef.current = id;
@@ -1870,7 +1897,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
       <BookDetailModal
         open={detailBook != null}
         book={detailBook}
-        onClose={() => { latestDetailRequestRef.current = null; setDetailLoading(false); setDetailBook(null); }}
+        onClose={closeDetail}
         onOpen={(id) => {
           setDetailBook(null);
           openBook(id);

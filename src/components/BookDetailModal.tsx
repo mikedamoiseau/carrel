@@ -7,6 +7,7 @@ import WantToReadToggle from "./WantToReadToggle";
 import KidsMarkControl from "./KidsMarkControl";
 import {
   MODAL_CLASS,
+  MODAL_MORPH_CLASS,
   OVERLAY_EXIT_MS,
   SCRIM_CLASS,
   presenceAttrs,
@@ -14,6 +15,7 @@ import {
   usePresence,
 } from "../hooks/usePresence";
 import type { PresenceProps } from "./withPresence";
+import { isCoverMorphRunning } from "../lib/viewTransition";
 
 interface BookReadingStats {
   totalReadingTimeSecs: number;
@@ -94,6 +96,8 @@ function BookDetailDialog({
   // it would otherwise contain zero focusable elements — breaking the focus
   // trap and leaving nothing to auto-focus. Give it an explicit close button.
   const readOnly = !onOpen && !onEdit && !onScan;
+  // Mounted inside a cover morph: the cover flies in, so the panel only fades.
+  const [coverFliesIn] = useState(isCoverMorphRunning);
 
   const [readingStats, setReadingStats] = useState<BookReadingStats | null>(null);
 
@@ -176,7 +180,7 @@ function BookDetailDialog({
         aria-label={t("detail.detailsFor", { title: book.title })}
         tabIndex={-1}
         data-state={state}
-        className={`relative bg-surface border border-warm-border rounded-2xl shadow-xl max-w-md w-full mx-4 overflow-hidden focus:outline-none ${MODAL_CLASS}`}
+        className={`relative bg-surface border border-warm-border rounded-2xl shadow-xl max-w-md w-full mx-4 overflow-hidden focus:outline-none ${coverFliesIn ? MODAL_MORPH_CLASS : MODAL_CLASS}`}
         onAnimationEnd={onAnimationEnd}
         onClick={(e) => e.stopPropagation()}
       >
@@ -198,12 +202,13 @@ function BookDetailDialog({
         <div className="flex gap-4 p-5">
           {coverSrc ? (
             <img
+              data-detail-cover
               src={coverSrc}
               alt={t("detail.coverAlt", { title: book.title })}
               className="w-[100px] h-[150px] object-cover rounded-lg shadow-sm flex-shrink-0"
             />
           ) : (
-            <div className="w-[100px] h-[150px] bg-warm-subtle rounded-lg flex items-center justify-center flex-shrink-0">
+            <div data-detail-cover className="w-[100px] h-[150px] bg-warm-subtle rounded-lg flex items-center justify-center flex-shrink-0">
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" className="text-ink-muted opacity-50">
                 <path
                   d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20"

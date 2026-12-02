@@ -219,6 +219,15 @@
   to   { opacity: 1; transform: translateY(0); }
 }
 
+/* The reader's entrance where there are no view transitions: with them, the
+   Library/Reader crossfade below is the entrance, and this would play on top of
+   it. */
+@supports not (view-transition-name: none) {
+  .route-enter {
+    animation: route-enter 0.25s ease both;
+  }
+}
+
 @keyframes progress-fill {
   from { width: 0; }
   to   { width: var(--progress-width); }
@@ -412,5 +421,69 @@ html, body, #root {
 @layer base {
   *, ::before, ::after {
     --tw-ring-offset-color: var(--surface);
+  }
+}
+
+/* ── View transitions ───────────────────────────────────────── */
+/* Library ⇄ Reader (App.tsx, React <ViewTransition>): the screen that arrives
+   fades in over the one that leaves, which stays put underneath until the
+   fade is done. A cross-fade of both would dip through the paper colour.
+   The rest of the page (header bar, toolbar) cross-fades in the root group on
+   a shorter beat. Movement-free, so reduced motion keeps it. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.15s;
+}
+
+::view-transition-group(.vt-route-in),
+::view-transition-group(.vt-route-out) {
+  animation-duration: 0.26s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-new(.vt-route-in) {
+  animation-duration: 0.26s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(.vt-route-out) {
+  animation: none;
+}
+
+/* The cover morph (lib/viewTransition.ts): only the cover leaves the page and
+   flies; everything else stays live and plays its own entrance or exit. So the
+   cross-fade of the root is off for its length, the new page shows as it is,
+   and the dialog being closed does not leave a second cover behind the flying
+   one. */
+html[data-cover-morph]::view-transition-old(root) {
+  display: none;
+  animation: none;
+}
+
+html[data-cover-morph]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-cover-morph] [data-state="closed"] [data-detail-cover] {
+  visibility: hidden;
+}
+
+::view-transition-group(cover-morph) {
+  animation-duration: 0.26s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(cover-morph),
+::view-transition-new(cover-morph) {
+  animation-duration: 0.26s;
+}
+
+/* Reduced motion drops the movement: a group (size and position) would slide.
+   `*` in the block above does not match view-transition pseudo-elements, so
+   say it here. (The cover morph itself is skipped in JS.) */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation: none;
   }
 }

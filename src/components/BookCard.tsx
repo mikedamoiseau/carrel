@@ -80,6 +80,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
   return (
     <button
       type="button"
+      data-book-card={id}
       onClick={onClick}
       aria-pressed={isSelected}
       onMouseEnter={() => setInteractive(true)}

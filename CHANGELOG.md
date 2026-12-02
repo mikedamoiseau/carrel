@@ -69,6 +69,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   light tint with no blur, so opening Settings from the reader no longer blurs
   the page you are styling. While a panel is closing it takes no clicks or
   keystrokes. With Reduce motion on they disappear at once.
+- **Desktop screens crossfade, and a cover flies into its details.** Opening a
+  book fades the reader in over the library (and going back does the reverse)
+  instead of the reader sliding up on its own. Opening a book's details from
+  its card now lifts the cover off the grid and carries it into the dialog,
+  and closing the dialog flies it back to its card. Where the window can't do
+  this (older web views) the reader keeps its slide-up and the dialog its
+  scale-in as before. With Reduce motion on, the cover does not fly: the
+  dialog opens and closes as it did, and the screens still fade.
 - **Desktop book cards put the cover first.** The card box is gone: each book
   is now just its cover, a little rounded with a soft warm shadow and a fine
   inner edge, and the title, author and a thin progress line sit on the page

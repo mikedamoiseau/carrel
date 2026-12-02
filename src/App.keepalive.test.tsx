@@ -228,7 +228,7 @@ describe("Library stays alive while the reader is open", () => {
     expect(cmds.filter((c) => c === "get_all_reading_progress")).toHaveLength(1);
   });
 
-  it("hides the Library while the reader shows, and the reader keeps its entrance animation", async () => {
+  it("hides the Library while the reader shows, and the reader keeps its entrance hook", async () => {
     render(<App />);
     await screen.findAllByTestId("grid-item");
     expect(librarySearch()).toBeVisible();
@@ -237,7 +237,9 @@ describe("Library stays alive while the reader is open", () => {
     const reader = await screen.findByTestId("reader");
 
     expect(librarySearch()).not.toBeVisible();
-    expect(reader.closest<HTMLElement>("[style*='route-enter']")).not.toBeNull();
+    // The entrance itself is CSS (index.css): the view-transition crossfade, or
+    // `.route-enter` where the webview has no view transitions.
+    expect(reader.closest(".route-enter")).not.toBeNull();
     expect(reader).toBeVisible();
 
     goTo("/");

@@ -1,4 +1,4 @@
-import { useState, useCallback, lazy, Suspense, useEffect, useRef, Activity } from "react";
+import { useState, useCallback, lazy, Suspense, useEffect, useRef, Activity, ViewTransition } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate } from "react-router-dom";
 import { listen } from "@tauri-apps/api/event";
@@ -299,7 +299,9 @@ function AppShell() {
             drag-drop import in the reader) and re-run on return. The key still
             remounts it on a profile switch, which must reload from scratch. */}
         <Activity mode={inReader ? "hidden" : "visible"}>
-          <Library key={profileKey} catalogImportedBookIds={catalogImportedBookIds} />
+          <ViewTransition default="none" enter="vt-route-in" exit="vt-route-out">
+            <Library key={profileKey} catalogImportedBookIds={catalogImportedBookIds} />
+          </ViewTransition>
         </Activity>
         <Routes>
           {/* The Library is rendered above; this route only tells the router
@@ -309,16 +311,18 @@ function AppShell() {
           <Route
             path="/reader/:bookId"
             element={
-              <div className="h-full" style={{ animation: "route-enter 0.25s ease both" }}>
-                <ReaderErrorBoundary>
-                  <Suspense fallback={<ReaderSkeleton />}>
-                    <Reader
-                      onOpenSettings={adminHidden ? undefined : () => setSettingsOpen(true)}
-                      settingsOpen={settingsOpen}
-                    />
-                  </Suspense>
-                </ReaderErrorBoundary>
-              </div>
+              <ViewTransition default="none" enter="vt-route-in" exit="vt-route-out">
+                <div className="h-full route-enter">
+                  <ReaderErrorBoundary>
+                    <Suspense fallback={<ReaderSkeleton />}>
+                      <Reader
+                        onOpenSettings={adminHidden ? undefined : () => setSettingsOpen(true)}
+                        settingsOpen={settingsOpen}
+                      />
+                    </Suspense>
+                  </ReaderErrorBoundary>
+                </div>
+              </ViewTransition>
             }
           />
         </Routes>
