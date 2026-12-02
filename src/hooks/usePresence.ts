@@ -2,8 +2,9 @@ import { useCallback, useLayoutEffect, useRef, useState, type AnimationEvent } f
 
 /**
  * Exit duration (ms) of the shared overlay exit keyframes
- * (`--animate-fade-out` / `--animate-modal-out` in `src/index.css`). Pass it
- * to `usePresence` so the fallback timer matches the CSS.
+ * (`--animate-fade-out` / `--animate-modal-out` / `--animate-slide-out-*` /
+ * `--animate-pop-out` in `src/index.css`). Pass it to `usePresence` so the
+ * fallback timer matches the CSS.
  */
 export const OVERLAY_EXIT_MS = 150;
 
@@ -101,3 +102,35 @@ export const SCRIM_CLASS =
 /** Dialog panel classes: scale-and-fade in and out. */
 export const MODAL_CLASS =
   "animate-modal-in data-[state=closed]:animate-modal-out data-[state=closed]:pointer-events-none";
+
+/**
+ * Drawer scrim: a light ink wash that fades in and out, with no backdrop blur
+ * (Settings opened from the reader must not blur the page being styled).
+ * Add positioning and z-index; a non-modal drawer adds `pointer-events-none`.
+ */
+export const DRAWER_SCRIM_CLASS =
+  "bg-ink/20 animate-fade-in data-[state=closed]:animate-fade-out data-[state=closed]:pointer-events-none";
+
+/** Side-drawer panel classes: slide in and out from the right edge. */
+export const DRAWER_RIGHT_CLASS =
+  "animate-slide-in-right data-[state=closed]:animate-slide-out-right data-[state=closed]:pointer-events-none";
+
+/** Side-drawer panel classes: slide in and out from the left edge. */
+export const DRAWER_LEFT_CLASS =
+  "animate-slide-in-left data-[state=closed]:animate-slide-out-left data-[state=closed]:pointer-events-none";
+
+/** Popover / dropdown classes: pop in from the top edge, pop out again. */
+export const POPOVER_CLASS =
+  "origin-top animate-pop-in data-[state=closed]:animate-pop-out data-[state=closed]:pointer-events-none";
+
+/**
+ * Attributes for a popover root: `presenceAttrs`, plus a capture-phase click
+ * guard while closing. `inert` stops a pointer, but a closing menu's items
+ * must also not act on a click that is already in flight.
+ */
+export function popoverAttrs(state: "open" | "closed") {
+  return {
+    ...presenceAttrs(state),
+    onClickCapture: state === "closed" ? (e: { stopPropagation: () => void }) => e.stopPropagation() : undefined,
+  };
+}

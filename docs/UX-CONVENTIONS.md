@@ -51,13 +51,13 @@ A scanner test enforces this — `duration-250`, `duration-450`, and arbitrary
 
 CSS `@keyframes` durations live in `src/index.css` under `--animate-*` theme
 tokens (`fade-in 0.18s`, `slide-in-* 0.22s`, `progress-fill 0.6s`,
-`shimmer 1.5s`, and for overlays `modal-in 0.22s` with the exits
-`fade-out` / `modal-out 0.15s` on the house ease-in
-`cubic-bezier(0.55, 0, 1, 0.45)`; scrims enter on `fade-in`, and the exit
-length is exported as `OVERLAY_EXIT_MS` from `hooks/usePresence.ts`).
-Those are per-animation tuning and not subject to the Tailwind cluster
-rule, but new keyframes should reuse one of those tokens where possible
-rather than introducing a fresh duration.
+`shimmer 1.5s`, and for overlays `modal-in 0.22s`, `pop-in 0.18s` with the
+exits `fade-out` / `modal-out` / `slide-out-left` / `slide-out-right` /
+`pop-out 0.15s` on the house ease-in `cubic-bezier(0.55, 0, 1, 0.45)`; scrims
+enter on `fade-in`, and the exit length is exported as `OVERLAY_EXIT_MS` from
+`hooks/usePresence.ts`). Those are per-animation tuning and not subject to
+the Tailwind cluster rule, but new keyframes should reuse one of those tokens
+where possible rather than introducing a fresh duration.
 
 The `prefers-reduced-motion: reduce` block in `src/index.css` collapses
 animation/transition durations to `0.01ms` — that override is exempt from
@@ -147,7 +147,7 @@ Reach for these before hand-rolling:
 | `EmptyState` | Library-scope empty states |
 | `ReaderSkeleton` | Reader loading placeholder — `variant="full"` (route fallback) or `variant="content"` (chapter load) |
 | `useFocusTrap` | Tab/Escape trapping + autofocus for any modal |
-| `usePresence` / `withPresence` | Enter *and* exit animation for a centred dialog or toast: keeps it mounted (`data-state="closed"`, `inert`, focus trap suspended) until its own `animationend`. Pair with `SCRIM_CLASS` / `MODAL_CLASS`; the scrim is always `bg-ink/40 backdrop-blur-sm` |
+| `usePresence` / `withPresence` | Enter *and* exit animation for a centred dialog, drawer, popover or toast: keeps it mounted (`data-state="closed"`, `inert`, focus trap suspended) until its own `animationend`. Pair with `SCRIM_CLASS` / `MODAL_CLASS` for a centred dialog (the scrim is always `bg-ink/40 backdrop-blur-sm`), `DRAWER_SCRIM_CLASS` (light tint, no blur) / `DRAWER_LEFT_CLASS` / `DRAWER_RIGHT_CLASS` for a side drawer, and `POPOVER_CLASS` / `popoverAttrs` for a dropdown |
 | `useUndoableRemoval` | Deferred-execution undo for list removals |
 
 ## Dark mode — semantic tokens by default; risk-shade colors need `dark:`

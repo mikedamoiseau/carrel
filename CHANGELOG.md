@@ -53,6 +53,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   of vanishing, and toasts fade out when they expire. All share one backdrop
   (a soft blur of the page); while a dialog is closing it no longer takes
   clicks or keystrokes. With Reduce motion on they disappear at once.
+- **Desktop panels, drawers and menus now animate out as well as in.**
+  Settings, Collections, the table of contents, Bookmarks and Highlights
+  slide away instead of vanishing; the vocabulary list, catalog browser,
+  activity log and the confirmation windows inside Settings and the catalog
+  browser fade away like the other dialogs; and the tag filter, language
+  switcher, the reader's more-actions menu, the Add books menu and the
+  Discover summary pop out instead of blinking off. The backdrop behind a side
+  panel is now a light tint with no blur, so opening Settings from the reader
+  no longer blurs the page you are styling. While a panel is closing it takes
+  no clicks or keystrokes. With Reduce motion on they disappear at once.
 - **Web UI book page** reserves space for the cover while it loads, so the
   text below no longer jumps down by a whole cover's height.
 

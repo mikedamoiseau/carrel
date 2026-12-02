@@ -8,9 +8,21 @@ import { OVERLAY_EXIT_MS } from "./usePresence";
 describe("overlay exit duration", () => {
   const css = readFileSync(new URL("../index.css", import.meta.url), "utf8");
 
-  it.each(["fade-out", "modal-out"])("--animate-%s matches OVERLAY_EXIT_MS", (token) => {
+  it.each(["fade-out", "modal-out", "slide-out-left", "slide-out-right", "pop-out"])("--animate-%s matches OVERLAY_EXIT_MS", (token) => {
     const m = css.match(new RegExp(`--animate-${token}:\\s*\\S+\\s+([\\d.]+)s\\b`));
     expect(m, `--animate-${token} not found in index.css`).not.toBeNull();
     expect(Math.round(parseFloat(m![1]) * 1000)).toBe(OVERLAY_EXIT_MS);
   });
+
+  // With fill-mode `both` the last frame of an entrance stays applied; any
+  // transform but `none` would make the open drawer or popover the containing
+  // block for its fixed-position descendants.
+  it.each(["slide-in-left", "slide-in-right", "pop-in", "modal-in"])(
+    "@keyframes %s ends on transform: none",
+    (name) => {
+      const m = css.match(new RegExp(`@keyframes ${name}\\s*\\{[\\s\\S]*?\\bto\\s*\\{([^}]*)\\}`));
+      expect(m, `@keyframes ${name} not found in index.css`).not.toBeNull();
+      expect(m![1]).toMatch(/transform:\s*none/);
+    },
+  );
 });

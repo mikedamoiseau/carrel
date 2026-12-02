@@ -223,3 +223,32 @@ describe("PluginsPanel write:files writability check", () => {
     );
   });
 });
+
+describe("PluginsPanel consent dialog exit", () => {
+  it("cancelling lets the dialog fade out, still showing the plugin, before it unmounts", async () => {
+    invoke.mockImplementation((cmd: string) => {
+      if (cmd === "plugin_list")
+        return Promise.resolve([{
+          id: "wf", name: "Writer", version: "1.0.0", description: "", author: "", events: [],
+          permissions: [{ id: "write:files", category_key: "writeFiles" }], network_hosts: [],
+          status: "disabled", invalid_reason: null, needs_consent: true, can_run_now: false,
+        }]);
+      if (cmd === "plugin_list_examples") return Promise.resolve([]);
+      return Promise.resolve(undefined);
+    });
+    render(<PluginsPanel />);
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("plugin_list"));
+    await act(async () => fireEvent.click(screen.getByRole("checkbox")));
+
+    const dialog = () => screen.getByRole("dialog", { hidden: true });
+    expect(dialog()).toHaveAttribute("data-state", "open");
+
+    await act(async () => fireEvent.click(screen.getByText("common.cancel")));
+    expect(dialog()).toHaveAttribute("data-state", "closed");
+    expect(dialog()).toHaveAttribute("inert");
+    // Content is held: the consent title still names the plugin.
+    expect(screen.getByText(/plugins\.consentTitle/)).toBeInTheDocument();
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument());
+  });
+});

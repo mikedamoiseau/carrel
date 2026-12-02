@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { useFocusTrap } from "../lib/useFocusTrap";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 import { friendlyError } from "../lib/errors";
 import { useToast } from "./Toast";
 
@@ -53,10 +55,10 @@ const ACTION_ICONS: Record<string, string> = {
 
 const LIMIT = 50;
 
-export default function ActivityLog({ onClose }: ActivityLogProps) {
+function ActivityLogContent({ onClose, state, onAnimationEnd }: ActivityLogProps & PresenceProps) {
   const { t } = useTranslation();
   const { addToast } = useToast();
-  const dialogRef = useFocusTrap(onClose);
+  const dialogRef = useFocusTrap(onClose, state === "open");
   const [entries, setEntries] = useState<ActivityEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionFilter, setActionFilter] = useState<string>("");
@@ -131,7 +133,8 @@ export default function ActivityLog({ onClose }: ActivityLogProps) {
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[60]"
+        {...presenceAttrs(state)}
+        className={`fixed inset-0 z-[60] ${SCRIM_CLASS}`}
         onClick={onClose}
         aria-hidden="true"
       />
@@ -139,12 +142,17 @@ export default function ActivityLog({ onClose }: ActivityLogProps) {
       {/* Modal */}
       <div
         ref={dialogRef}
+        {...presenceAttrs(state)}
         className="fixed inset-0 z-[70] flex items-center justify-center p-4"
         role="dialog"
         aria-labelledby="activity-log-title"
         aria-modal="true"
       >
-        <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-lg border border-warm-border flex flex-col max-h-[80vh]">
+        <div
+          data-state={state}
+          onAnimationEnd={onAnimationEnd}
+          className={`bg-surface rounded-2xl shadow-2xl w-full max-w-lg border border-warm-border flex flex-col max-h-[80vh] ${MODAL_CLASS}`}
+        >
           {/* Header */}
           <div className="px-5 py-4 border-b border-warm-border flex items-center justify-between shrink-0">
             <h2 id="activity-log-title" className="font-serif text-base font-semibold text-ink">
@@ -262,3 +270,6 @@ export default function ActivityLog({ onClose }: ActivityLogProps) {
     </>
   );
 }
+
+/** The activity log dialog. Pass `open` to let its exit play; without it the dialog is always shown. */
+export default withPresence(ActivityLogContent);

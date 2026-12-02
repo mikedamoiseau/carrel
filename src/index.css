@@ -107,6 +107,10 @@
   --animate-fade-out:       fade-out  0.15s cubic-bezier(0.55, 0, 1, 0.45) both;
   --animate-modal-in:       modal-in  0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-modal-out:      modal-out 0.15s cubic-bezier(0.55, 0, 1, 0.45) both;
+  --animate-slide-out-left:  slide-out-left  0.15s cubic-bezier(0.55, 0, 1, 0.45) both;
+  --animate-slide-out-right: slide-out-right 0.15s cubic-bezier(0.55, 0, 1, 0.45) both;
+  --animate-pop-in:         pop-in  0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-pop-out:        pop-out 0.15s cubic-bezier(0.55, 0, 1, 0.45) both;
   --animate-chapter-load-indeterminate: chapter-load-indeterminate 1.2s ease-in-out infinite;
 }
 
@@ -115,14 +119,40 @@
   50%      { opacity: 0.7; }
 }
 
+/* Drawers. Like modal-in below, the entrances end on `transform: none`, not
+   `translateX(0)`: with fill-mode `both` the last frame stays applied, and any
+   transform other than none makes the open drawer the containing block for
+   its fixed-position descendants. */
 @keyframes slide-in-left {
   from { transform: translateX(-100%); opacity: 0; }
-  to   { transform: translateX(0);     opacity: 1; }
+  to   { transform: none;              opacity: 1; }
 }
 
 @keyframes slide-in-right {
   from { transform: translateX(100%); opacity: 0; }
-  to   { transform: translateX(0);    opacity: 1; }
+  to   { transform: none;             opacity: 1; }
+}
+
+@keyframes slide-out-left {
+  from { transform: none;              opacity: 1; }
+  to   { transform: translateX(-100%); opacity: 0; }
+}
+
+@keyframes slide-out-right {
+  from { transform: none;             opacity: 1; }
+  to   { transform: translateX(100%); opacity: 0; }
+}
+
+/* Popovers and dropdowns: fade plus a slight scale from the top edge (set
+   `origin-top` on the element). Ends on `transform: none` for the same reason. */
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes pop-out {
+  from { opacity: 1; transform: scale(1); }
+  to   { opacity: 0; transform: scale(0.97); }
 }
 
 @keyframes fade-in {

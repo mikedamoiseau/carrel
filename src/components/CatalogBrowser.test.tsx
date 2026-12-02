@@ -520,7 +520,8 @@ describe("CatalogBrowser sign-in prompt on 401/403", () => {
       expect(invoke).toHaveBeenCalledWith("browse_opds", { url: "https://a/opds", catalogUrl: "https://a/opds" }),
     );
     expect(browseCalls).toBe(2);
-    expect(screen.queryByText("catalog.signInRequired")).not.toBeInTheDocument();
+    // The panel plays its exit (about 150 ms) before it unmounts.
+    await waitFor(() => expect(screen.queryByText("catalog.signInRequired")).not.toBeInTheDocument());
   });
 
   it("prompts bound to entry.catalogUrl when a download returns 403", async () => {
@@ -709,5 +710,22 @@ describe("CatalogBrowser signed-in indicator and sign out", () => {
     await waitFor(() => expect(screen.getByText(/catalog\.signOutFailed/)).toBeInTheDocument());
     // A failed sign-out must not silently clear the indicator.
     expect(screen.getByLabelText('catalog.signedInAs:{"name":"A"}')).toBeInTheDocument();
+  });
+});
+
+describe("CatalogBrowser exit", () => {
+  it("lingers closed and inert while it fades out, then unmounts", async () => {
+    const props = { onClose: () => {}, onBookImported: () => {} };
+    const { rerender } = render(<CatalogBrowser {...props} open />);
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("get_opds_catalogs"));
+    const panel = () => screen.getByText("catalog.title").closest("[data-state]") as HTMLElement;
+    expect(panel()).toHaveAttribute("data-state", "open");
+
+    rerender(<CatalogBrowser {...props} open={false} />);
+    expect(panel()).toHaveAttribute("data-state", "closed");
+    expect(panel().closest("[inert]")).not.toBeNull();
+
+    fireEvent.animationEnd(panel());
+    expect(screen.queryByText("catalog.title")).not.toBeInTheDocument();
   });
 });

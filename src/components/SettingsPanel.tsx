@@ -19,6 +19,16 @@ import { isPinUnsaved, shouldSaveOnBlur } from "../lib/pinSaveState";
 import { validateWebServerPort, WEB_SERVER_PORT_MIN, WEB_SERVER_PORT_MAX, formatBytes } from "../lib/utils";
 import { useOnboardingContext } from "../context/OnboardingContext";
 import { startupCheckEnabled } from "../hooks/useUpdateCheck";
+import {
+  DRAWER_RIGHT_CLASS,
+  DRAWER_SCRIM_CLASS,
+  MODAL_CLASS,
+  OVERLAY_EXIT_MS,
+  SCRIM_CLASS,
+  presenceAttrs,
+  useHeldWhileClosed,
+  usePresence,
+} from "../hooks/usePresence";
 import { useToast } from "./Toast";
 import {
   SEPIA_TOKENS,
@@ -391,6 +401,8 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
   }, [open]);
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
+  // The drawer stays mounted through its exit animation.
+  const { mounted, state, onAnimationEnd } = usePresence(open, OVERLAY_EXIT_MS);
 
   // Autostart state
   const [autoStartEnabled, setAutoStartEnabled] = useState(false);
@@ -484,6 +496,16 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
     removedCount: number;
     backupPath: string;
   } | null>(null);
+  // The nested centred dialogs below stay mounted through their exit and keep
+  // showing what they showed while open, even though the state that drives
+  // them is cleared on close.
+  const migrationPresence = usePresence(migrationDialog != null, OVERLAY_EXIT_MS);
+  const shownMigration = useHeldWhileClosed(migrationDialog != null, migrationDialog);
+  const cleanupPresence = usePresence(cleanupState !== "idle", OVERLAY_EXIT_MS);
+  const shownCleanupState = useHeldWhileClosed(cleanupState !== "idle", cleanupState);
+  const restoreListOpen = restoreModalOpen && !restoreConfirmPath;
+  const restoreListPresence = usePresence(restoreListOpen, OVERLAY_EXIT_MS);
+  const restoreConfirmPresence = usePresence(restoreConfirmPath != null, OVERLAY_EXIT_MS);
 
   // Import mode setting
   const [importMode, setImportMode] = useState<string>("import");
@@ -1299,7 +1321,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
     }
   };
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const diskCacheSection = cacheStats?.sections.find((s) => s.name === "pages") ?? null;
   const cacheSectionLabel = (name: string) => {
@@ -1319,7 +1341,8 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-ink/20 backdrop-blur-sm z-40"
+        {...presenceAttrs(state)}
+        className={`fixed inset-0 z-40 ${DRAWER_SCRIM_CLASS}`}
         onClick={onClose}
         aria-hidden="true"
       />
@@ -1331,7 +1354,9 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
         aria-labelledby="settings-panel-title"
         aria-modal="true"
         tabIndex={-1}
-        className="fixed right-0 top-0 bottom-0 w-80 max-w-[90vw] bg-surface border-l border-warm-border z-50 flex flex-col shadow-[-4px_0_24px_-4px_rgba(44,34,24,0.12)] outline-none animate-slide-in-right"
+        {...presenceAttrs(state)}
+        onAnimationEnd={onAnimationEnd}
+        className={`fixed right-0 top-0 bottom-0 w-80 max-w-[90vw] bg-surface border-l border-warm-border z-50 flex flex-col shadow-[-4px_0_24px_-4px_rgba(44,34,24,0.12)] outline-none ${DRAWER_RIGHT_CLASS}`}
       >
         {/* Header */}
         <div className="px-5 py-4 border-b border-warm-border flex items-center justify-between">
@@ -2364,15 +2389,14 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
                 </span>
               </label>
 
-              {dictDeleteConfirm && (
-                <ConfirmDialog
-                  title={t("settings.dictionaryDeleteConfirmTitle")}
-                  message={t("settings.dictionaryDeleteConfirmMessage")}
-                  confirmLabel={t("settings.dictionaryDelete")}
-                  onConfirm={handleDeleteDictionary}
-                  onCancel={() => setDictDeleteConfirm(false)}
-                />
-              )}
+              <ConfirmDialog
+                open={dictDeleteConfirm}
+                title={t("settings.dictionaryDeleteConfirmTitle")}
+                message={t("settings.dictionaryDeleteConfirmMessage")}
+                confirmLabel={t("settings.dictionaryDelete")}
+                onConfirm={handleDeleteDictionary}
+                onCancel={() => setDictDeleteConfirm(false)}
+              />
             </div>
           </Accordion>
 
@@ -2641,16 +2665,15 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
             </div>
           </Accordion>
 
-          {pendingRemoveLock && (
-            <ConfirmDialog
-              title={t("settings.removeLockConfirmTitle")}
-              message={t("settings.removeLockConfirmMessage")}
-              confirmLabel={t("settings.removeLockConfirm")}
-              confirmDisabled={lockBusy}
-              onConfirm={handleRemoveProfileLock}
-              onCancel={() => setPendingRemoveLock(false)}
-            />
-          )}
+          <ConfirmDialog
+            open={pendingRemoveLock}
+            title={t("settings.removeLockConfirmTitle")}
+            message={t("settings.removeLockConfirmMessage")}
+            confirmLabel={t("settings.removeLockConfirm")}
+            confirmDisabled={lockBusy}
+            onConfirm={handleRemoveProfileLock}
+            onCancel={() => setPendingRemoveLock(false)}
+          />
 
           {backupProviders.length > 0 && (
             <Accordion title={t("settings.remoteBackup")} open={openSection === "remote"} onToggle={() => toggleSection("remote")} query={settingsQuery} keywords={t("settings.searchTermsRemote")}>
@@ -2924,13 +2947,14 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
         </div>
       </div>
 
-      {showActivityLog && <ActivityLog onClose={() => setShowActivityLog(false)} />}
+      <ActivityLog open={showActivityLog} onClose={() => setShowActivityLog(false)} />
 
       {/* Migration confirmation dialog */}
-      {migrationDialog && (
+      {migrationPresence.mounted && shownMigration && (
         <>
           <div
-            className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[60]"
+            {...presenceAttrs(migrationPresence.state)}
+            className={`fixed inset-0 z-[60] ${SCRIM_CLASS}`}
             onClick={handleCancelMigration}
             aria-hidden="true"
           />
@@ -2938,9 +2962,14 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
             role="dialog"
             aria-label={t("settings.changeLibraryFolder")}
             aria-modal="true"
+            {...presenceAttrs(migrationPresence.state)}
             className="fixed inset-0 z-[70] flex items-center justify-center p-4"
           >
-            <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5">
+            <div
+              data-state={migrationPresence.state}
+              onAnimationEnd={migrationPresence.onAnimationEnd}
+              className={`bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5 ${MODAL_CLASS}`}
+            >
               <h3 className="font-serif text-base font-semibold text-ink">
                 {t("settings.changeLibraryFolder")}
               </h3>
@@ -2950,22 +2979,22 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
                 <div>
                   <p className="text-xs text-ink-muted mb-0.5">{t("settings.currentFolder")}</p>
                   <p className="text-ink font-mono text-xs break-all bg-warm-subtle rounded-lg px-2.5 py-1.5">
-                    {migrationDialog.currentFolder}
+                    {shownMigration.currentFolder}
                   </p>
                 </div>
                 <div className="flex justify-center text-ink-muted text-xs">↓</div>
                 <div>
                   <p className="text-xs text-ink-muted mb-0.5">{t("settings.newFolder")}</p>
                   <p className="text-ink font-mono text-xs break-all bg-warm-subtle rounded-lg px-2.5 py-1.5">
-                    {migrationDialog.newFolder}
+                    {shownMigration.newFolder}
                   </p>
                 </div>
               </div>
 
               {/* File count / size */}
               <p className="text-sm text-ink-muted">
-                {migrationDialog.fileCount === 1 ? t("settings.fileCount", { count: migrationDialog.fileCount }) : t("settings.filesCount", { count: migrationDialog.fileCount })},{" "}
-                {formatBytes(migrationDialog.totalSizeBytes)}
+                {shownMigration.fileCount === 1 ? t("settings.fileCount", { count: shownMigration.fileCount }) : t("settings.filesCount", { count: shownMigration.fileCount })},{" "}
+                {formatBytes(shownMigration.totalSizeBytes)}
               </p>
 
               {/* Don't move checkbox */}
@@ -3036,10 +3065,11 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
           </div>
         </>
       )}
-      {cleanupState !== "idle" && (
+      {cleanupPresence.mounted && (
         <>
           <div
-            className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[60]"
+            {...presenceAttrs(cleanupPresence.state)}
+            className={`fixed inset-0 z-[60] ${SCRIM_CLASS}`}
             onClick={() => cleanupState !== "scanning" && setCleanupState("idle")}
             aria-hidden="true"
           />
@@ -3047,14 +3077,19 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
             role="dialog"
             aria-label={t("settings.cleanupConfirmTitle")}
             aria-modal="true"
+            {...presenceAttrs(cleanupPresence.state)}
             className="fixed inset-0 z-[70] flex items-center justify-center p-4"
           >
-            <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5">
+            <div
+              data-state={cleanupPresence.state}
+              onAnimationEnd={cleanupPresence.onAnimationEnd}
+              className={`bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5 ${MODAL_CLASS}`}
+            >
               <h3 className="font-serif text-base font-semibold text-ink">
                 {t("settings.cleanupConfirmTitle")}
               </h3>
 
-              {cleanupState === "confirm" && (
+              {shownCleanupState === "confirm" && (
                 <>
                   <p className="text-sm text-ink-muted">
                     {t("settings.cleanupConfirmMessage")}
@@ -3076,7 +3111,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
                 </>
               )}
 
-              {cleanupState === "scanning" && (
+              {shownCleanupState === "scanning" && (
                 <p className="text-sm text-ink-muted">
                   {t("settings.cleanupScanning", {
                     current: cleanupProgress.current,
@@ -3085,7 +3120,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
                 </p>
               )}
 
-              {cleanupState === "done" && (
+              {shownCleanupState === "done" && (
                 <>
                   <p className="text-sm text-ink-muted">
                     {cleanupResult && cleanupResult.removedCount > 0
@@ -3114,10 +3149,11 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
           </div>
         </>
       )}
-      {restoreModalOpen && !restoreConfirmPath && (
+      {restoreListPresence.mounted && (
         <>
           <div
-            className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[60]"
+            {...presenceAttrs(restoreListPresence.state)}
+            className={`fixed inset-0 z-[60] ${SCRIM_CLASS}`}
             onClick={() => !restoring && setRestoreModalOpen(false)}
             aria-hidden="true"
           />
@@ -3125,9 +3161,14 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
             role="dialog"
             aria-label={t("settings.restoreTitle")}
             aria-modal="true"
+            {...presenceAttrs(restoreListPresence.state)}
             className="fixed inset-0 z-[70] flex items-center justify-center p-4"
           >
-            <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5">
+            <div
+              data-state={restoreListPresence.state}
+              onAnimationEnd={restoreListPresence.onAnimationEnd}
+              className={`bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5 ${MODAL_CLASS}`}
+            >
               <h3 className="font-serif text-base font-semibold text-ink">
                 {t("settings.restoreTitle")}
               </h3>
@@ -3187,16 +3228,21 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
         </>
       )}
 
-      {restoreConfirmPath && (
+      {restoreConfirmPresence.mounted && (
         <>
-          <div className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[80]" aria-hidden="true" />
+          <div {...presenceAttrs(restoreConfirmPresence.state)} className={`fixed inset-0 z-[80] ${SCRIM_CLASS}`} aria-hidden="true" />
           <div
             role="dialog"
             aria-label={t("settings.restoreTitle")}
             aria-modal="true"
+            {...presenceAttrs(restoreConfirmPresence.state)}
             className="fixed inset-0 z-[90] flex items-center justify-center p-4"
           >
-            <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5">
+            <div
+              data-state={restoreConfirmPresence.state}
+              onAnimationEnd={restoreConfirmPresence.onAnimationEnd}
+              className={`bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5 ${MODAL_CLASS}`}
+            >
               <h3 className="font-serif text-base font-semibold text-ink">
                 {t("settings.restoreTitle")}
               </h3>

@@ -10,6 +10,7 @@ import VirtualizedBookGrid from "../components/VirtualizedBookGrid";
 import BulkEditDialog from "../components/BulkEditDialog";
 import EmptyState from "../components/EmptyState";
 import ImportButton from "../components/ImportButton";
+import DiscoverPopover from "../components/DiscoverPopover";
 import KidsSeriesToggle from "../components/KidsSeriesToggle";
 import { useKidsMode } from "../hooks/useKidsMode";
 import CollectionsSidebar, {
@@ -1526,29 +1527,16 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                   <p className="text-xs italic text-ink-muted/60 py-4">{t("library.discoverEmpty")}</p>
                 )}
               </div>
-              {discoverInfo && (() => {
-                const entry = discoverBooks.find((e) => e.id === discoverInfo.id);
-                if (!entry) return null;
-                const plainSummary = entry.summary?.replace(/<[^>]*>/g, "").trim();
-                if (!plainSummary) return null;
-                const { rect } = discoverInfo;
-                const popoverWidth = 272;
-                let left = rect.left + rect.width / 2 - popoverWidth / 2;
-                left = Math.max(8, Math.min(left, window.innerWidth - popoverWidth - 8));
-                return (
-                  <>
-                    <div className="fixed inset-0 z-50" onClick={() => setDiscoverInfo(null)} />
-                    <div
-                      className="fixed z-50 w-[272px] p-3.5 bg-surface border border-warm-border rounded-xl shadow-xl"
-                      style={{ top: rect.bottom + 8, left }}
-                    >
-                      <p className="text-xs font-semibold text-ink mb-0.5 leading-snug">{entry.title}</p>
-                      {entry.author && <p className="text-[10px] text-ink-muted mb-2">{entry.author}</p>}
-                      <p className="text-[11px] text-ink-muted/80 leading-relaxed line-clamp-[8]">{plainSummary}</p>
-                    </div>
-                  </>
-                );
-              })()}
+              <DiscoverPopover
+                info={(() => {
+                  if (!discoverInfo) return null;
+                  const entry = discoverBooks.find((e) => e.id === discoverInfo.id);
+                  const summary = entry?.summary?.replace(/<[^>]*>/g, "").trim();
+                  if (!entry || !summary) return null;
+                  return { title: entry.title, author: entry.author, summary, rect: discoverInfo.rect };
+                })()}
+                onClose={() => setDiscoverInfo(null)}
+              />
             </div>
           )}
 

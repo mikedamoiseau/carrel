@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { friendlyError } from "../lib/errors";
 import { isValidHttpUrl } from "../lib/utils";
+import { OVERLAY_EXIT_MS, POPOVER_CLASS, popoverAttrs, usePresence } from "../hooks/usePresence";
 
 interface ImportButtonProps {
   onImportFiles: () => void;
@@ -26,6 +27,7 @@ export default function ImportButton({
   const [importing, setImporting] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const urlInputRef = useRef<HTMLInputElement>(null);
+  const menu = usePresence(menuOpen, OVERLAY_EXIT_MS);
 
   const closeUrlDialog = () => {
     setUrlDialogOpen(false);
@@ -117,8 +119,12 @@ export default function ImportButton({
         </button>
 
         {/* Dropdown menu */}
-        {menuOpen && (
-          <div className="absolute right-0 top-full mt-1 w-48 bg-surface border border-warm-border rounded-xl shadow-lg py-1 z-30 animate-fade-in">
+        {menu.mounted && (
+          <div
+            {...popoverAttrs(menu.state)}
+            onAnimationEnd={menu.onAnimationEnd}
+            className={`absolute right-0 top-full mt-1 w-48 bg-surface border border-warm-border rounded-xl shadow-lg py-1 z-30 ${POPOVER_CLASS}`}
+          >
             <button
               type="button"
               className="w-full px-4 py-2.5 text-left text-sm text-ink hover:bg-warm-subtle flex items-center gap-2.5 transition-colors"

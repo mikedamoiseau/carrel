@@ -7,6 +7,15 @@ import { pickSupportedOpdsLink, isValidHttpUrl, isLoopbackHost, formatBytes } fr
 import { FALLBACK_FORMATS, useSupportedFormats } from "../lib/supportedFormats";
 import OpdsPresetPicker from "./OpdsPresetPicker";
 import ConfirmDialog from "./ConfirmDialog";
+import {
+  MODAL_CLASS,
+  OVERLAY_EXIT_MS,
+  SCRIM_CLASS,
+  presenceAttrs,
+  useHeldWhileClosed,
+  usePresence,
+} from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 
 interface OpdsCatalog {
   name: string;
@@ -73,7 +82,7 @@ interface CatalogBrowserProps {
   onBookImported: (bookId: string | null) => void;
 }
 
-export default function CatalogBrowser({ onClose, onBookImported }: CatalogBrowserProps) {
+function CatalogBrowserContent({ onClose, onBookImported, state, onAnimationEnd }: CatalogBrowserProps & PresenceProps) {
   const { t } = useTranslation();
   const [catalogs, setCatalogs] = useState<OpdsCatalog[]>([]);
   // Flipped true after the first successful `get_opds_catalogs`. Gates the
@@ -233,15 +242,19 @@ export default function CatalogBrowser({ onClose, onBookImported }: CatalogBrows
   // True when the credential about to be sent for `authPrompt` would cross a
   // cleartext HTTP connection to a non-loopback host — same rule the backend
   // enforces (`is_loopback_host` in opds.rs) and the add-catalog form above.
-  const authPromptNeedsInsecureAck = (() => {
-    if (!authPrompt) return false;
-    if (!/^http:\/\//i.test(authPrompt.catalogUrl)) return false;
+  const promptNeedsInsecureAck = (prompt: { catalogUrl: string } | null) => {
+    if (!prompt) return false;
+    if (!/^http:\/\//i.test(prompt.catalogUrl)) return false;
     try {
-      return !isLoopbackHost(new URL(authPrompt.catalogUrl).hostname);
+      return !isLoopbackHost(new URL(prompt.catalogUrl).hostname);
     } catch {
       return false;
     }
-  })();
+  };
+  const authPromptNeedsInsecureAck = promptNeedsInsecureAck(authPrompt);
+  // The sign-in panel fades out showing what it showed while open.
+  const authPresence = usePresence(authPrompt != null, OVERLAY_EXIT_MS);
+  const shownAuthPrompt = useHeldWhileClosed(authPrompt != null, authPrompt);
 
   const submitAuthPrompt = async () => {
     if (!authPrompt || authPrompt.submitting) return;
@@ -530,69 +543,73 @@ export default function CatalogBrowser({ onClose, onBookImported }: CatalogBrows
   // Sign-in panel — rendered above whichever view (catalog list or feed) is
   // on screen when a request 401s/403s. Higher stacking context than the
   // main modal so it sits on top of it.
-  const authPromptPanel = authPrompt && (
+  const authPromptPanel = authPresence.mounted && shownAuthPrompt && (
     <>
-      <div className="fixed inset-0 bg-ink/40 z-[60]" onClick={() => setAuthPrompt(null)} />
-      <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 pointer-events-none">
-        <div className="bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-sm pointer-events-auto animate-fade-in p-5 space-y-3">
+      <div {...presenceAttrs(authPresence.state)} className={`fixed inset-0 z-[60] ${SCRIM_CLASS}`} onClick={() => setAuthPrompt(null)} />
+      <div {...presenceAttrs(authPresence.state)} className="fixed inset-0 z-[60] flex items-center justify-center p-4 pointer-events-none">
+        <div
+          data-state={authPresence.state}
+          onAnimationEnd={authPresence.onAnimationEnd}
+          className={`bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-sm pointer-events-auto ${MODAL_CLASS} p-5 space-y-3`}
+        >
           <h3 className="font-serif text-sm font-semibold text-ink">{t("catalog.signInRequired")}</h3>
           <div className="flex gap-3 text-xs text-ink">
             <label className="flex items-center gap-1.5">
               <input
-                type="radio" name="opds-retry-auth-kind" checked={authPrompt.kind === "basic"}
+                type="radio" name="opds-retry-auth-kind" checked={shownAuthPrompt.kind === "basic"}
                 onChange={() => setAuthPrompt((p) => (p ? { ...p, kind: "basic" } : p))}
               />
               {t("catalog.authBasic")}
             </label>
             <label className="flex items-center gap-1.5">
               <input
-                type="radio" name="opds-retry-auth-kind" checked={authPrompt.kind === "bearer"}
+                type="radio" name="opds-retry-auth-kind" checked={shownAuthPrompt.kind === "bearer"}
                 onChange={() => setAuthPrompt((p) => (p ? { ...p, kind: "bearer" } : p))}
               />
               {t("catalog.authBearer")}
             </label>
           </div>
-          {authPrompt.kind === "basic" && (
+          {shownAuthPrompt.kind === "basic" && (
             <input
-              type="text" value={authPrompt.username}
+              type="text" value={shownAuthPrompt.username}
               onChange={(e) => setAuthPrompt((p) => (p ? { ...p, username: e.target.value } : p))}
               placeholder={t("catalog.authUsername")} autoComplete="off"
               className="w-full text-sm bg-warm-subtle border border-warm-border rounded-lg px-3 py-2 text-ink placeholder-ink-muted/50 focus:outline-none focus:border-accent"
             />
           )}
           <input
-            type="password" value={authPrompt.secret}
+            type="password" value={shownAuthPrompt.secret}
             onChange={(e) => setAuthPrompt((p) => (p ? { ...p, secret: e.target.value } : p))}
-            placeholder={authPrompt.kind === "basic" ? t("catalog.authPassword") : t("catalog.authToken")}
+            placeholder={shownAuthPrompt.kind === "basic" ? t("catalog.authPassword") : t("catalog.authToken")}
             autoComplete="off"
             className="w-full text-sm bg-warm-subtle border border-warm-border rounded-lg px-3 py-2 text-ink placeholder-ink-muted/50 focus:outline-none focus:border-accent"
           />
-          {authPromptNeedsInsecureAck && (
+          {promptNeedsInsecureAck(shownAuthPrompt) && (
             <label className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
               <input
-                type="checkbox" checked={authPrompt.allowInsecure}
+                type="checkbox" checked={shownAuthPrompt.allowInsecure}
                 onChange={(e) => setAuthPrompt((p) => (p ? { ...p, allowInsecure: e.target.checked } : p))}
                 className="mt-0.5"
               />
               {t("catalog.insecureCredentialWarning")}
             </label>
           )}
-          {authPrompt.error && <p className="text-xs text-red-600">{authPrompt.error}</p>}
+          {shownAuthPrompt.error && <p className="text-xs text-red-600">{shownAuthPrompt.error}</p>}
           <div className="flex gap-2">
             <button
               onClick={submitAuthPrompt}
               disabled={
-                authPrompt.submitting ||
-                !authPrompt.secret ||
-                (authPrompt.kind === "basic" && !authPrompt.username.trim()) ||
-                (authPromptNeedsInsecureAck && !authPrompt.allowInsecure)
+                shownAuthPrompt.submitting ||
+                !shownAuthPrompt.secret ||
+                (shownAuthPrompt.kind === "basic" && !shownAuthPrompt.username.trim()) ||
+                (promptNeedsInsecureAck(shownAuthPrompt) && !shownAuthPrompt.allowInsecure)
               }
               className="flex-1 py-1.5 text-xs font-medium text-white bg-accent hover:bg-accent-hover rounded-lg transition-colors disabled:opacity-40"
             >
-              {authPrompt.submitting ? t("catalog.testingConnection") : t("catalog.signIn")}
+              {shownAuthPrompt.submitting ? t("catalog.testingConnection") : t("catalog.signIn")}
             </button>
             <button
-              onClick={() => setAuthPrompt(null)} disabled={authPrompt.submitting}
+              onClick={() => setAuthPrompt(null)} disabled={shownAuthPrompt.submitting}
               className="flex-1 py-1.5 text-xs text-ink-muted hover:text-ink transition-colors disabled:opacity-40"
             >
               {t("common.cancel")}
@@ -607,9 +624,13 @@ export default function CatalogBrowser({ onClose, onBookImported }: CatalogBrows
   if (!feed) {
     return (
       <>
-        <div className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-50 animate-fade-in" onClick={onClose} />
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
-          <div className="bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-lg pointer-events-auto animate-fade-in max-h-[80vh] flex flex-col">
+        <div {...presenceAttrs(state)} className={`fixed inset-0 z-50 ${SCRIM_CLASS}`} onClick={onClose} />
+        <div {...presenceAttrs(state)} className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+          <div
+            data-state={state}
+            onAnimationEnd={onAnimationEnd}
+            className={`bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-lg pointer-events-auto ${MODAL_CLASS} max-h-[80vh] flex flex-col`}
+          >
             <div className="px-5 py-4 border-b border-warm-border flex items-center justify-between shrink-0">
               <h2 className="font-serif text-base font-semibold text-ink">{t("catalog.title")}</h2>
               <button onClick={onClose} className="p-1 text-ink-muted hover:text-ink transition-colors rounded" aria-label={t("common.close")}>
@@ -956,19 +977,19 @@ export default function CatalogBrowser({ onClose, onBookImported }: CatalogBrows
           </div>
         </div>
 
-        {removeCatalogTarget && (
-          <ConfirmDialog
-            title={t("catalog.removeCatalogConfirmTitle", { name: removeCatalogTarget.name })}
-            message={t("catalog.removeCatalogConfirmMessage")}
-            confirmLabel={t("common.remove")}
-            onCancel={() => setRemoveCatalogTarget(null)}
-            onConfirm={() => {
-              const url = removeCatalogTarget.url;
-              setRemoveCatalogTarget(null);
-              void handleRemoveCatalog(url);
-            }}
-          />
-        )}
+        <ConfirmDialog
+          open={removeCatalogTarget != null}
+          title={t("catalog.removeCatalogConfirmTitle", { name: removeCatalogTarget?.name ?? "" })}
+          message={t("catalog.removeCatalogConfirmMessage")}
+          confirmLabel={t("common.remove")}
+          onCancel={() => setRemoveCatalogTarget(null)}
+          onConfirm={() => {
+            if (!removeCatalogTarget) return;
+            const url = removeCatalogTarget.url;
+            setRemoveCatalogTarget(null);
+            void handleRemoveCatalog(url);
+          }}
+        />
         {authPromptPanel}
       </>
     );
@@ -977,9 +998,13 @@ export default function CatalogBrowser({ onClose, onBookImported }: CatalogBrows
   // Feed browsing view
   return (
     <>
-      <div className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-50 animate-fade-in" onClick={onClose} />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
-        <div className="bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-2xl pointer-events-auto animate-fade-in max-h-[85vh] flex flex-col">
+      <div {...presenceAttrs(state)} className={`fixed inset-0 z-50 ${SCRIM_CLASS}`} onClick={onClose} />
+      <div {...presenceAttrs(state)} className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+        <div
+          data-state={state}
+          onAnimationEnd={onAnimationEnd}
+          className={`bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-2xl pointer-events-auto ${MODAL_CLASS} max-h-[85vh] flex flex-col`}
+        >
           {/* Header */}
           <div className="px-5 py-3 border-b border-warm-border flex items-center gap-3 shrink-0">
             <button onClick={goBack} className="p-1 text-ink-muted hover:text-ink transition-colors rounded" aria-label={t("common.back")}>
@@ -1123,3 +1148,9 @@ export default function CatalogBrowser({ onClose, onBookImported }: CatalogBrows
     </>
   );
 }
+
+/**
+ * The catalog browser dialog. Pass `open` to let its exit play; without it the
+ * dialog is always shown.
+ */
+export default withPresence(CatalogBrowserContent);

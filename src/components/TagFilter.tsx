@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { OVERLAY_EXIT_MS, POPOVER_CLASS, popoverAttrs, usePresence } from "../hooks/usePresence";
 
 interface Tag {
   id: string;
@@ -29,6 +30,7 @@ export default function TagFilter({
   const [search, setSearch] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const { mounted, state, onAnimationEnd } = usePresence(open, OVERLAY_EXIT_MS);
 
   // Close on click outside
   useEffect(() => {
@@ -36,7 +38,6 @@ export default function TagFilter({
     const handleClick = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
-        setSearch("");
       }
     };
     document.addEventListener("mousedown", handleClick);
@@ -54,7 +55,6 @@ export default function TagFilter({
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setOpen(false);
-        setSearch("");
       }
     };
     document.addEventListener("keydown", handleKey);
@@ -93,7 +93,12 @@ export default function TagFilter({
       {/* Trigger button */}
       <button
         type="button"
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          // The search is reset on open, not on close, so the list does not
+          // change while the dropdown fades out.
+          if (!open) setSearch("");
+          setOpen(!open);
+        }}
         className={`shrink-0 h-9 px-2 rounded-lg text-xs border transition-colors flex items-center gap-1 ${
           selectedTagIds.length > 0
             ? "bg-accent-light text-accent border-accent/30"
@@ -145,8 +150,12 @@ export default function TagFilter({
       </button>
 
       {/* Dropdown */}
-      {open && (
-        <div className="absolute top-full left-0 mt-1 w-56 bg-surface border border-warm-border rounded-lg shadow-lg z-30 animate-fade-in">
+      {mounted && (
+        <div
+          {...popoverAttrs(state)}
+          onAnimationEnd={onAnimationEnd}
+          className={`absolute top-full left-0 mt-1 w-56 bg-surface border border-warm-border rounded-lg shadow-lg z-30 ${POPOVER_CLASS}`}
+        >
           {/* Search input */}
           <div className="p-2 border-b border-warm-border">
             <input

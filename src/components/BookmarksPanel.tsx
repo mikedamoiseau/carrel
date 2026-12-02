@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { useFocusTrap } from "../lib/useFocusTrap";
+import { DRAWER_RIGHT_CLASS, DRAWER_SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 
 interface Bookmark {
   id: string;
@@ -24,16 +26,18 @@ interface BookmarksPanelProps {
 
 export type { Bookmark };
 
-export default function BookmarksPanel({
+function BookmarksPanelContent({
   bookId,
   currentChapterIndex,
   toc,
   onClose,
   onNavigate,
   refreshKey,
-}: BookmarksPanelProps) {
+  state,
+  onAnimationEnd,
+}: BookmarksPanelProps & PresenceProps) {
   const { t } = useTranslation();
-  const panelRef = useFocusTrap(onClose);
+  const panelRef = useFocusTrap(onClose, state === "open");
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
 
   const loadBookmarks = useCallback(async () => {
@@ -123,10 +127,11 @@ export default function BookmarksPanel({
   return (
     <>
       <div
-        className="fixed inset-0 bg-ink/20 backdrop-blur-sm z-10 animate-fade-in"
+        {...presenceAttrs(state)}
+        className={`fixed inset-0 z-10 ${DRAWER_SCRIM_CLASS}`}
         onClick={onClose}
       />
-      <aside ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="bookmarks-panel-title" className="fixed right-0 top-0 bottom-0 w-80 max-w-[90vw] bg-surface border-l border-warm-border z-20 flex flex-col shadow-[-4px_0_24px_-4px_rgba(44,34,24,0.12)] animate-slide-in-right">
+      <aside ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="bookmarks-panel-title" {...presenceAttrs(state)} onAnimationEnd={onAnimationEnd} className={`fixed right-0 top-0 bottom-0 w-80 max-w-[90vw] bg-surface border-l border-warm-border z-20 flex flex-col shadow-[-4px_0_24px_-4px_rgba(44,34,24,0.12)] ${DRAWER_RIGHT_CLASS}`}>
         <div className="px-5 py-4 border-b border-warm-border flex items-center justify-between">
           <h2 id="bookmarks-panel-title" className="font-serif text-base font-semibold text-ink">
             {t("bookmarks.title")}
@@ -264,3 +269,6 @@ export default function BookmarksPanel({
     </>
   );
 }
+
+/** The bookmarks drawer. Pass `open` to let its exit play; without it the panel is always shown. */
+export default withPresence(BookmarksPanelContent);

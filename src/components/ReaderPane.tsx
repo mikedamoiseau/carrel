@@ -24,7 +24,14 @@ import PrivateModeToggle from "./PrivateModeToggle";
 import OverflowMenu from "./OverflowMenu";
 import ReaderSkeleton from "./ReaderSkeleton";
 import { usePrivateMode } from "../hooks/usePrivateMode";
-import { useHeldWhileClosed } from "../hooks/usePresence";
+import {
+  DRAWER_LEFT_CLASS,
+  DRAWER_SCRIM_CLASS,
+  OVERLAY_EXIT_MS,
+  presenceAttrs,
+  useHeldWhileClosed,
+  usePresence,
+} from "../hooks/usePresence";
 import { useKidsMode } from "../hooks/useKidsMode";
 import { getVolatilePosition, setVolatilePosition } from "../lib/volatileResume";
 import { sanitizeChapterHtml } from "../lib/sanitizeHtml";
@@ -297,6 +304,7 @@ export default function ReaderPane({
     completion.completionData,
   );
   const shownShareCard = useHeldWhileClosed(shareCard != null, shareCard);
+  const tocPresence = usePresence(tocOpen, OVERLAY_EXIT_MS);
 
   // ---- Navigation history (back/forward) ----
   // Tracks jump-style navigations (TOC clicks, search-result jumps, bookmark
@@ -2318,26 +2326,24 @@ export default function ReaderPane({
       <KeyboardShortcutsHelp context="reader" open={showShortcuts} onClose={() => setShowShortcuts(false)} />
 
       {/* Highlights Panel */}
-      {highlightsOpen && (
-        <HighlightsPanel
-          bookId={bookId!}
-          onClose={() => setHighlightsOpen(false)}
-          onGoToChapter={(index) => { goToChapter(index); setHighlightsOpen(false); }}
-          onMutate={() => { loadHighlightsRef.current(); setPdfHighlightRefresh((k) => k + 1); }}
-        />
-      )}
+      <HighlightsPanel
+        open={highlightsOpen}
+        bookId={bookId!}
+        onClose={() => setHighlightsOpen(false)}
+        onGoToChapter={(index) => { goToChapter(index); setHighlightsOpen(false); }}
+        onMutate={() => { loadHighlightsRef.current(); setPdfHighlightRefresh((k) => k + 1); }}
+      />
 
       {/* Bookmarks Panel */}
-      {bookmarksOpen && (
-        <BookmarksPanel
-          bookId={bookId!}
-          currentChapterIndex={chapterIndex}
-          toc={toc}
-          onClose={() => setBookmarksOpen(false)}
-          onNavigate={navigateToBookmark}
-          refreshKey={bookmarkRefreshKey}
-        />
-      )}
+      <BookmarksPanel
+        open={bookmarksOpen}
+        bookId={bookId!}
+        currentChapterIndex={chapterIndex}
+        toc={toc}
+        onClose={() => setBookmarksOpen(false)}
+        onNavigate={navigateToBookmark}
+        refreshKey={bookmarkRefreshKey}
+      />
 
       {/* Book details (read-only) popup */}
       <BookDetailModal open={infoOpen} book={bookDetail} onClose={() => setInfoOpen(false)} />
@@ -2381,15 +2387,16 @@ export default function ReaderPane({
       )}
 
       {/* TOC Sidebar — slide-in animation */}
-      {tocOpen && (
+      {tocPresence.mounted && (
         <>
           {/* Backdrop */}
           <div
-            className="absolute inset-0 bg-ink/20 backdrop-blur-sm z-10 animate-fade-in"
+            {...presenceAttrs(tocPresence.state)}
+            className={`absolute inset-0 z-10 ${DRAWER_SCRIM_CLASS}`}
             onClick={() => setTocOpen(false)}
           />
           {/* Sidebar */}
-          <aside ref={tocSidebarRef} role="dialog" aria-modal="true" aria-label={t("reader.contents")} className="absolute left-0 top-0 bottom-0 w-72 bg-surface border-r border-warm-border z-20 flex flex-col shadow-[4px_0_24px_-4px_rgba(44,34,24,0.12)] animate-slide-in-left">
+          <aside ref={tocSidebarRef} role="dialog" aria-modal="true" aria-label={t("reader.contents")} {...presenceAttrs(tocPresence.state)} onAnimationEnd={tocPresence.onAnimationEnd} className={`absolute left-0 top-0 bottom-0 w-72 bg-surface border-r border-warm-border z-20 flex flex-col shadow-[4px_0_24px_-4px_rgba(44,34,24,0.12)] ${DRAWER_LEFT_CLASS}`}>
             <div className="px-5 py-4 border-b border-warm-border flex items-center justify-between">
               <h2 className="font-serif text-base font-semibold text-ink">
                 {t("reader.contents")}

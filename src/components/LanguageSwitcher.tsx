@@ -1,11 +1,13 @@
 import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { LANGUAGES } from "../i18n";
+import { OVERLAY_EXIT_MS, POPOVER_CLASS, popoverAttrs, usePresence } from "../hooks/usePresence";
 
 export default function LanguageSwitcher() {
   const { i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const { mounted, state, onAnimationEnd } = usePresence(open, OVERLAY_EXIT_MS);
 
   const current = LANGUAGES.find((l) => l.code === i18n.language) ?? LANGUAGES[0];
 
@@ -30,8 +32,12 @@ export default function LanguageSwitcher() {
       >
         <span className="text-base leading-none">{current.flag}</span>
       </button>
-      {open && (
-        <div className="absolute right-0 top-full mt-1 bg-surface border border-warm-border rounded-xl shadow-lg py-1 z-50 min-w-[140px]">
+      {mounted && (
+        <div
+          {...popoverAttrs(state)}
+          onAnimationEnd={onAnimationEnd}
+          className={`absolute right-0 top-full mt-1 bg-surface border border-warm-border rounded-xl shadow-lg py-1 z-50 min-w-[140px] ${POPOVER_CLASS}`}
+        >
           {LANGUAGES.map((lang) => (
             <button
               key={lang.code}

@@ -325,13 +325,12 @@ function AppShell() {
       </main>
 
       <ReadingStats open={statsOpen} onClose={() => setStatsOpen(false)} />
-      {vocabularyOpen && <VocabularyPanel onClose={() => setVocabularyOpen(false)} />}
-      {catalogOpen && (
-        <CatalogBrowser
-          onClose={() => { setCatalogOpen(false); setCatalogImportedBookIds([]); }}
-          onBookImported={(bookId) => { if (bookId) setCatalogImportedBookIds(prev => [...prev, bookId]); setProfileKey((k) => k + 1); }}
-        />
-      )}
+      <VocabularyPanel open={vocabularyOpen} onClose={() => setVocabularyOpen(false)} />
+      <CatalogBrowser
+        open={catalogOpen}
+        onClose={() => { setCatalogOpen(false); setCatalogImportedBookIds([]); }}
+        onBookImported={(bookId) => { if (bookId) setCatalogImportedBookIds(prev => [...prev, bookId]); setProfileKey((k) => k + 1); }}
+      />
 
       <SettingsPanel
         open={settingsOpen}

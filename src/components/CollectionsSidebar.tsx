@@ -1,7 +1,14 @@
-import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
+import {
+  DRAWER_LEFT_CLASS,
+  DRAWER_SCRIM_CLASS,
+  OVERLAY_EXIT_MS,
+  presenceAttrs,
+  usePresence,
+} from "../hooks/usePresence";
 import {
   getDraggedBookId,
   endDrag,
@@ -754,11 +761,17 @@ export default function CollectionsSidebar({
   const [collectionsCollapsed, setCollectionsCollapsed] = useState(false);
   const [seriesCollapsed, setSeriesCollapsed] = useState(false);
 
+  // The sidebar slides out before it unmounts.
+  const { mounted, state, onAnimationEnd } = usePresence(open, OVERLAY_EXIT_MS);
+
   // The parent keeps this component mounted while the sidebar is closed
   // (it renders `open={false}` rather than unmounting), so suggestion state
-  // would otherwise persist and reappear on reopen. Clear it on close.
-  useEffect(() => {
-    if (!open) {
+  // would otherwise persist and reappear on reopen. Reset it on open, not on
+  // close: clearing on close would swap the content while the sidebar is
+  // still sliding out, and it also covers a reopen that interrupts the exit.
+  // A layout effect, so the stale state never paints.
+  useLayoutEffect(() => {
+    if (open) {
       setShowSuggestions(false);
       setSuggestions([]);
       // Also drop any open create/edit form, so closing mid-edit (via outside
@@ -848,7 +861,7 @@ export default function CollectionsSidebar({
     return () => document.removeEventListener("click", handleClick, true);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const handleCreate = async (data: CreateCollectionData) => {
     await onCreate(data);
@@ -865,11 +878,14 @@ export default function CollectionsSidebar({
     <>
       <div
         aria-hidden="true"
-        className="fixed inset-0 bg-ink/30 z-10 animate-fade-in pointer-events-none"
+        {...presenceAttrs(state)}
+        className={`fixed inset-0 z-10 pointer-events-none ${DRAWER_SCRIM_CLASS}`}
       />
       <aside
         ref={panelRef}
-        className="fixed left-0 top-0 bottom-0 w-[480px] max-w-[85vw] bg-surface border-r border-warm-border z-20 flex flex-col shadow-[4px_0_24px_-4px_rgba(44,34,24,0.12)] animate-slide-in-left"
+        {...presenceAttrs(state)}
+        onAnimationEnd={onAnimationEnd}
+        className={`fixed left-0 top-0 bottom-0 w-[480px] max-w-[85vw] bg-surface border-r border-warm-border z-20 flex flex-col shadow-[4px_0_24px_-4px_rgba(44,34,24,0.12)] ${DRAWER_LEFT_CLASS}`}
       >
         {formMode?.mode === "create" ? (
           <CollectionForm
