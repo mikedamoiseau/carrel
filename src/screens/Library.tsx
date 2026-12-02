@@ -7,6 +7,7 @@ import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import BookCard, { type BookCardData } from "../components/BookCard";
 import VirtualizedBookGrid from "../components/VirtualizedBookGrid";
+import { BOOK_GRID_CLASS } from "../lib/bookGrid";
 import BulkEditDialog from "../components/BulkEditDialog";
 import EmptyState from "../components/EmptyState";
 import ImportButton from "../components/ImportButton";
@@ -28,6 +29,8 @@ import { pickSupportedOpdsLink, getReadingStatus, providerDisplayName, hasActive
 import { FALLBACK_FORMATS, getSupportedFormats, useSupportedFormats } from "../lib/supportedFormats";
 import HighlightSearchModal from "../components/HighlightSearchModal";
 import SeriesStackCard from "../components/SeriesStackCard";
+import ShelfBookCard from "../components/ShelfBookCard";
+import CoverFrame from "../components/CoverFrame";
 import { LiveRegion } from "../components/LiveRegion";
 import OnboardingWizard from "../components/OnboardingWizard";
 import { useToast } from "../components/Toast";
@@ -983,11 +986,11 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
         </div>
         {/* Skeleton book grid */}
         <div className="flex-1 overflow-y-auto px-8 py-6">
-          <div className="grid grid-cols-[repeat(auto-fill,160px)] justify-start gap-5">
-            {Array.from({ length: Math.min(24, Math.max(4, Math.floor(((window.innerWidth - 64) / 180)) * Math.ceil(((window.innerHeight - 120) / 300)))) }, (_, i) => (
-              <div key={i} className="w-full rounded-xl bg-surface border border-warm-border overflow-hidden">
-                <div className="aspect-[2/3] bg-warm-subtle animate-shimmer" />
-                <div className="p-2.5 space-y-2">
+          <div className={BOOK_GRID_CLASS}>
+            {Array.from({ length: Math.min(24, Math.max(4, Math.floor(((window.innerWidth - 64) / 168)) * Math.ceil(((window.innerHeight - 120) / 300)))) }, (_, i) => (
+              <div key={i} className="w-full">
+                <div className="aspect-[2/3] rounded-[5px] bg-warm-subtle animate-shimmer" />
+                <div className="pt-2.5 space-y-2">
                   <div className="h-3.5 w-4/5 rounded bg-warm-subtle animate-shimmer" />
                   <div className="h-3 w-3/5 rounded bg-warm-subtle animate-shimmer" />
                 </div>
@@ -1349,38 +1352,15 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
           {/* Continue Reading — recently opened books */}
           {showContinueReading && !search && !activeCollectionId && !activeSeries && recentlyRead.length > 0 && (
             <div className="mb-1 col-[1/-1]">
-              <h2 className="text-sm font-semibold text-ink-muted uppercase tracking-wide mb-3">{t("library.continueReading")}</h2>
-              <div className="flex gap-4 overflow-x-auto pb-2">
+              <h2 className="font-serif text-lg text-ink mb-3">{t("library.continueReading")}</h2>
+              <div className="flex gap-4 overflow-x-auto -mx-2 px-2 -mt-2 pt-2 pb-5">
                 {recentlyRead.map((book) => (
-                  <button
+                  <ShelfBookCard
                     key={book.id}
-                    onClick={() => openBook(book.id)}
-                    className="shrink-0 w-28 group text-left rounded-lg overflow-hidden bg-surface border border-warm-border hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
-                  >
-                    <div className="aspect-[2/3] bg-warm-subtle overflow-hidden">
-                      {book.cover_path ? (
-                        <img
-                          src={convertFileSrc(book.cover_path)}
-                          alt={book.title}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex items-center justify-center w-full h-full">
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-ink-muted opacity-40">
-                            <path d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                        </div>
-                      )}
-                    </div>
-                    <div className="px-2 py-1.5">
-                      <p className="text-xs font-medium text-ink truncate">{book.title}</p>
-                      {progressMap[book.id] > 0 && (
-                        <div className="mt-1 h-0.5 rounded-full bg-warm-subtle">
-                          <div className="h-full rounded-full bg-accent" style={{ width: `${progressMap[book.id]}%` }} />
-                        </div>
-                      )}
-                    </div>
-                  </button>
+                    book={book}
+                    progress={progressMap[book.id]}
+                    onOpen={() => openBook(book.id)}
+                  />
                 ))}
               </div>
             </div>
@@ -1388,38 +1368,15 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
           {/* Want to Read — books manually flagged to read next */}
           {showWantToRead && !search && !activeCollectionId && !activeSeries && !hasActiveFilters && wantToReadBooks.length > 0 && (
             <div className="mb-1 col-[1/-1]" data-testid="want-to-read-section">
-              <h2 className="text-sm font-semibold text-ink-muted uppercase tracking-wide mb-3">{t("library.wantToReadShelf")}</h2>
-              <div className="flex gap-4 overflow-x-auto pb-2">
+              <h2 className="font-serif text-lg text-ink mb-3">{t("library.wantToReadShelf")}</h2>
+              <div className="flex gap-4 overflow-x-auto -mx-2 px-2 -mt-2 pt-2 pb-5">
                 {wantToReadBooks.map((book) => (
-                  <button
+                  <ShelfBookCard
                     key={book.id}
-                    onClick={() => openBook(book.id)}
-                    className="shrink-0 w-28 group text-left rounded-lg overflow-hidden bg-surface border border-warm-border hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
-                  >
-                    <div className="aspect-[2/3] bg-warm-subtle overflow-hidden">
-                      {book.cover_path ? (
-                        <img
-                          src={convertFileSrc(book.cover_path)}
-                          alt={book.title}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex items-center justify-center w-full h-full">
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-ink-muted opacity-40">
-                            <path d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                        </div>
-                      )}
-                    </div>
-                    <div className="px-2 py-1.5">
-                      <p className="text-xs font-medium text-ink truncate">{book.title}</p>
-                      {progressMap[book.id] > 0 && (
-                        <div className="mt-1 h-0.5 rounded-full bg-warm-subtle">
-                          <div className="h-full rounded-full bg-accent" style={{ width: `${progressMap[book.id]}%` }} />
-                        </div>
-                      )}
-                    </div>
-                  </button>
+                    book={book}
+                    progress={progressMap[book.id]}
+                    onOpen={() => openBook(book.id)}
+                  />
                 ))}
               </div>
             </div>
@@ -1427,14 +1384,14 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
           {/* Discover — popular/new from catalogs */}
           {showDiscover && !search && !activeCollectionId && !activeSeries && (
             <div className="mb-1 col-[1/-1]" data-testid="discover-section">
-              <h2 className="text-sm font-semibold text-ink-muted uppercase tracking-wide mb-3">{t("library.discover")}</h2>
-              <div className="flex gap-4 overflow-x-auto pb-2">
+              <h2 className="font-serif text-lg text-ink mb-3">{t("library.discover")}</h2>
+              <div className="flex gap-4 overflow-x-auto -mx-2 px-2 -mt-2 pt-2 pb-5">
                 {discoverLoading && discoverBooks.length === 0 && (
                   <>
                     {[0, 1, 2].map((i) => (
-                      <div key={i} className="shrink-0 w-28 rounded-lg overflow-hidden bg-surface border border-warm-border animate-pulse">
-                        <div className="aspect-[2/3] bg-warm-subtle" />
-                        <div className="px-2 py-2 space-y-1.5">
+                      <div key={i} className="shrink-0 w-28 animate-pulse">
+                        <div className="aspect-[2/3] rounded-[5px] bg-warm-subtle" />
+                        <div className="pt-2 space-y-1.5">
                           <div className="h-3 bg-warm-subtle rounded w-4/5" />
                           <div className="h-2.5 bg-warm-subtle rounded w-3/5" />
                         </div>
@@ -1451,9 +1408,9 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                   return (
                     <div
                       key={entry.id}
-                      className="shrink-0 w-28 group/card text-left rounded-lg overflow-hidden bg-surface border border-warm-border hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+                      className="shrink-0 w-28 group text-left"
                     >
-                      <div className="relative aspect-[2/3] bg-warm-subtle overflow-hidden">
+                      <CoverFrame>
                         {entry.coverUrl ? (
                           <img
                             src={entry.coverUrl}
@@ -1470,7 +1427,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                         )}
                         {plainSummary && (
                           <button
-                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-ink/50 text-white flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-opacity text-[10px] font-serif font-bold leading-none hover:bg-ink/70"
+                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-ink/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-xs font-serif font-bold leading-none hover:bg-ink/70"
                             aria-label={t("library.showDescription")}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -1481,10 +1438,10 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                             i
                           </button>
                         )}
-                      </div>
-                      <div className="px-2 py-1.5">
-                        <p className="text-xs font-medium text-ink truncate">{entry.title}</p>
-                        {entry.author && <p className="text-[10px] text-ink-muted truncate">{entry.author}</p>}
+                      </CoverFrame>
+                      <div className="pt-2">
+                        <p className="text-xs font-semibold text-ink truncate">{entry.title}</p>
+                        {entry.author && <p className="text-xs text-ink-muted truncate">{entry.author}</p>}
                         {picked && (() => {
                           const adding = discoverAddingIds.has(entry.id);
                           return (
@@ -1513,7 +1470,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                                 });
                               }
                             }}
-                            className="mt-1 text-[10px] font-medium text-accent hover:text-accent-hover transition-colors disabled:text-ink-muted disabled:cursor-default"
+                            className="mt-1 text-xs font-medium text-accent hover:text-accent-hover transition-colors disabled:text-ink-muted disabled:cursor-default"
                           >
                             {adding ? t("library.adding") : t("library.addToLibrary")}
                           </button>
@@ -1566,7 +1523,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
               </>
             );
             return sortBy === "series" ? (
-              <div className="grid grid-cols-[repeat(auto-fill,160px)] justify-start gap-5">
+              <div className={BOOK_GRID_CLASS}>
                 {topSections}
                 {(() => {
                 const seriesBooks = filtered.filter((b) => b.series);

@@ -185,3 +185,84 @@ describe("Library — want-to-read home shelf", () => {
     expect(screen.queryByTestId("want-to-read-section")).not.toBeInTheDocument();
   });
 });
+
+const classes = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/).filter(Boolean);
+
+/** The shared contract for a home-shelf card after the cover-as-object restyle. */
+function expectUnboxedShelfCard(card: HTMLElement, title: string) {
+  const tokens = classes(card);
+  for (const boxed of ["bg-surface", "border", "rounded-lg", "overflow-hidden"]) {
+    expect(tokens, `card must not carry ${boxed}`).not.toContain(boxed);
+  }
+  expect(tokens.filter((c) => /shadow|translate/.test(c))).toEqual([]);
+  expect(tokens).toContain("group");
+  const cover = card.querySelector("[data-cover]")!;
+  expect(cover).not.toBeNull();
+  expect(card.querySelector("[data-cover-lift]")!.contains(cover)).toBe(true);
+  expect(cover.querySelector("img")).not.toBeNull();
+  // The title sits on the paper under the cover, not inside it.
+  const label = within(card).getByText(title);
+  expect(cover.contains(label)).toBe(false);
+  expect(classes(label)).toContain("font-semibold");
+  expect(classes(label).filter((c) => /^text-\[\d+px\]$/.test(c))).toEqual([]);
+}
+
+describe("Library — home shelves, cover as object", () => {
+  const withCover = (id: string, title: string, wantToRead: boolean) => ({
+    ...gridBook(id, title, wantToRead),
+    cover_path: `/covers/${id}.jpg`,
+  });
+
+  beforeEach(() => {
+    localStorage.setItem("carrel-show-want-to-read", "true");
+    localStorage.setItem("carrel-library-sort-by", "series");
+  });
+
+  it("titles the Want to read shelf in Playfair, sentence case, text-lg", async () => {
+    invokeResponses["get_library_grid"] = [withCover("f", "Flagged Book", true)];
+    render(<Library />);
+    const shelf = await screen.findByTestId("want-to-read-section");
+    const heading = within(shelf).getByRole("heading", { level: 2 });
+    expect(heading).toHaveTextContent(/^Want to read$/);
+    expect(classes(heading)).toEqual(expect.arrayContaining(["font-serif", "text-lg"]));
+    expect(classes(heading).filter((c) => /uppercase|tracking-/.test(c))).toEqual([]);
+  });
+
+  it("draws shelf cards without a box, with the cover as the object", async () => {
+    invokeResponses["get_library_grid"] = [withCover("f", "Flagged Book", true)];
+    render(<Library />);
+    const shelf = await screen.findByTestId("want-to-read-section");
+    const card = within(shelf).getByText("Flagged Book").closest("button")!;
+    expectUnboxedShelfCard(card, "Flagged Book");
+  });
+
+  it("gives the rail room above and below so the lift and shadow are not clipped", async () => {
+    invokeResponses["get_library_grid"] = [withCover("f", "Flagged Book", true)];
+    render(<Library />);
+    const shelf = await screen.findByTestId("want-to-read-section");
+    // overflow-x:auto makes the rail clip on y as well; padding is the room.
+    const rail = within(shelf).getByText("Flagged Book").closest("button")!.parentElement!;
+    expect(classes(rail)).toContain("overflow-x-auto");
+    const pt = classes(rail).find((c) => /^pt-\d+$/.test(c));
+    const pb = classes(rail).find((c) => /^pb-\d+$/.test(c));
+    expect(Number(pt?.slice(3))).toBeGreaterThanOrEqual(2);
+    expect(Number(pb?.slice(3))).toBeGreaterThanOrEqual(4);
+  });
+
+  it("restyles the Continue reading shelf the same way, with one thin progress line", async () => {
+    invokeResponses["get_library_grid"] = [withCover("r", "Recent Book", false)];
+    invokeResponses["get_recently_read"] = [{ ...withCover("r", "Recent Book", false) }];
+    invokeResponses["get_all_reading_progress"] = [
+      { book_id: "r", chapter_index: 4, last_read_at: 100 }, // 5/10 chapters = 50%
+    ];
+    render(<Library />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Continue reading" });
+    expect(classes(heading)).toEqual(expect.arrayContaining(["font-serif", "text-lg"]));
+    expect(classes(heading).filter((c) => /uppercase|tracking-/.test(c))).toEqual([]);
+    const card = heading.parentElement!.querySelector("button")!;
+    expectUnboxedShelfCard(card, "Recent Book");
+    const lines = card.querySelectorAll("[data-progress-line]");
+    expect(lines).toHaveLength(1);
+    expect(lines[0].firstElementChild).toHaveStyle({ width: "50%" });
+  });
+});

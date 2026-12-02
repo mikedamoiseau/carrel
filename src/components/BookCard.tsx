@@ -5,6 +5,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { formatMetadataPills, type ReadingStatus } from "../lib/utils";
 import StarRating from "./StarRating";
 import WantToReadToggle from "./WantToReadToggle";
+import CoverFrame from "./CoverFrame";
 import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
 import { withPresence, type PresenceProps } from "./withPresence";
 
@@ -87,21 +88,17 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) setInteractive(false);
       }}
-      className={`w-full h-full group text-left rounded-xl bg-surface border overflow-hidden cursor-pointer transition-all duration-200 ease-out shadow-sm hover:shadow-[0_8px_24px_-4px_rgba(44,34,24,0.18)] hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 ${
-        isSelected
-          ? "border-accent ring-2 ring-accent ring-offset-2 ring-offset-paper"
-          : "border-warm-border"
-      }`}
+      className="w-full h-full group text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
     >
-      {/* Cover — 2:3 aspect ratio */}
-      <div className="relative aspect-[2/3] bg-warm-subtle overflow-hidden">
+      {/* Cover — 2:3 aspect ratio, the one object on the card */}
+      <CoverFrame className={isSelected ? "ring-2 ring-accent ring-offset-2 ring-offset-paper" : ""}>
         {coverSrc ? (
           <img
             src={coverSrc}
             alt={t("bookCard.coverAlt", { title })}
             loading="lazy"
             decoding="async"
-            className="w-full h-full object-cover transition-all duration-300 group-hover:scale-[1.02] animate-fade-in"
+            className="w-full h-full object-cover animate-fade-in"
           />
         ) : (
           <div className="flex flex-col items-center justify-center w-full h-full gap-3">
@@ -129,20 +126,41 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
           </div>
         )}
 
-        {/* Subtle gradient overlay at bottom for text legibility */}
-        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none" />
+        {/* Hover details: stars + metadata pills, shown on hover and on
+            keyboard focus. Always mounted (small, static text) so they stay
+            reachable without a mouse; the corner buttons sit below them. */}
+        {((rating != null && rating > 0) || pills.length > 0) && (
+          <div
+            data-cover-details
+            className="absolute inset-x-0 bottom-0 flex flex-col items-start gap-1.5 px-2 pt-8 pb-10 bg-gradient-to-t from-black/75 via-black/45 to-transparent text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100 transition-opacity duration-150 pointer-events-none"
+          >
+            {rating != null && rating > 0 && <StarRating value={Math.round(rating)} size="sm" />}
+            {pills.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {pills.map((pill) => (
+                  <span
+                    key={pill.label}
+                    className="text-xs leading-tight bg-white/20 text-white px-1.5 py-0.5 rounded-full"
+                  >
+                    {pill.label}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Bottom-left badges: format + linked (horizontal) */}
         {!confirming && ((format && format !== "epub") || isImported === false) && (
           <div className="absolute bottom-2 left-2 flex items-center gap-1">
             {format && format !== "epub" && (
-              <span className="bg-ink/80 text-paper text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded">
+              <span className="bg-ink/80 text-paper text-xs font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded">
                 {format}
               </span>
             )}
             {isImported === false && (
               <span
-                className="bg-ink/80 text-paper text-[9px] px-1.5 py-0.5 rounded flex items-center gap-0.5"
+                className="bg-ink/80 text-paper text-xs px-1.5 py-0.5 rounded flex items-center gap-0.5"
                 title={t("bookCard.linkedBadge")}
               >
                 <svg width="9" height="9" viewBox="0 0 16 16" fill="none">
@@ -158,8 +176,8 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
         {/* Progress / reading-status badge */}
         {progress != null && progress > 0 && !confirming && (() => {
           const bg =
-            status === "active" ? "bg-[#5e8c61]"
-            : status === "paused" ? "bg-[#c2924e]"
+            status === "active" ? "bg-status-active"
+            : status === "paused" ? "bg-status-paused"
             : status === "finished" ? "bg-accent"
             : "bg-ink/70";
           const label =
@@ -169,7 +187,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
             : t("bookCard.progressRead", { defaultValue: "{{p}}% read", p: progress });
           return (
             <span
-              className={`absolute top-2 right-2 inline-flex items-center gap-1 text-paper text-[10px] font-medium px-2 py-0.5 rounded-full ${bg}`}
+              className={`absolute top-2 right-2 inline-flex items-center gap-1 text-paper text-xs font-medium px-2 py-0.5 rounded-full ${bg}`}
               title={label}
               aria-label={label}
             >
@@ -225,7 +243,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); if (!isScanning) onScanForMetadata(id); }}
-                className={`w-6 h-6 rounded-full bg-ink/60 hover:bg-accent text-white flex items-center justify-center transition-all ${isScanning ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
+                className={`w-6 h-6 rounded-full bg-ink/60 hover:bg-accent text-white flex items-center justify-center transition-opacity duration-150 ${isScanning ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
                 title={t("bookCard.scanForMetadata")}
                 disabled={isScanning}
               >
@@ -296,35 +314,18 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
           />,
           document.body,
         )}
-      </div>
+      </CoverFrame>
 
-      {/* Info area */}
-      <div className="px-3 py-2.5">
-        <p className="text-sm font-medium text-ink truncate leading-snug" title={title}>
+      {/* Info area — sits on the paper under the cover */}
+      <div data-card-info className="pt-2.5">
+        <p className="text-sm font-semibold text-ink truncate leading-snug" title={title}>
           {title}
         </p>
         <p className="text-xs text-ink-muted truncate mt-0.5" title={author}>
           {author}
         </p>
-        {rating != null && rating > 0 && (
-          <div className="mt-1">
-            <StarRating value={Math.round(rating)} size="sm" />
-          </div>
-        )}
-        {pills.length > 0 && (
-          <div className="flex flex-wrap gap-1 mt-1.5">
-            {pills.map((pill) => (
-              <span
-                key={pill.label}
-                className="text-[10px] leading-tight bg-warm-subtle text-ink-muted px-1.5 py-0.5 rounded-full"
-              >
-                {pill.label}
-              </span>
-            ))}
-          </div>
-        )}
         {progress != null && progress > 0 && (
-          <div className="mt-2 h-0.5 rounded-full bg-warm-subtle overflow-hidden">
+          <div data-progress-line className="mt-2 h-0.5 rounded-full bg-warm-subtle overflow-hidden">
             <div
               className="h-full rounded-full bg-accent animate-progress-fill"
               style={{ "--progress-width": `${progress}%` } as React.CSSProperties}

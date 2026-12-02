@@ -177,3 +177,50 @@ className="bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 border-re
 A scanner test enforces this — risk-shade classes lacking a dark companion
 fail CI. Mid-saturation accent fills (`bg-red-600` for destructive buttons,
 `bg-blue-500` for info pills) stay the same in both themes and are exempt.
+
+## Book covers — the cover is the object
+
+Desktop book cards (`BookCard`, `ShelfBookCard`, the Discover shelf) have no
+card box: no `bg-surface`, border, `rounded-xl` or `shadow-sm`. Wrap the cover
+in `CoverFrame` (`components/CoverFrame.tsx`) and put the text on the paper
+beneath it.
+
+- **`CoverFrame`** gives the 5px radius, the layered warm shadow
+  `--shadow-cover`, and a 1px inner highlight (`--shadow-cover-edge`) drawn as
+  an overlay so it sits above the image. All three are `index.css` tokens with
+  dark-mode values under `.dark`; use them as `shadow-(--shadow-cover)`, don't
+  copy the numbers. `data-cover` marks the one element holding the cover
+  image, for view transitions to name later.
+- **Hover** lifts the wrapper with the `translate` property (never
+  `transform`) and fades a deeper `--shadow-cover-lift` shadow in on its
+  `::after` with opacity. The card's button is the `group` and never moves, so
+  its hit target stays put. No `transition-all`. The lift is
+  `motion-safe:` only, so Reduce motion never leaves it mid-lift. Keyboard
+  focus does the same as hover: it needs both `group-focus-visible:` (the
+  button itself) and `group-has-[:focus-visible]:` (a control inside it),
+  because `:has()` never matches the element itself.
+- **Hover details** (stars, metadata pills) live in the cover's bottom overlay,
+  always mounted so they stay reachable without a mouse.
+- **A shelf rail needs room.** `overflow-x-auto` clips on y too, so a rail of
+  covers carries `pt-2 pb-5` (with a matching negative margin) for the lift and
+  shadow, and `.card-cv` pads and negatively margins itself for the same
+  reason (`content-visibility: auto` implies paint containment).
+- **Text under 12px is not allowed** on a card.
+- **Status colours** (reading-status badge) are tokens, `bg-status-active` /
+  `bg-status-paused`, defined for both themes. Don't write hex colours in
+  class names.
+
+## Book grid — one min width, one gap
+
+The desktop grid is fluid: `repeat(auto-fill, minmax(148px, 1fr))` with a 20px
+gap. `lib/bookGrid.ts` is the single source: `BOOK_GRID_CLASS` for the
+non-virtualized views and `MIN_CARD_WIDTH` / `GAP` for the virtualized rows'
+column math (`calcColumns`). A test parses the class and fails if the two
+drift apart, because virtualization would then lay rows out in a different
+column count than the CSS grid. Change them together, and keep the class a
+literal string (Tailwind scans source text).
+
+## Section headings — Playfair, sentence case
+
+A shelf or section heading is `font-serif text-lg text-ink` in sentence case
+("Continue reading"), not an uppercase tracked micro-label.

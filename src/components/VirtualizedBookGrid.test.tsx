@@ -1,23 +1,104 @@
+// @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
-import { calcColumns, chunkRows } from "./VirtualizedBookGrid";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { render } from "@testing-library/react";
+import { BOOK_GRID_CLASS, GAP, MIN_CARD_WIDTH } from "../lib/bookGrid";
+import { GridRow, calcColumns, chunkRows } from "./VirtualizedBookGrid";
+
+/** What the browser does for `repeat(auto-fill, minmax(min, 1fr))` with a
+ * `gap`: the most columns whose minimums plus gaps still fit. Written from the
+ * CSS spec's definition, not from calcColumns' formula, so it is a second path. */
+function cssAutoFillColumns(width: number, min: number, gap: number): number {
+  let n = 1;
+  while ((n + 1) * min + n * gap <= width) n++;
+  return n;
+}
+
+/** The min width and gap the *rendered CSS class* declares. */
+function cssGridFromClass(cls: string): { min: number; gap: number } {
+  const min = /grid-cols-\[repeat\(auto-fill,minmax\((\d+)px,1fr\)\)\]/.exec(cls);
+  const gap = /(?:^|\s)gap-(\d+)(?:\s|$)/.exec(cls);
+  if (!min || !gap) throw new Error(`grid class not in the expected shape: ${cls}`);
+  return { min: Number(min[1]), gap: Number(gap[1]) * 4 }; // tailwind spacing unit = 4px
+}
 
 describe("calcColumns", () => {
-  it("fits as many 160px (+20 gap) cards as the width allows", () => {
-    // (width + 20) / 180
-    expect(calcColumns(160)).toBe(1); // 180/180 = 1
-    expect(calcColumns(340)).toBe(2); // 360/180 = 2
-    expect(calcColumns(520)).toBe(3); // 540/180 = 3
+  it("fits as many fluid cards (148px min, 20px gap) as the width allows", () => {
+    // floor((width + 20) / 168)
+    expect(calcColumns(148)).toBe(1); // 168/168 = 1
+    expect(calcColumns(315)).toBe(1); // 335/168 = 1.99
+    expect(calcColumns(316)).toBe(2); // 336/168 = 2
+    expect(calcColumns(484)).toBe(3); // 504/168 = 3
   });
 
   it("computes column counts for common widths", () => {
-    expect(calcColumns(900)).toBe(5); // 920/180 = 5.1 → 5
-    expect(calcColumns(1200)).toBe(6); // 1220/180 = 6.7 → 6
+    expect(calcColumns(900)).toBe(5); // 920/168 = 5.5 -> 5
+    expect(calcColumns(1200)).toBe(7); // 1220/168 = 7.3 -> 7
   });
 
   it("never returns less than one column", () => {
     expect(calcColumns(0)).toBe(1);
     expect(calcColumns(50)).toBe(1);
     expect(calcColumns(-100)).toBe(1);
+  });
+
+  it("agrees with the browser's auto-fill column count at every width", () => {
+    for (let w = 148; w <= 2400; w++) {
+      expect(calcColumns(w), `width ${w}`).toBe(cssAutoFillColumns(w, MIN_CARD_WIDTH, GAP));
+    }
+  });
+});
+
+describe("the CSS grid and the virtualized math share one min width and gap", () => {
+  it("BOOK_GRID_CLASS declares the same min width and gap as the JS constants", () => {
+    // Fails if either side is edited without the other: the CSS grid would
+    // then lay out a different column count than the virtualized rows.
+    expect(cssGridFromClass(BOOK_GRID_CLASS)).toEqual({ min: MIN_CARD_WIDTH, gap: GAP });
+  });
+
+  it("calcColumns matches the columns the CSS class would produce, whatever the constants", () => {
+    // Run the comparison against the numbers parsed out of the class, so a
+    // drifted constant shows up as a column-count mismatch, not just a number.
+    const { min, gap } = cssGridFromClass(BOOK_GRID_CLASS);
+    for (let w = 148; w <= 2400; w += 7) {
+      expect(calcColumns(w), `width ${w}`).toBe(cssAutoFillColumns(w, min, gap));
+    }
+  });
+
+  it("every non-virtualized grid in the Library uses the shared class, not its own copy", () => {
+    const library = readFileSync(resolve(__dirname, "../screens/Library.tsx"), "utf8");
+    expect(library).not.toMatch(/auto-fill/);
+    expect(library.match(/className=\{BOOK_GRID_CLASS\}/g)?.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("no other source file keeps its own copy of the book grid (the old 160px one or a 148px one)", () => {
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const full = join(dir, name);
+        if (statSync(full).isDirectory()) walk(full);
+        else if (/\.tsx?$/.test(name) && !/\.test\./.test(name) && !full.endsWith("bookGrid.ts")) {
+          if (/auto-fill,\s*(minmax\(148px|160px)/.test(readFileSync(full, "utf8"))) offenders.push(full);
+        }
+      }
+    };
+    walk(resolve(__dirname, ".."));
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe("GridRow", () => {
+  it("lays a row out as equal fluid columns with the shared gap", () => {
+    const { container } = render(
+      <GridRow columns={4} startIndex={8} items={["a", "b"]} itemKey={(s) => s} renderItem={(i, s) => <i>{`${i}:${s}`}</i>} />,
+    );
+    const row = container.firstElementChild as HTMLElement;
+    expect(row.style.display).toBe("grid");
+    expect(row.style.gridTemplateColumns).toBe("repeat(4, minmax(0, 1fr))");
+    expect(row.style.columnGap).toBe(`${GAP}px`);
+    // A short last row keeps its cards in the leading columns, same width as a full row.
+    expect(Array.from(row.children).map((c) => c.textContent)).toEqual(["8:a", "9:b"]);
   });
 });
 

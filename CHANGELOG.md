@@ -69,6 +69,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   light tint with no blur, so opening Settings from the reader no longer blurs
   the page you are styling. While a panel is closing it takes no clicks or
   keystrokes. With Reduce motion on they disappear at once.
+- **Desktop book cards put the cover first.** The card box is gone: each book
+  is now just its cover, a little rounded with a soft warm shadow and a fine
+  inner edge, and the title, author and a thin progress line sit on the page
+  beneath it. The star rating and the language/year/series tags moved onto the
+  cover, where they appear when you hover it or tab to it. On hover the cover
+  lifts and its shadow deepens (with Reduce motion on, the shadow still fades
+  but the cover stays put). The grid's columns now stretch to fill the window
+  instead of leaving a gap at the right edge, and the Continue reading, Want to
+  read and Discover rows use the same covers under serif, sentence-case
+  headings. Card text is never smaller than 12px, and the green and amber
+  Active/Paused badge colours now adapt to dark mode.
 - **Web UI book page** reserves space for the cover while it loads, so the
   text below no longer jumps down by a whole cover's height.
 - **Web UI menus, popovers and drawers now animate in and out.** The Aa text

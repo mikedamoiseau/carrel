@@ -52,6 +52,22 @@
      palette so "don't track this session" reads as a distinct mode. */
   --private:      #6366f1;
   --private-fg:   #ffffff;
+  /* Reading status (BookCard badge) — green = active, amber = paused. Finished
+     uses --accent. */
+  --status-active: #5e8c61;
+  --status-paused: #c2924e;
+  /* Book cover as an object (CoverFrame): layered warm shadow at rest, a
+     deeper one faded in on hover, and a 1px inner highlight drawn over the
+     image. Warm brown, never pure black. */
+  --shadow-cover:
+    0 1px 2px rgba(44, 34, 24, 0.12),
+    0 3px 8px -2px rgba(44, 34, 24, 0.14),
+    0 8px 18px -8px rgba(44, 34, 24, 0.16);
+  --shadow-cover-lift:
+    0 2px 4px rgba(44, 34, 24, 0.1),
+    0 10px 20px -4px rgba(44, 34, 24, 0.2),
+    0 22px 36px -12px rgba(44, 34, 24, 0.24);
+  --shadow-cover-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
 
 .dark {
@@ -66,6 +82,19 @@
   --accent-light: #2e1f17;
   --private:      #818cf8;
   --private-fg:   #1a1614;
+  /* Lighter than the light-theme fills: the badge text is dark here. */
+  --status-active: #79a97c;
+  --status-paused: #d4a762;
+  /* Deeper and denser: shadows read weakly on a dark paper. */
+  --shadow-cover:
+    0 1px 2px rgba(8, 5, 3, 0.4),
+    0 3px 8px -2px rgba(8, 5, 3, 0.45),
+    0 8px 18px -8px rgba(8, 5, 3, 0.5);
+  --shadow-cover-lift:
+    0 2px 4px rgba(8, 5, 3, 0.35),
+    0 10px 20px -4px rgba(8, 5, 3, 0.55),
+    0 22px 36px -12px rgba(8, 5, 3, 0.6);
+  --shadow-cover-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
 @theme {
@@ -86,6 +115,8 @@
   --color-accent-light: var(--accent-light);
   --color-private:     var(--private);
   --color-private-fg:  var(--private-fg);
+  --color-status-active: var(--status-active);
+  --color-status-paused: var(--status-paused);
 
   /* Animation */
   /* Default curve for every `transition-*` utility that names no easing:
@@ -259,6 +290,11 @@
 .card-cv {
   content-visibility: auto;
   contain-intrinsic-size: 160px 310px;
+  /* content-visibility:auto implies paint containment, which would clip the
+     cover's shadow and hover lift at the card's edge. The padding is room for
+     them; the equal negative margin keeps the card where the grid put it. */
+  padding: 12px;
+  margin: -12px;
 }
 
 /* ── Form focus enhancement ─────────────────────────────────── */

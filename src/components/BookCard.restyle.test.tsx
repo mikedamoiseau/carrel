@@ -1,0 +1,338 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+vi.mock("@tauri-apps/api/core", () => ({
+  convertFileSrc: (path: string) => `asset://localhost/${path}`,
+  invoke: vi.fn(),
+}));
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, params?: Record<string, unknown>) =>
+      params ? `${key}:${JSON.stringify(params)}` : key,
+  }),
+}));
+
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import BookCard, { type BookCardData } from "./BookCard";
+
+afterEach(() => cleanup());
+
+const BASE: BookCardData = {
+  id: "b1",
+  title: "The Left Hand of Darkness",
+  author: "Ursula K. Le Guin",
+  coverPath: "/covers/b1.jpg",
+  totalChapters: 12,
+  wantToRead: false,
+};
+
+function renderCard(
+  book: Partial<BookCardData> = {},
+  actions: Partial<React.ComponentProps<typeof BookCard>["actions"]> = {},
+  extra: { isSelected?: boolean } = {},
+) {
+  const onClick = vi.fn();
+  const utils = render(
+    <BookCard book={{ ...BASE, ...book }} actions={{ onClick, ...actions }} {...extra} />,
+  );
+  const card = screen.getByRole("button", { name: new RegExp(BASE.title) });
+  return { ...utils, card, onClick };
+}
+
+const classes = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/).filter(Boolean);
+
+/** Every class token on every element under (and including) `root`. */
+function allClassTokens(root: Element): string[] {
+  return [root, ...Array.from(root.querySelectorAll("*"))].flatMap(classes);
+}
+
+describe("BookCard — the cover is the object, not a boxed card", () => {
+  it("draws no card box on the button itself", () => {
+    const { card } = renderCard();
+    const tokens = classes(card);
+    expect(tokens).not.toContain("bg-surface");
+    expect(tokens).not.toContain("rounded-xl");
+    expect(tokens).not.toContain("shadow-sm");
+    expect(tokens).not.toContain("border");
+    expect(tokens).not.toContain("overflow-hidden");
+    expect(tokens.filter((c) => c.startsWith("shadow"))).toEqual([]);
+  });
+
+  it("does not box a selected card either; the selection ring sits on the cover", () => {
+    const { card } = renderCard({}, {}, { isSelected: true });
+    expect(card).toHaveAttribute("aria-pressed", "true");
+    const tokens = classes(card);
+    expect(tokens).not.toContain("border-accent");
+    expect(tokens).not.toContain("ring-2");
+    const cover = card.querySelector("[data-cover]")!;
+    expect(classes(cover)).toContain("ring-2");
+    expect(classes(cover)).toContain("ring-accent");
+  });
+
+  it("gives the cover a 4-6px radius, the layered cover shadow and a 1px inner highlight", () => {
+    const { card } = renderCard();
+    const cover = card.querySelector("[data-cover]")!;
+    const radius = classes(cover)
+      .map((c) => /^rounded-\[(\d+)px\]$/.exec(c)?.[1])
+      .find(Boolean);
+    expect(Number(radius)).toBeGreaterThanOrEqual(4);
+    expect(Number(radius)).toBeLessThanOrEqual(6);
+    expect(classes(cover)).toContain("shadow-(--shadow-cover)");
+    // The highlight must sit above the image, so it is its own overlay.
+    const edge = cover.querySelector("[data-cover-edge]")!;
+    expect(edge).not.toBeNull();
+    expect(classes(edge)).toContain("shadow-(--shadow-cover-edge)");
+    expect(classes(edge)).toContain("pointer-events-none");
+  });
+
+  it("keeps the cover image in exactly one identifiable element", () => {
+    const { card } = renderCard();
+    const covers = card.querySelectorAll("[data-cover]");
+    expect(covers).toHaveLength(1);
+    expect(covers[0].querySelector("img")).not.toBeNull();
+  });
+});
+
+describe("BookCard — hover lift", () => {
+  it("lifts an inner wrapper with the translate property, never the button", () => {
+    const { card } = renderCard();
+    const lift = card.querySelector("[data-cover-lift]")!;
+    expect(lift).not.toBeNull();
+    expect(lift.contains(card.querySelector("[data-cover]"))).toBe(true);
+    expect(lift.parentElement).toBe(card);
+    expect(classes(lift)).toContain("motion-safe:group-hover:-translate-y-1");
+    expect(classes(lift)).toContain("motion-safe:group-focus-visible:-translate-y-1");
+    expect(classes(lift)).toContain("motion-safe:group-has-[:focus-visible]:-translate-y-1");
+    expect(classes(lift)).toContain("transition-[translate]");
+    expect(classes(lift)).toContain("duration-200");
+    // The button (the hit target) must not move or it flickers at the edge.
+    expect(classes(card).filter((c) => /translate/.test(c))).toEqual([]);
+  });
+
+  it("only lifts when motion is allowed, so reduced motion never rests mid-lift", () => {
+    const { card } = renderCard();
+    const lift = card.querySelector("[data-cover-lift]")!;
+    // Any translate that is not behind motion-safe would apply under reduced motion too.
+    const translates = classes(lift).filter((c) => /-translate-[xy]-/.test(c));
+    expect(translates.length).toBeGreaterThan(0);
+    expect(translates.filter((c) => !c.startsWith("motion-safe:"))).toEqual([]);
+  });
+
+  it("fades a shadow pseudo-element in with opacity on hover and keyboard focus", () => {
+    const { card } = renderCard();
+    const tokens = classes(card.querySelector("[data-cover-lift]")!);
+    expect(tokens).toContain("after:shadow-(--shadow-cover-lift)");
+    expect(tokens).toContain("after:opacity-0");
+    expect(tokens).toContain("group-hover:after:opacity-100");
+    // The button itself focused (:has(:focus-visible) misses it) and a child focused.
+    expect(tokens).toContain("group-focus-visible:after:opacity-100");
+    expect(tokens).toContain("group-has-[:focus-visible]:after:opacity-100");
+    expect(tokens).toContain("after:transition-opacity");
+  });
+
+  it("never uses transition-all anywhere in the card", () => {
+    const { card } = renderCard(
+      { progress: 40, status: "active", format: "pdf", isImported: false },
+      { onDelete: vi.fn(), onEdit: vi.fn(), onInfo: vi.fn(), onScanForMetadata: vi.fn(), onWantToReadChange: vi.fn() },
+    );
+    fireEvent.focus(card); // mounts the hover-only buttons
+    expect(allClassTokens(card)).not.toContain("transition-all");
+  });
+
+  it("does not scale the image on hover (the cover lifts instead)", () => {
+    const { card } = renderCard();
+    const img = card.querySelector("img")!;
+    expect(classes(img).filter((c) => /scale/.test(c))).toEqual([]);
+  });
+});
+
+describe("BookCard — text under the cover", () => {
+  it("puts title (600) and author (ink-muted) below the cover, outside it", () => {
+    const { card } = renderCard();
+    const cover = card.querySelector("[data-cover]")!;
+    const title = screen.getAllByText(BASE.title).find((el) => el.tagName === "P")!;
+    const author = screen.getByText(BASE.author);
+    expect(cover.contains(title)).toBe(false);
+    expect(cover.contains(author)).toBe(false);
+    expect(classes(title)).toContain("font-semibold");
+    expect(classes(title)).toContain("text-ink");
+    expect(classes(author)).toContain("text-ink-muted");
+  });
+
+  it("moves the metadata pills and the stars into the cover's hover overlay", () => {
+    const { card } = renderCard({ rating: 4, series: "Hainish", volume: 4, publishYear: 1969 });
+    const overlay = card.querySelector("[data-cover-details]")!;
+    expect(overlay).not.toBeNull();
+    expect(card.querySelector("[data-cover]")!.contains(overlay)).toBe(true);
+    expect(overlay).toHaveTextContent("1969");
+    expect(overlay.querySelector('[role="group"]')).not.toBeNull(); // the stars
+    // ...and they are gone from the text block under the cover.
+    const info = card.querySelector("[data-card-info]")!;
+    expect(info).not.toHaveTextContent("1969");
+    expect(info.querySelector('[role="group"]')).toBeNull();
+  });
+
+  it("shows the overlay on hover and on keyboard focus, so focus reveals what hover does", () => {
+    const { card } = renderCard({ rating: 3 });
+    const tokens = classes(card.querySelector("[data-cover-details]")!);
+    expect(tokens).toContain("opacity-0");
+    expect(tokens).toContain("group-hover:opacity-100");
+    expect(tokens).toContain("group-focus-visible:opacity-100");
+    expect(tokens).toContain("group-has-[:focus-visible]:opacity-100");
+  });
+
+  it("keeps the overlay content in the DOM, so it is reachable without a mouse", () => {
+    const { card } = renderCard({ rating: 3, publishYear: 2001 });
+    // Not gated behind the hover-mounted `interactive` state.
+    expect(card.querySelector("[data-cover-details]")).toHaveTextContent("2001");
+  });
+
+  it("renders no overlay when there is nothing to show in it", () => {
+    const { card } = renderCard();
+    expect(card.querySelector("[data-cover-details]")).toBeNull();
+  });
+
+  it("shows one thin progress line under the text, only when there is progress", () => {
+    const none = renderCard();
+    expect(none.card.querySelector("[data-progress-line]")).toBeNull();
+    cleanup();
+    const { card } = renderCard({ progress: 42 });
+    const lines = card.querySelectorAll("[data-progress-line]");
+    expect(lines).toHaveLength(1);
+    expect(card.querySelector("[data-card-info]")!.contains(lines[0])).toBe(true);
+    expect(lines[0].firstElementChild).toHaveStyle("--progress-width: 42%");
+  });
+
+  it("uses no text smaller than 12px anywhere in the fully expanded card", () => {
+    const { card } = renderCard(
+      { progress: 40, status: "paused", format: "pdf", isImported: false, rating: 4, series: "S", volume: 1, publishYear: 1999, language: "en" },
+      { onDelete: vi.fn(), onEdit: vi.fn(), onInfo: vi.fn(), onScanForMetadata: vi.fn(), onWantToReadChange: vi.fn(), onRemoveFromCollection: vi.fn() },
+    );
+    fireEvent.focus(card);
+    const tooSmall = allClassTokens(card).filter((c) => {
+      const px = /^text-\[(\d+(?:\.\d+)?)px\]$/.exec(c);
+      if (px) return Number(px[1]) < 12;
+      const rem = /^text-\[(\d+(?:\.\d+)?)rem\]$/.exec(c);
+      return rem ? Number(rem[1]) * 16 < 12 : false;
+    });
+    expect(tooSmall).toEqual([]);
+  });
+});
+
+describe("BookCard — reading-status colours come from tokens", () => {
+  it.each([
+    ["active", "bg-status-active"],
+    ["paused", "bg-status-paused"],
+  ] as const)("colours the %s badge with %s", (status, token) => {
+    const { card } = renderCard({ progress: 30, status });
+    const badge = card.querySelector('[aria-label^="bookCard.status"]')!;
+    expect(badge).not.toBeNull();
+    expect(classes(badge)).toContain(token);
+    expect(allClassTokens(card).filter((c) => c.includes("#"))).toEqual([]);
+  });
+
+  it("keeps finished on the accent and a status-less badge on ink", () => {
+    const fin = renderCard({ progress: 100, status: "finished" });
+    expect(classes(fin.card.querySelector("[data-cover] span[title]")!)).toContain("bg-accent");
+    cleanup();
+    const plain = renderCard({ progress: 10 });
+    expect(classes(plain.card.querySelector("[data-cover] span[title]")!)).toContain("bg-ink/70");
+  });
+});
+
+describe("index.css — cover and status tokens", () => {
+  const css = readFileSync(resolve(__dirname, "../index.css"), "utf8");
+  const block = (selector: string) => {
+    const start = css.indexOf(`${selector} {`);
+    return css.slice(start, css.indexOf("\n}", start));
+  };
+
+  it.each(["--shadow-cover", "--shadow-cover-lift", "--shadow-cover-edge", "--status-active", "--status-paused"])(
+    "defines %s for both themes",
+    (token) => {
+      expect(block(":root")).toContain(`${token}:`);
+      expect(block(".dark")).toContain(`${token}:`);
+    },
+  );
+
+  it("exposes the status tokens as colour utilities", () => {
+    const theme = block("@theme");
+    expect(theme).toContain("--color-status-active:");
+    expect(theme).toContain("--color-status-paused:");
+  });
+
+  it("lets the cover shadow and lift escape .card-cv's paint containment", () => {
+    // content-visibility:auto implies paint containment, which clips at the
+    // padding box. Padding with an equal negative margin gives the shadow room
+    // without moving the card in the grid.
+    const card = block(".card-cv");
+    const pad = /padding:\s*(\d+)px/.exec(card)?.[1];
+    const margin = /margin:\s*-(\d+)px/.exec(card)?.[1];
+    expect(Number(pad)).toBeGreaterThanOrEqual(12);
+    expect(margin).toBe(pad);
+  });
+
+  it("layers the cover shadow (more than one shadow) and does not use pure black", () => {
+    const shadow = /--shadow-cover:\s*([^;]+);/.exec(block(":root"))![1];
+    // Layers are separated by a comma that follows a closing paren.
+    expect(shadow.split(/\),\s*/).length).toBeGreaterThan(1);
+    expect(shadow).not.toMatch(/rgba\(0,\s*0,\s*0/);
+  });
+});
+
+describe("BookCard — behaviours that must survive the restyle", () => {
+  it("opens on click", () => {
+    const { card, onClick } = renderCard();
+    fireEvent.click(card);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("is a real button, so Enter and Space activate it natively", () => {
+    const { card } = renderCard();
+    expect(card.tagName).toBe("BUTTON");
+    expect(card).toHaveAttribute("type", "button");
+  });
+
+  it("reflects selection through aria-pressed", () => {
+    const off = renderCard({}, {}, { isSelected: false });
+    expect(off.card).toHaveAttribute("aria-pressed", "false");
+    cleanup();
+    const on = renderCard({}, {}, { isSelected: true });
+    expect(on.card).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("mounts the overflow buttons on focus and they do not open the book", () => {
+    const onEdit = vi.fn();
+    const onInfo = vi.fn();
+    const { card, onClick } = renderCard({}, { onEdit, onInfo });
+    expect(screen.queryByLabelText(/bookCard.editLabel/)).toBeNull();
+    fireEvent.focus(card);
+    fireEvent.click(screen.getByLabelText(/bookCard.editLabel/));
+    fireEvent.click(screen.getByLabelText(/bookCard.detailsLabel/));
+    expect(onEdit).toHaveBeenCalledWith("b1");
+    expect(onInfo).toHaveBeenCalledWith("b1");
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("offers the want-to-read toggle on focus", () => {
+    const { card } = renderCard({}, { onWantToReadChange: vi.fn() });
+    fireEvent.focus(card);
+    expect(screen.getByRole("button", { name: "library.wantToRead" })).toBeInTheDocument();
+  });
+
+  it("still shows the progress percentage in the status badge", () => {
+    const { card } = renderCard({ progress: 64, status: "active" });
+    expect(card.querySelector('[aria-label^="bookCard.statusActive"]')).toHaveTextContent("64%");
+  });
+
+  it("keeps the format and linked badges on the cover", () => {
+    const { card } = renderCard({ format: "pdf", isImported: false });
+    const cover = card.querySelector("[data-cover]")!;
+    expect(cover).toHaveTextContent("pdf");
+    expect(cover.querySelector('[title="bookCard.linkedBadge"]')).not.toBeNull();
+  });
+});

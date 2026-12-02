@@ -152,7 +152,7 @@ When you import a book, Carrel copies the file into its own managed library fold
 
 ### Viewing your books
 
-Books are shown as a cover grid. Each card displays the cover image, title, author, star rating (if set), a reading-status badge, and a format badge for non-EPUB books.
+Books are shown as a cover grid; the columns widen to fill the window. Each card is just the cover, with the title, author and a thin progress line underneath. The cover carries the reading-status badge and a format badge for non-EPUB books. Hover a cover, or tab to it, to see its star rating and metadata (language, year, series) over the bottom of the cover, along with the quick-action buttons.
 
 The status badge (top-right of the cover) reflects where you are with a book:
 
@@ -161,7 +161,7 @@ The status badge (top-right of the cover) reflects where you are with a book:
 - **Finished** (a checkmark) — read to the end
 - **Unread** books show no badge
 
-In the full library view, a **"Continue Reading"** row at the top shows your most recently read books, and a **"Discover"** row shows popular titles from your configured OPDS catalogs. An optional **"Want to Read"** row (enabled in Settings → General) lists the books you've flagged as want-to-read. These sections are hidden when viewing a collection or series, so you see only the relevant books.
+In the full library view, a **"Continue reading"** row at the top shows your most recently read books, and a **"Discover"** row shows popular titles from your configured OPDS catalogs. An optional **"Want to read"** row (enabled in Settings → General) lists the books you've flagged as want-to-read. These sections are hidden when viewing a collection or series, so you see only the relevant books.
 
 Mark a book as **want to read** from the bookmark button on its detail modal, or hover its cover and click the bookmark quick-action. It's a manual flag, independent of a book's reading progress, and it's preserved when you back up and restore your library.
 
@@ -339,7 +339,7 @@ Open the toggle in the header (the eye icon, next to the language switcher) to p
 
 - Reading progress — your place in books
 - Reading-time stats and streaks
-- The recently-read / "Continue Reading" list
+- The recently-read / "Continue reading" list
 - Reading entries in the activity log (deliberate library actions, like importing or deleting a book, are still logged)
 - Cached comic pages and the local copy of a network-mounted book — a comic you open is read straight from its file instead of being extracted into the page cache, and a PDF or comic on a network share is not copied to this computer (pages already cached or copied earlier are still used). Comic pages may therefore load a little slower
 

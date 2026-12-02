@@ -86,7 +86,7 @@ vi.mock("../../lib/supportedFormats", () => ({
   getSupportedFormats: () => Promise.resolve(new Set(["epub"])),
 }));
 
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import Library from "../Library";
 
 // The Discover shelf only renders once the library has at least one book
@@ -153,6 +153,60 @@ describe("Library — Discover section", () => {
     fireEvent.click(addBtn);
     const adding = await screen.findByText(en.library.adding);
     expect(adding.closest("button")).toBeDisabled();
+  });
+});
+
+describe("Library — Discover shelf, cover as object", () => {
+  const classes = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/).filter(Boolean);
+
+  it("titles the shelf in Playfair, sentence case, text-lg", async () => {
+    invokeResponses["get_library_grid"] = [libraryBook];
+    invokeResponses["get_discover_books"] = [discoverEntry("e1", "Basil", "Wilkie Collins")];
+    render(<Library />);
+    const shelf = await screen.findByTestId("discover-section");
+    const heading = within(shelf).getByRole("heading", { level: 2 });
+    expect(classes(heading)).toEqual(expect.arrayContaining(["font-serif", "text-lg"]));
+    expect(classes(heading).filter((c) => /uppercase|tracking-/.test(c))).toEqual([]);
+  });
+
+  it("draws catalog cards without a box; title and author sit under the cover at 12px+", async () => {
+    invokeResponses["get_library_grid"] = [libraryBook];
+    invokeResponses["get_discover_books"] = [
+      { ...discoverEntry("e1", "Basil", "Wilkie Collins"), summary: "A novel." },
+    ];
+    render(<Library />);
+    const shelf = await screen.findByTestId("discover-section");
+    const title = await within(shelf).findByText("Basil");
+    const card = title.closest(".group")!;
+    const tokens = classes(card);
+    for (const boxed of ["bg-surface", "border", "rounded-lg", "overflow-hidden"]) {
+      expect(tokens, `card must not carry ${boxed}`).not.toContain(boxed);
+    }
+    expect(tokens.filter((c) => /shadow|translate/.test(c))).toEqual([]);
+    const cover = card.querySelector("[data-cover]")!;
+    expect(card.querySelector("[data-cover-lift]")!.contains(cover)).toBe(true);
+    expect(cover.contains(title)).toBe(false);
+    const author = within(shelf).getByText("Wilkie Collins");
+    expect(cover.contains(author)).toBe(false);
+    for (const el of [title, author]) {
+      expect(classes(el).filter((c) => /^text-\[\d+px\]$/.test(c))).toEqual([]);
+    }
+    // The description button still appears on hover of the (re-named) group.
+    const info = within(card as HTMLElement).getByLabelText(en.library.showDescription);
+    expect(classes(info)).toContain("group-hover:opacity-100");
+  });
+
+  it("shows loading placeholders as bare covers, not boxed cards", async () => {
+    invokeResponses["get_library_grid"] = [libraryBook];
+    // Never resolves: the shelf stays in its loading state.
+    invokeResponses["get_discover_books"] = new Promise(() => {});
+    render(<Library />);
+    const shelf = await screen.findByTestId("discover-section");
+    const placeholders = shelf.querySelectorAll(".animate-pulse");
+    expect(placeholders.length).toBeGreaterThan(0);
+    for (const p of placeholders) {
+      expect(classes(p).filter((c) => /bg-surface|border|overflow-hidden|rounded-lg/.test(c))).toEqual([]);
+    }
   });
 });
 
