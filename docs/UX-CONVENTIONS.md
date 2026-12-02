@@ -36,16 +36,32 @@ the icon family you're cribbing from; don't introduce a third stroke weight.
 
 ### Web UI icons
 
-The embedded web UI (`static/app.js`) draws its chrome icons from one map,
-`NAV_ICON_PATH` (the detail menu's `DETAIL_ICONS`, the theme and Kids glyphs
-predate it), of Feather paths (24 grid, `currentColor`, stroke 2, round
-caps), through `icon(name, size)`. Add a new icon to the map; never put an
-emoji or glyph character (`&times;`, `&larr;`, `🔖`, `⋮`) in markup as an icon.
-Pass `"icon-inline"` as the third argument beside a text label. An icon-only
-`<button>` needs an `aria-label` (the svg is `aria-hidden`), and a click handler
-must read its target with `closest()` since a click can land on the svg. Source
-guards in `web_server/mod.rs` enforce the first two. Not covered: user content
-(collection emoji), the star rating, and typographic labels (`A−`, `A→Z`).
+The embedded web UI (`static/app.js`) draws its icons from one map, `ICON_PATH`,
+of Feather paths (24 grid, `currentColor`), through `icon(name, size)` for
+buttons and badges and `iconSvg(size, ICON_PATH.x)` where a wrapper needs its own
+attributes (the header nav, the tab bar, the detail menu). Every web icon is
+stroke 2, the Feather default, with round caps: unlike the desktop's 1.5 / 2
+split, the web set has a single weight. The theme, Kids and profile glyphs and the detail menu's play / restart /
+cloud / more glyphs keep their own one-off paths, since no other icon repeats
+them. Add a new icon to the
+map; never put an emoji or glyph character (`&times;`, `&larr;`, `🔖`, `⋮`) in
+markup as an icon.
+
+Source guards in `web_server/mod.rs` enforce exactly three things:
+
+- no glyph or emoji icon in UI text (button contents, `textContent` /
+  `innerHTML` assignments, badge / chevron / icon spans, and glyph-only string
+  literals; comments and prose are not scanned);
+- every icon-only `<button>` carries an `aria-label`, and a `createElement`
+  button given an icon gets its label in the same block;
+- every `icon("name")` call names a key of `ICON_PATH`.
+
+What the guards do not enforce: the `icon-inline` modifier (pass it beside a text
+label), and the rule that a click handler must read its target with `closest()`,
+since a click can land on the svg. Deliberate keeps: the `A−` / `A+` font-size
+buttons, the Fit toggle (its label shows its state, so it stays text), the
+`A→Z` / `Z→A` sort labels, the shortcut help's arrow keys, the ★ / ☆ rating, and
+the emoji a user chose for a collection.
 
 ## Animation timing — 150 / 200 / 300 ms
 

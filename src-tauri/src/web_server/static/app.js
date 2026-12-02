@@ -4,6 +4,45 @@
   const $$ = (s) => document.querySelectorAll(s);
   const app = () => $("#app");
 
+  // The web UI's one icon set: Feather paths (24 grid, currentColor, stroke 2,
+  // round caps), keyed by their Feather names except the app's own `stats` and
+  // `library`. The header nav cluster (navIconsHtml), the bottom tab bar
+  // (tabBarHtml) and every chrome button/badge draw from it, so one glyph never
+  // has two drawings. Only the `d` data is shared: the wrappers differ in size
+  // (20px header vs 22px tab). Add icons here, never as an emoji or glyph
+  // character in markup (a source guard in web_server/mod.rs enforces it).
+  const ICON_PATH = {
+    folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+    stats: '<path d="M18 20V10M12 20V4M6 20v-6"/>',
+    library: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+    // Distinct from the closed-book `library` glyph.
+    "book-open": '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+    "x": '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+    "arrow-left": '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+    "arrow-right": '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+    "chevron-left": '<polyline points="15 18 9 12 15 6"/>',
+    "chevron-right": '<polyline points="9 18 15 12 9 6"/>',
+    "chevron-down": '<polyline points="6 9 12 15 18 9"/>',
+    "bookmark": '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+    "edit-2": '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
+    // Feather has no highlighter; edit-3 (pen over a baseline) is the closest.
+    "edit-3": '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>',
+    "more-vertical": '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>',
+    "download": '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    "plus": '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+    "minus": '<line x1="5" y1="12" x2="19" y2="12"/>',
+    "trash-2": '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/>',
+    "check": '<polyline points="20 6 9 17 4 12"/>',
+    "search": '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+    "lock": '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  };
+  const iconSvg = (size, inner, attrs = "") =>
+    `<svg${attrs} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+  // A decorative icon for a button or badge: the button's aria-label (not the
+  // svg) names it. `extra` adds a class, e.g. "icon-inline" beside text.
+  const icon = (name, size = 18, extra = "") =>
+    iconSvg(size, ICON_PATH[name], ` class="icon${extra ? " " + extra : ""}" aria-hidden="true" focusable="false"`);
+
   // R3-4: Use httpOnly cookies only — no localStorage token storage
   let authenticated = false;
 
@@ -1379,7 +1418,7 @@
   function renderViewError(message, onBack) {
     app().innerHTML = `
       <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">${icon("arrow-left", 20)}</button>
+        ${backButtonHtml()}
       </div>
       <div class="error view-error">${esc(message)}</div>`;
     $("#back-btn").addEventListener("click", onBack);
@@ -1404,6 +1443,11 @@
     return `<div class="skeleton-grid">${html}</div>`;
   }
 
+  // The header's back button, shared by every screen that has one.
+  function backButtonHtml() {
+    return `<button class="back-btn" id="back-btn" aria-label="Back">${icon("arrow-left", 20)}</button>`;
+  }
+
   // M5b: the header of a book's views (detail, reader) and of their skeletons.
   // One markup, so the header does not flash out while a book loads and back in
   // when it arrives: the skeleton's header and the real one cannot drift apart.
@@ -1412,7 +1456,7 @@
   function bookHeaderHtml(title) {
     return `
       <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">${icon("arrow-left", 20)}</button>
+        ${backButtonHtml()}
         <h1 class="nav-book-title">${esc(title)}</h1>
         ${navIconsHtml("")}
       </div>`;
@@ -3228,8 +3272,10 @@
     play: '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>',
     restart: '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14L8 12z"/><line x1="6" y1="5" x2="6" y2="19"/></svg>',
     cloud: '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 010-8 5 5 0 019.6-1.3A3.5 3.5 0 0117 18"/><path d="M12 11v6m0 0l-2.5-2.5M12 17l2.5-2.5"/></svg>',
-    download: '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M5 21h14"/></svg>',
-    trash: '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+    // download and trash come from the shared ICON_PATH, so the menu and the
+    // card badge never draw the same glyph two ways.
+    download: iconSvg(18, ICON_PATH.download, ' class="mi" aria-hidden="true"'),
+    trash: iconSvg(18, ICON_PATH["trash-2"], ' class="mi" aria-hidden="true"'),
     more: '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
   };
 
@@ -5276,7 +5322,7 @@
     // (applyVocabButtonVisibility, called below and off ensureDictionaryStatus).
     const vocabBtn = mode === "page"
       ? ""
-      : `<button id="vocab-btn" aria-label="Saved words" aria-haspopup="dialog" aria-expanded="false" hidden>${icon("vocabulary", 18)}</button>`;
+      : `<button id="vocab-btn" aria-label="Saved words" aria-haspopup="dialog" aria-expanded="false" hidden>${icon("book-open", 18)}</button>`;
     const vocabPanel = mode === "page" ? "" : vocabPanelHtml();
 
     app().innerHTML = `
@@ -5286,11 +5332,11 @@
         <div class="drawer-backdrop" aria-hidden="true"></div>
         <div class="reader-chrome-bottom">
           <div class="reader-toolbar">
-            <button id="prev-btn" aria-label="Previous">${icon("chevron-left", 18)}</button>
+            <button id="prev-btn" title="Previous" aria-label="Previous">${icon("chevron-left", 18)}</button>
             ${mode === "page"
               ? `<input type="range" id="page-slider" min="0" max="${count - 1}" value="${index}" aria-label="Page slider"><span id="page-label"></span>`
               : `<span id="toc-slot" class="toc-slot"></span>`}
-            <button id="next-btn" aria-label="Next">${icon("chevron-right", 18)}</button>
+            <button id="next-btn" title="Next" aria-label="Next">${icon("chevron-right", 18)}</button>
             ${typoBtn}
             ${fitToggleBtn}
             ${bookmarkBtn}
@@ -6329,7 +6375,7 @@
       defineBtn.id = "hl-define-btn";
       defineBtn.className = "popover-btn";
       defineBtn.setAttribute("aria-label", "Define");
-      defineBtn.innerHTML = icon("vocabulary", 20);
+      defineBtn.innerHTML = icon("search", 20);
       defineBtn.addEventListener("click", () => {
         const captured = hlCaptured; // frozen before closeHlPopover clears it
         const rect = captured.rect;
@@ -7619,7 +7665,7 @@
     resumePromptActive = false;
     app().innerHTML = `
       <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">${icon("arrow-left", 20)}</button>
+        ${backButtonHtml()}
         <h1>Reading Stats</h1>
         <span style="flex:1"></span>
         ${navIconsHtml("stats")}
@@ -7709,7 +7755,7 @@
     resumePromptActive = false;
     app().innerHTML = `
       <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">${icon("arrow-left", 20)}</button>
+        ${backButtonHtml()}
         <h1>Collections</h1>
         <span style="flex:1"></span>
         ${navIconsHtml("collections")}
@@ -7792,20 +7838,21 @@
         html += `<div class="section-header">Collections <span class="count">(${filteredColls.length})</span></div>`;
         html += '<div class="collection-list">';
         for (const c of filteredColls) {
-          const icon = c.icon || "📁";
+          // The user's own emoji, or the app's folder icon when they chose none.
+          const collectionIcon = c.icon ? esc(c.icon) : icon("folder", 20);
           const colorSwatch = c.color ? `<span class="collection-color" style="background:${esc(c.color)}"></span>` : "";
           const typeBadge = c.type === "automated"
             ? '<span class="auto-dot"></span>Auto-collection'
             : "Manual collection";
           const count = c.bookCount !== undefined ? c.bookCount : "?";
           html += `<div class="collection-row" data-collection-id="${c.id}">
-            <span class="collection-icon">${icon}</span>
+            <span class="collection-icon">${collectionIcon}</span>
             <div class="collection-info">
               <div class="collection-name">${colorSwatch}${esc(c.name)}</div>
               <div class="collection-type">${typeBadge}</div>
             </div>
             <span class="collection-count">${count} book${count !== 1 ? "s" : ""}</span>
-            <span class="collection-chevron">&rsaquo;</span>
+            <span class="collection-chevron">${icon("chevron-right", 18)}</span>
           </div>`;
         }
         html += '</div>';
@@ -7823,7 +7870,7 @@
               <div class="collection-name">${esc(s.name)}</div>
             </div>
             <span class="collection-count">${s.count} book${s.count !== 1 ? "s" : ""}</span>
-            <span class="collection-chevron">&rsaquo;</span>
+            <span class="collection-chevron">${icon("chevron-right", 18)}</span>
           </div>`;
         }
         html += '</div>';
@@ -7905,7 +7952,7 @@
     resumePromptActive = false;
     app().innerHTML = `
       <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">${icon("arrow-left", 20)}</button>
+        ${backButtonHtml()}
         <h1>Vocabulary</h1>
         <span style="flex:1"></span>
         ${navIconsHtml("vocabulary")}
@@ -8718,11 +8765,11 @@
   function kidsModeButtonHtml(inTabBar) {
     return inTabBar
       ? `<button type="button" class="kids-mode-btn" aria-label="Kids mode">
-          ${navIconSvg(22, KIDS_ICON_PATH)}
+          ${iconSvg(22, KIDS_ICON_PATH)}
           <span class="tab-label">Kids mode</span>
         </button>`
       : `<button type="button" class="nav-icon kids-mode-btn" title="Kids mode" aria-label="Kids mode">
-          ${navIconSvg(20, KIDS_ICON_PATH)}
+          ${iconSvg(20, KIDS_ICON_PATH)}
         </button>`;
   }
 
@@ -9079,7 +9126,7 @@
     return `<div class="profile-switcher">
       <button class="nav-icon profile-switcher-btn" id="profile-switcher-btn" aria-haspopup="true"
         aria-expanded="false" title="Profile: ${esc(active)}" aria-label="Profile: ${esc(active)}">
-        ${navIconSvg(20, PROFILE_ICON_PATH)}<span class="profile-name">${esc(active)}</span>
+        ${iconSvg(20, PROFILE_ICON_PATH)}<span class="profile-name">${esc(active)}</span>
       </button>
       <div class="profile-panel" id="profile-panel" hidden>${rows}</div>
     </div>`;
@@ -9166,45 +9213,6 @@
     updateThemeButtonLabel();
   }
 
-  // Feather-style icon path geometry shared by the header nav cluster
-  // (navIconsHtml) and the bottom tab bar (tabBarHtml) so the two glyphs for a
-  // destination never drift. Only the `d` data is shared — the wrappers differ
-  // in size (20px header vs 22px tab).
-  const NAV_ICON_PATH = {
-    collections: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
-    stats: '<path d="M18 20V10M12 20V4M6 20v-6"/>',
-    library: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
-    // M5: Feather "book-open", distinct from the closed-book `library` glyph.
-    vocabulary: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
-    // M6a: the rest of the chrome glyphs (close, back, edit, ...) — Feather
-    // paths under their Feather names, drawn by icon(name, size) below. Add new
-    // icons here, never as an emoji or a glyph character in markup (a source
-    // guard in web_server/mod.rs enforces it).
-    "x": '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
-    "arrow-left": '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
-    "arrow-right": '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
-    "chevron-left": '<polyline points="15 18 9 12 15 6"/>',
-    "chevron-right": '<polyline points="9 18 15 12 9 6"/>',
-    "chevron-down": '<polyline points="6 9 12 15 18 9"/>',
-    "bookmark": '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
-    "edit-2": '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
-    // Feather has no highlighter; edit-3 (pen over a baseline) is the closest.
-    "edit-3": '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>',
-    "more-vertical": '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>',
-    "download": '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
-    "plus": '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
-    "minus": '<line x1="5" y1="12" x2="19" y2="12"/>',
-    "trash-2": '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/>',
-    "check": '<polyline points="20 6 9 17 4 12"/>',
-    "lock": '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
-  };
-  const navIconSvg = (size, inner, attrs = "") =>
-    `<svg${attrs} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
-  // A decorative icon for a button or badge: the button's aria-label (not the
-  // svg) names it. `extra` adds a class, e.g. "icon-inline" beside text.
-  const icon = (name, size = 18, extra = "") =>
-    navIconSvg(size, NAV_ICON_PATH[name], ` class="icon${extra ? " " + extra : ""}" aria-hidden="true" focusable="false"`);
-
   function navIconsHtml(activePage) {
     const folderColor = activePage === "collections" ? "active" : "";
     const chartColor = activePage === "stats" ? "active" : "";
@@ -9218,13 +9226,13 @@
       ${kidsMode ? "" : profileSwitcherHtml()}
       ${themeToggleHtml()}
       <button class="nav-icon ${folderColor}" title="Collections" aria-label="Collections" data-nav="collections">
-        ${navIconSvg(20, NAV_ICON_PATH.collections)}
+        ${iconSvg(20, ICON_PATH.folder)}
       </button>
       ${kidsMode ? kidsBadgeHtml() : `<button class="nav-icon ${chartColor}" title="Reading Stats" aria-label="Reading Stats" data-nav="stats">
-        ${navIconSvg(20, NAV_ICON_PATH.stats)}
+        ${iconSvg(20, ICON_PATH.stats)}
       </button>
       <button class="nav-icon ${vocabColor}" title="Vocabulary" aria-label="Vocabulary" data-nav="vocabulary"${vocabularyAvailable() ? "" : " hidden"}>
-        ${navIconSvg(20, NAV_ICON_PATH.vocabulary)}
+        ${iconSvg(20, ICON_PATH["book-open"])}
       </button>
       ${activePage ? kidsModeButtonHtml(false) : ""}`}
     </div>`;
@@ -9257,10 +9265,10 @@
       </button>`;
     };
     return `<nav class="tab-bar" aria-label="Primary">
-      ${tab("library", "Library", navIconSvg(22, NAV_ICON_PATH.library))}
-      ${tab("collections", "Collections", navIconSvg(22, NAV_ICON_PATH.collections))}
-      ${kidsMode ? kidsBadgeHtml() : `${tab("stats", "Stats", navIconSvg(22, NAV_ICON_PATH.stats))}
-      ${tab("vocabulary", "Words", navIconSvg(22, NAV_ICON_PATH.vocabulary), !vocabularyAvailable())}
+      ${tab("library", "Library", iconSvg(22, ICON_PATH.library))}
+      ${tab("collections", "Collections", iconSvg(22, ICON_PATH.folder))}
+      ${kidsMode ? kidsBadgeHtml() : `${tab("stats", "Stats", iconSvg(22, ICON_PATH.stats))}
+      ${tab("vocabulary", "Words", iconSvg(22, ICON_PATH["book-open"]), !vocabularyAvailable())}
       ${kidsModeButtonHtml(true)}`}
     </nav>`;
   }

@@ -93,7 +93,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   check and lock marks were emoji and text characters that look different on
   every phone. They are now the same line icons as the header, and every
   icon-only button has a screen-reader name. The reader's Prev / Next buttons
-  are arrows.
+  are chevrons, and a collection with no icon of its own shows a folder icon
+  instead of a folder emoji.
 - **Desktop book cards put the cover first.** The card box is gone: each book
   is now just its cover, a little rounded with a soft warm shadow and a fine
   inner edge, and the title, author and a thin progress line sit on the page

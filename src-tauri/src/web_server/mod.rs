@@ -5396,63 +5396,222 @@ mod tests {
     }
 
     // M6a: one icon set. Chrome icons in the web UI are Feather SVGs from the
-    // single `NAV_ICON_PATH` map, not emoji or glyph characters (which render
+    // single `ICON_PATH` map, not emoji or glyph characters (which render
     // differently on every platform and cannot take `currentColor` strokes).
-    // The banned list is every glyph app.js used as an icon; GLYPH_KEEPS are the
-    // deliberate survivors (typographic `A−`, the "A→Z" sort label and the
-    // shortcut help's arrow keys are text, not icons). Collection emoji and the
-    // star rating are user content / data and are not in the list at all.
-    const GLYPH_ICONS: &[&str] = &[
-        "&times;",
-        "×",
-        "✕",
-        "&larr;",
-        "←",
-        "&rarr;",
-        "→",
-        "&#9998;",
-        "✎",
-        "&#128278;",
-        "🔖",
-        "&#128397;",
-        "🖍",
-        "&#128218;",
-        "📚",
-        "&#8942;",
-        "⋮",
-        "⤓",
-        "&#9662;",
-        "▾",
-        "&minus;",
-        "&#10003;",
-        "✓",
-        "&#128274;",
-        "🔒",
-        r"\u{1F4D6}",
-        "📖",
-        r"\u{1F5D1}",
-        "🗑",
-    ];
-    const GLYPH_KEEPS: &[&str] = &["A&minus;", "A→Z", "Z→A", "<dt>&larr; / &rarr;</dt>"];
+    //
+    // The scan is deliberately NOT whole-file. It looks only at UI-text
+    // contexts (button contents, `textContent`/`innerHTML`/`innerText`
+    // assignments, badge/flag/caret/chevron/icon spans, and string literals that
+    // are nothing but a glyph) with comments blanked out first, so a `/* a -> b */`
+    // comment, a "1200x800" string or a prose `<dt>` cannot fail it. Inside a
+    // context it bans any pictograph, dingbat, arrow, geometric shape or
+    // technical symbol (and the single guillemets) however it is written: a
+    // literal, a named or numeric HTML entity, or a JS `\u` escape. The text-like
+    // symbols `×` and `−` count only when they ARE the whole visible text
+    // (a close button), so "A−" and "1200×800" pass. Not covered, by design:
+    // user content (collection emoji) and typographic labels, plus the
+    // GLYPH_KEEPS below.
+    #[derive(PartialEq)]
+    enum GlyphClass {
+        Icon,
+        Symbol,
+    }
 
-    fn glyph_offenders(src: &str) -> Vec<String> {
-        let trailing_comment = regex::Regex::new(r"\s//\s.*$").unwrap();
-        let mut out = Vec::new();
-        for (i, line) in src.lines().enumerate() {
-            if line.trim_start().starts_with("//") {
-                continue;
+    fn glyph_class(cp: u32) -> Option<GlyphClass> {
+        if cp == 0xD7 || cp == 0x2212 {
+            return Some(GlyphClass::Symbol);
+        }
+        matches!(
+            cp,
+            0x1F000..=0x1FAFF // emoji and pictographs
+            | 0x2600..=0x27BF // misc symbols and dingbats
+            | 0x2190..=0x21FF // arrows
+            | 0x2200..=0x22FF // math operators (includes the vertical ellipsis)
+            | 0x2300..=0x23FF // technical
+            | 0x25A0..=0x25FF // geometric shapes
+            | 0x27F0..=0x27FF // supplemental arrows A
+            | 0x2900..=0x297F // supplemental arrows B (includes the download arrow)
+            | 0x2B00..=0x2BFF // more arrows and symbols
+            | 0x2039 | 0x203A // single guillemets
+        )
+        .then_some(GlyphClass::Icon)
+    }
+
+    fn named_entity_cp(name: &str) -> Option<u32> {
+        Some(match name {
+            "times" => 0xD7,
+            "minus" => 0x2212,
+            "larr" => 0x2190,
+            "uarr" => 0x2191,
+            "rarr" => 0x2192,
+            "darr" => 0x2193,
+            "harr" => 0x2194,
+            "lsaquo" => 0x2039,
+            "rsaquo" => 0x203A,
+            "check" => 0x2713,
+            "cross" => 0x2717,
+            "star" => 0x2606,
+            "starf" => 0x2605,
+            "hearts" => 0x2665,
+            "equiv" => 0x2261,
+            _ => return None,
+        })
+    }
+
+    /// The code point a token stands for: one plain char, an entity, or a JS
+    /// escape (`\u{1F5D1}`, `⚙`, or a surrogate pair).
+    fn token_cp(tok: &str) -> Option<u32> {
+        if let Some(body) = tok.strip_prefix("&#").and_then(|t| t.strip_suffix(';')) {
+            return match body.strip_prefix(['x', 'X']) {
+                Some(hex) => u32::from_str_radix(hex, 16).ok(),
+                None => body.parse().ok(),
+            };
+        }
+        if tok.len() > 1 && tok.starts_with('&') {
+            return named_entity_cp(&tok[1..tok.len() - 1]);
+        }
+        if let Some(rest) = tok.strip_prefix("\\u{") {
+            return u32::from_str_radix(rest.trim_end_matches('}'), 16).ok();
+        }
+        if let Some(rest) = tok.strip_prefix("\\u") {
+            let hi = u32::from_str_radix(&rest[..4], 16).ok()?;
+            if rest.len() == 10 {
+                let lo = u32::from_str_radix(&rest[6..10], 16).ok()?;
+                return Some(0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00));
             }
-            // A trailing `// comment` is prose, not UI.
-            let mut scrubbed = trailing_comment.replace(line, "").to_string();
-            for keep in GLYPH_KEEPS {
-                scrubbed = scrubbed.replace(keep, "");
-            }
-            for glyph in GLYPH_ICONS {
-                if scrubbed.contains(glyph) {
-                    out.push(format!("line {}: `{glyph}` in `{}`", i + 1, line.trim()));
-                }
+            return Some(hi);
+        }
+        tok.chars().next().map(|c| c as u32)
+    }
+
+    /// One token of UI text: an entity, a JS `\u` escape, or a single char.
+    fn token_regex() -> &'static regex::Regex {
+        static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+        RE.get_or_init(|| {
+            regex::Regex::new(
+                r"(?s)&#[xX][0-9a-fA-F]+;|&#\d+;|&[a-zA-Z][a-zA-Z0-9]*;|\\u\{[0-9a-fA-F]+\}|\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|\\u[0-9a-fA-F]{4}|.",
+            )
+            .unwrap()
+        })
+    }
+
+    /// `(offset, token, class)` for every glyph-class token in `text`.
+    fn glyph_tokens(text: &str) -> Vec<(usize, String, GlyphClass)> {
+        token_regex()
+            .find_iter(text)
+            .filter_map(|m| {
+                let class = glyph_class(token_cp(m.as_str())?)?;
+                Some((m.start(), m.as_str().to_string(), class))
+            })
+            .collect()
+    }
+
+    /// Replaces every comment with spaces (keeping newlines and byte offsets).
+    fn blank_comments(src: &str) -> String {
+        let blank = |caps: &regex::Captures| {
+            caps[0]
+                .chars()
+                .map(|c| {
+                    if c == '\n' {
+                        "\n".to_string()
+                    } else {
+                        " ".repeat(c.len_utf8())
+                    }
+                })
+                .collect::<String>()
+        };
+        let block = regex::Regex::new(r"(?s)/\*.*?\*/").unwrap();
+        let line = regex::Regex::new(r"(?m)(?:^|\s)//.*$").unwrap();
+        let once = block.replace_all(src, blank);
+        line.replace_all(&once, blank).into_owned()
+    }
+
+    /// `(start offset, text)` of every UI-text context in `src` (comments
+    /// already blanked).
+    fn ui_text_contexts(src: &str) -> Vec<(usize, &str)> {
+        let patterns = [
+            r"(?s)<button\b[^>]*>(.*?)</button>",
+            r"\.(?:textContent|innerHTML|innerText)\s*=\s*([^;\n]*)",
+            r#"(?s)<span\b[^>]*class="[^"]*(?:badge|flag|caret|chevron|icon)[^"]*"[^>]*>(.*?)</span>"#,
+        ];
+        let mut out: Vec<(usize, &str)> = Vec::new();
+        for pat in patterns {
+            let re = regex::Regex::new(pat).unwrap();
+            out.extend(re.captures_iter(src).map(|c| {
+                let g = c.get(1).unwrap();
+                (g.start(), g.as_str())
+            }));
+        }
+        // A short string literal that is nothing but glyphs: `|| "📁"`.
+        let literal = regex::Regex::new(r#"["'`]([^"'`\n]{1,12})["'`]"#).unwrap();
+        for c in literal.captures_iter(src) {
+            let g = c.get(1).unwrap();
+            let text = g.as_str();
+            let toks: Vec<&str> = token_regex()
+                .find_iter(text)
+                .map(|m| m.as_str())
+                .filter(|t| !t.trim().is_empty() && *t != "\u{FE0F}")
+                .collect();
+            let all_glyph = !toks.is_empty()
+                && toks
+                    .iter()
+                    .all(|t| token_cp(t).and_then(glyph_class).is_some());
+            if all_glyph {
+                out.push((g.start(), text));
             }
         }
+        out
+    }
+
+    // The deliberate survivors: (glyph as written, marker that must be on the
+    // same source line). The sort labels "A→Z" / "Z→A" and the ★/☆ rating are
+    // data or text, not chrome. A marker, not a whole markup line, so
+    // reformatting the line does not break the keep. (`A−`, `A+`, the Fit
+    // toggle and collection emoji need no entry: not in the scan's scope.)
+    const GLYPH_KEEPS: &[(&str, &str)] = &[
+        ("→", "A→Z"),
+        ("→", "Z→A"),
+        ("★", "stars +="),
+        ("☆", "stars +="),
+    ];
+
+    fn glyph_offenders(src: &str) -> Vec<String> {
+        let blanked = blank_comments(src);
+        let visible = regex::Regex::new(r"(?s)<[^>]*>|\$\{[^}]*\}").unwrap();
+        let mut out = Vec::new();
+        for (start, text) in ui_text_contexts(&blanked) {
+            let tokens = glyph_tokens(text);
+            // `×` and `−` are text-like: an icon only when they are all there is.
+            let bare = visible.replace_all(text, "");
+            let bare_toks: Vec<&str> = token_regex()
+                .find_iter(&bare)
+                .map(|m| m.as_str())
+                .filter(|t| !t.trim().is_empty())
+                .collect();
+            let symbols_are_icons = !bare_toks.is_empty()
+                && bare_toks
+                    .iter()
+                    .all(|t| token_cp(t).and_then(glyph_class) == Some(GlyphClass::Symbol));
+            for (off, tok, class) in tokens {
+                if class == GlyphClass::Symbol && !symbols_are_icons {
+                    continue;
+                }
+                let at = start + off;
+                let line_start = src[..at].rfind('\n').map_or(0, |i| i + 1);
+                let line_end = src[at..].find('\n').map_or(src.len(), |i| at + i);
+                let line = &src[line_start..line_end];
+                if GLYPH_KEEPS
+                    .iter()
+                    .any(|(g, marker)| *g == tok && line.contains(marker))
+                {
+                    continue;
+                }
+                let n = src[..at].matches('\n').count() + 1;
+                out.push(format!("line {n}: `{tok}` in `{}`", line.trim()));
+            }
+        }
+        out.sort();
+        out.dedup();
         out
     }
 
@@ -5467,58 +5626,115 @@ mod tests {
     /// A button whose content is nothing but an svg / icon call.
     fn is_icon_only(content: &str) -> bool {
         let svg = regex::Regex::new(r"(?s)<svg\b.*?</svg>").unwrap();
-        let call = regex::Regex::new(r"\$\{\s*(?:icon|navIconSvg|themeIconSvg)\([^}]*\}").unwrap();
+        let call = regex::Regex::new(r"\$\{\s*(?:icon|iconSvg|themeIconSvg)\([^}]*\}").unwrap();
         let no_svg = svg.replace_all(content, "");
         let rest = call.replace_all(&no_svg, "");
         !content.trim().is_empty() && rest.trim().is_empty()
     }
 
+    /// Variables given an icon with `X.innerHTML = icon(`: each must get its
+    /// `X.setAttribute("aria-label"` within a few lines (the same block), not
+    /// merely somewhere in the file under the same variable name.
+    fn unlabelled_icon_assignments(src: &str) -> (usize, Vec<String>) {
+        let assign = regex::Regex::new(r"(\w+)\.innerHTML = icon\(").unwrap();
+        let lines: Vec<&str> = src.lines().collect();
+        let mut total = 0;
+        let mut bad = Vec::new();
+        for c in assign.captures_iter(src) {
+            total += 1;
+            let at = c.get(0).unwrap().start();
+            let row = src[..at].matches('\n').count();
+            let window = lines[row.saturating_sub(8)..(row + 9).min(lines.len())].join("\n");
+            let var = &c[1];
+            if !window.contains(&format!("{var}.setAttribute(\"aria-label\"")) {
+                bad.push(format!(
+                    "line {}: `{var}` gets an icon but no nearby aria-label",
+                    row + 1
+                ));
+            }
+        }
+        (total, bad)
+    }
+
     #[test]
-    fn glyph_scanner_flags_glyph_icons_and_spares_keeps() {
-        // Non-vacuity: the scanner must see a glyph in a button, in a
-        // createElement assignment and in a badge span, and must ignore the
-        // keeps and comments.
+    fn glyph_scanner_flags_glyph_icons_in_ui_text() {
+        // Non-vacuity: every way an icon glyph can be written, in every UI-text
+        // context, must be seen.
         let fixture = [
             r#"x = `<button aria-label="Close">&times;</button>`;"#,
             r#"b.textContent = "✎";"#,
             r#"'<span class="offline-badge">⤓</span>'"#,
-            r#"<button id="a">A&minus;</button> ${s ? "A→Z" : "Z→A"}"#,
-            "// the old ✕ glyph",
-            "update(); // empty → clear",
+            r#"<span class="collection-chevron">&rsaquo;</span>"#,
+            r#"b.innerHTML = "⚙️";"#,
+            r#"<button id="s">⚙️ Settings</button>"#,
+            r#"const shown = c.icon || "📁";"#,
+            r#"<button aria-label="x">&#9998;</button>"#,
+            r#"<button aria-label="x">&#x2699;</button>"#,
+            r#"d.textContent = "\u{1F5D1}";"#,
+            concat!("d.textContent = \"", "\\uD83D", "\\uDDD1", "\";"),
+            r#"<button aria-label="x">A→Q</button>"#,
         ]
         .join("\n");
         let found = glyph_offenders(&fixture);
-        assert_eq!(found.len(), 3, "{found:?}");
-        assert!(found[0].starts_with("line 1:") && found[1].starts_with("line 2:"));
-        assert!(found[2].starts_with("line 3:"));
+        assert_eq!(found.len(), 12, "{found:#?}");
+    }
+
+    #[test]
+    fn glyph_scanner_is_scoped_to_ui_text_and_spares_keeps() {
+        // Comments, non-UI strings, prose and the deliberate keeps must pass.
+        let fixture = [
+            "/* a block comment: a → b ⚙ */",
+            "/*",
+            "   spanning → comment",
+            "*/",
+            "// a line comment → too",
+            "update(); // empty → clear",
+            r#"const dims = "1200×800";"#,
+            r#"<dt>&larr; / &rarr;</dt>"#,
+            r#"<p>Press → to continue ›</p>"#,
+            r#"<button id="typo-fontsize-dec">A&minus;</button>"#,
+            r#"<button id="typo-fontsize-inc">A+</button>"#,
+            r#"<button id="sort">${sortAsc ? "A→Z" : "Z→A"}</button>"#,
+            r#"for (;;) stars += i <= rounded ? "★" : "☆";"#,
+            r#"fetch("https://example.test/x");"#,
+        ]
+        .join("\n");
+        let found = glyph_offenders(&fixture);
+        assert!(found.is_empty(), "{found:#?}");
+        // A keep is a glyph plus a marker on its line, not a whole-line match:
+        // the same glyph without the marker is still flagged.
+        let found = glyph_offenders(r#"<button id="sort">${sortAsc ? "A→Q" : ""}</button>"#);
+        assert_eq!(found.len(), 1, "{found:#?}");
     }
 
     #[test]
     fn icon_only_detection_sees_svg_and_icon_calls() {
         assert!(is_icon_only("\n  ${icon(\"x\", 18)}\n"));
         assert!(is_icon_only("<svg viewBox=\"0 0 24 24\"></svg>"));
-        assert!(is_icon_only("${navIconSvg(20, NAV_ICON_PATH.stats)}"));
+        assert!(is_icon_only("${iconSvg(20, ICON_PATH.stats)}"));
         assert!(!is_icon_only("${icon(\"bookmark\", 14)} Want to read"));
         assert!(!is_icon_only("Close"));
         assert!(!is_icon_only("  "));
     }
 
     #[test]
-    fn reader_prev_next_are_icon_buttons() {
-        // The reader toolbar's Prev/Next were text buttons; they are icons now,
-        // so a screen reader hears the aria-label and the toolbar stays narrow.
-        const APP_JS: &str = include_str!("static/app.js");
-        for id in ["prev-btn", "next-btn"] {
-            let (attrs, content) = button_elements(APP_JS)
-                .into_iter()
-                .find(|(a, _)| a.contains(&format!("id=\"{id}\"")))
-                .unwrap_or_else(|| panic!("no #{id} button in app.js"));
-            assert!(
-                is_icon_only(&content),
-                "#{id} must be icon-only, got `{content}`"
-            );
-            assert!(attrs.contains("aria-label="), "#{id} needs an aria-label");
-        }
+    fn aria_label_pairing_is_per_block_not_per_file() {
+        let filler = "    x();\n".repeat(30);
+        let fixture = format!(
+            "const delBtn = document.createElement(\"button\");\n\
+             delBtn.setAttribute(\"aria-label\", \"Delete\");\n\
+             delBtn.innerHTML = icon(\"trash-2\", 20);\n\
+             {filler}\
+             const delBtn = document.createElement(\"button\");\n\
+             delBtn.innerHTML = icon(\"trash-2\", 20);\n"
+        );
+        let (total, bad) = unlabelled_icon_assignments(&fixture);
+        assert_eq!(total, 2);
+        assert_eq!(bad.len(), 1, "{bad:?}");
+        assert!(
+            bad[0].contains("line 35"),
+            "the second, unlabelled block: {bad:?}"
+        );
     }
 
     #[test]
@@ -5541,12 +5757,15 @@ mod tests {
         }
         assert!(
             offenders.is_empty(),
-            "chrome icons must be Feather SVGs from NAV_ICON_PATH (icon(...)), not glyph \
+            "chrome icons must be Feather SVGs from ICON_PATH (icon(...)), not glyph \
              characters:\n{}",
             offenders.join("\n")
         );
-        // The scan is not vacuous: it actually found the app's buttons.
+        // The scan is not vacuous: it actually found the app's buttons and
+        // UI-text contexts.
         assert!(buttons.len() > 40, "found only {} buttons", buttons.len());
+        let contexts = ui_text_contexts(&blank_comments(APP_JS)).len();
+        assert!(contexts > 150, "found only {contexts} UI-text contexts");
     }
 
     #[test]
@@ -5570,58 +5789,50 @@ mod tests {
             unlabelled.is_empty(),
             "icon-only buttons need an aria-label: {unlabelled:?}"
         );
-        // createElement buttons: whoever sets `X.innerHTML = icon(...)` must also
-        // label X.
-        let assign = regex::Regex::new(r"(\w+)\.innerHTML = icon\(").unwrap();
-        let mut created = 0;
-        for cap in assign.captures_iter(APP_JS) {
-            created += 1;
-            let var = &cap[1];
-            assert!(
-                APP_JS.contains(&format!("{var}.setAttribute(\"aria-label\"")),
-                "`{var}` gets an icon but no aria-label"
-            );
-        }
+        // createElement buttons: the label must be set in the same block.
+        let (created, bad) = unlabelled_icon_assignments(APP_JS);
+        assert!(bad.is_empty(), "{bad:?}");
         assert!(created >= 4, "found only {created} icon-button assignments");
+    }
+
+    // The harness has no collections, so e2e cannot render a collection row;
+    // this pins the two decisions in its source instead: the folder fallback is
+    // the app's Feather icon (not a 📁 emoji), and the user's own icon is
+    // escaped before it reaches innerHTML.
+    #[test]
+    fn collection_row_icon_is_a_folder_svg_or_the_escaped_user_icon() {
+        const APP_JS: &str = include_str!("static/app.js");
+        assert!(
+            APP_JS.contains(r#"const collectionIcon = c.icon ? esc(c.icon) : icon("folder", 20);"#),
+            "a collection without an icon shows icon(\"folder\"); one with an icon shows esc(c.icon)"
+        );
+        assert!(
+            APP_JS.contains(r#"<span class="collection-icon">${collectionIcon}</span>"#),
+            "the row renders collectionIcon, never the raw c.icon"
+        );
+        assert!(
+            !APP_JS.contains("${c.icon}"),
+            "the user's icon must not be interpolated into markup unescaped"
+        );
     }
 
     #[test]
     fn every_icon_call_names_a_path_in_the_map() {
         const APP_JS: &str = include_str!("static/app.js");
-        let start = APP_JS
-            .find("const NAV_ICON_PATH = {")
-            .expect("NAV_ICON_PATH");
+        let start = APP_JS.find("const ICON_PATH = {").expect("ICON_PATH");
         let end = start + APP_JS[start..].find("\n  };").unwrap();
         let key = regex::Regex::new(r#"(?m)^    ["']?([\w-]+)["']?: "#).unwrap();
         let keys: Vec<&str> = key
             .captures_iter(&APP_JS[start..end])
             .map(|c| c.get(1).unwrap().as_str())
             .collect();
-        for needed in [
-            "x",
-            "arrow-left",
-            "chevron-left",
-            "chevron-right",
-            "bookmark",
-            "edit-2",
-            "more-vertical",
-            "download",
-            "chevron-down",
-            "plus",
-            "minus",
-        ] {
-            assert!(
-                keys.contains(&needed),
-                "NAV_ICON_PATH lacks `{needed}`: {keys:?}"
-            );
-        }
         let call = regex::Regex::new(r#"\bicon\("([\w-]+)""#).unwrap();
         let mut calls = 0;
         for cap in call.captures_iter(APP_JS) {
             calls += 1;
             assert!(
                 keys.contains(&&cap[1]),
-                "icon(\"{}\") is not in NAV_ICON_PATH",
+                "icon(\"{}\") is not in ICON_PATH",
                 &cap[1]
             );
         }

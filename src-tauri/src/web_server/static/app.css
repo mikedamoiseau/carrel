@@ -368,7 +368,7 @@ body:not(:has(.header))::before {
 .header h1.nav-book-title { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; font-size: 0.95rem; font-weight: 600; line-height: 1.3; }
 .header input[type="search"] { flex: 1; padding: 8px 12px; background: var(--surface); border: 1px solid var(--warm-border); border-radius: var(--radius); color: var(--ink); font-size: 0.95rem; }
 .header input[type="search"]::placeholder { color: var(--ink-muted); }
-.header .back-btn { background: none; border: none; color: var(--ink); font-size: 1.2rem; cursor: pointer; padding: 4px 8px; border-radius: var(--radius); }
+.header .back-btn { background: none; border: none; color: var(--ink); cursor: pointer; padding: 4px 8px; border-radius: var(--radius); }
 .header .back-btn:hover { background: var(--warm-subtle); }
 .header select { padding: 6px 10px; background: var(--surface); border: 1px solid var(--warm-border); border-radius: var(--radius); color: var(--ink); font-size: 0.85rem; cursor: pointer; }
 
@@ -390,7 +390,7 @@ body:not(:has(.header))::before {
 .filter-panel-empty { padding: 10px 8px; color: var(--ink-muted); font-size: 0.85rem; }
 .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 6px 5px 12px; background: var(--accent-light); color: var(--accent); border-radius: 20px; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
-.chip-remove { background: none; border: none; color: inherit; cursor: pointer; font-size: 1rem; line-height: 1; padding: 2px 5px; border-radius: 50%; }
+.chip-remove { background: none; border: none; color: inherit; cursor: pointer; padding: 2px 5px; border-radius: 50%; }
 .chip-remove:hover { background: var(--chip-hover); }
 
 /* ── Book Grid ─────────────────────────────────── */
@@ -632,7 +632,7 @@ body:not(:has(.header))::before {
 
 /* z-index 42: above the bottom chrome (41), whose toolbar box reaches under the
    button, so the button stays tappable with or without a drawer open. */
-.chrome-toggle-fab { position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); width: 40px; height: 40px; border-radius: 50%; background: var(--surface); border: 1px solid var(--warm-border); color: var(--ink-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px var(--shadow); z-index: 42; font-size: 1.2rem; }
+.chrome-toggle-fab { position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); width: 40px; height: 40px; border-radius: 50%; background: var(--surface); border: 1px solid var(--warm-border); color: var(--ink-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px var(--shadow); z-index: 42; }
 .chrome-toggle-fab:hover { color: var(--accent); border-color: var(--accent); }
 
 /* Aa typography popover (web reader typography controls). Anchored above the
@@ -747,7 +747,7 @@ body:not(:has(.header))::before {
 }
 .toc-close {
   min-width: 44px; min-height: 44px; background: none; border: none;
-  color: var(--ink); font-size: 1.4rem; line-height: 1; cursor: pointer;
+  color: var(--ink); cursor: pointer;
 }
 .toc-list { list-style: none; margin: 0; padding: 8px 0; overflow-y: auto; flex: 1; }
 .toc-entry {
@@ -765,7 +765,7 @@ body:not(:has(.header))::before {
 }
 .bookmark-close {
   min-width: 44px; min-height: 44px; background: none; border: none;
-  color: var(--ink); font-size: 1.4rem; line-height: 1; cursor: pointer;
+  color: var(--ink); cursor: pointer;
 }
 .bookmark-add {
   margin: 12px 16px; padding: 10px 12px;
@@ -784,12 +784,12 @@ body:not(:has(.header))::before {
 .bookmark-pct { color: var(--ink-muted); font-size: 0.85rem; }
 .bookmark-del {
   flex: none; min-width: 32px; min-height: 32px; background: none; border: none;
-  color: var(--ink-muted); font-size: 1.2rem; line-height: 1; cursor: pointer;
+  color: var(--ink-muted); cursor: pointer;
 }
 .bookmark-del:hover, .bookmark-del:focus-visible { color: var(--accent); }
 .bookmark-rename {
   flex: none; min-width: 32px; min-height: 32px; background: none; border: none;
-  color: var(--ink-muted); font-size: 1rem; line-height: 1; cursor: pointer;
+  color: var(--ink-muted); cursor: pointer;
 }
 .bookmark-rename:hover, .bookmark-rename:focus-visible { color: var(--accent); }
 .bookmark-name-input {
@@ -837,7 +837,7 @@ body:not(:has(.header))::before {
    the toast); on tab-bar views the media-query rule lifts it above the bar. */
 .toast-container { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 200; display: flex; flex-direction: column; gap: 8px; max-width: calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
 .toast { background: var(--ink); color: var(--paper); padding: 10px 14px; border-radius: var(--radius); display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 24px var(--shadow); font-size: 0.85rem; transition: opacity 0.2s ease-out, translate 0.26s var(--ease-page-turn); }
-.toast-close { background: none; border: none; color: inherit; cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 2px; }
+.toast-close { background: none; border: none; color: inherit; cursor: pointer; padding: 0 2px; }
 /* Toast enter/exit: rises in on the page-turn ease-out curve, sinks out faster
    with an ease-in (exits should not linger). `translate` rather than
    `transform`, so it can never fight a transform-based position. Browsers
@@ -1248,7 +1248,7 @@ body:not(:has(.header))::before {
 }
 .popover-btn {
   min-width: 44px; min-height: 44px; background: none; border: none;
-  color: var(--ink); font-size: 1.1rem; line-height: 1; cursor: pointer;
+  color: var(--ink); cursor: pointer;
 }
 
 /* Define result popover (M2) — same visual family as the .popover above. */
@@ -1277,7 +1277,7 @@ body:not(:has(.header))::before {
 }
 .hl-close {
   min-width: 44px; min-height: 44px; background: none; border: none;
-  color: var(--ink); font-size: 1.4rem; line-height: 1; cursor: pointer;
+  color: var(--ink); cursor: pointer;
 }
 .hl-list { list-style: none; margin: 0; padding: 8px 0; overflow-y: auto; flex: 1; }
 .hl-entry {
@@ -1300,12 +1300,12 @@ body:not(:has(.header))::before {
 .hl-entry-chapter { color: var(--ink-muted); font-size: 0.85rem; }
 .hl-entry-delete {
   flex: none; min-width: 32px; min-height: 32px; background: none; border: none;
-  color: var(--ink-muted); font-size: 1.2rem; line-height: 1; cursor: pointer;
+  color: var(--ink-muted); cursor: pointer;
 }
 .hl-entry-delete:hover, .hl-entry-delete:focus-visible { color: var(--accent); }
 .hl-entry-note-btn {
   flex: none; min-width: 32px; min-height: 32px; background: none; border: none;
-  color: var(--ink-muted); font-size: 1rem; line-height: 1; cursor: pointer;
+  color: var(--ink-muted); cursor: pointer;
 }
 .hl-entry-note-btn:hover, .hl-entry-note-btn:focus-visible { color: var(--accent); }
 .hl-empty { padding: 16px; color: var(--ink-muted); }
@@ -1334,7 +1334,7 @@ body:not(:has(.header))::before {
 .vocab-see-all:hover, .vocab-see-all:focus-visible { text-decoration: underline; }
 .vocab-close {
   min-width: 44px; min-height: 44px; background: none; border: none;
-  color: var(--ink); font-size: 1.4rem; line-height: 1; cursor: pointer;
+  color: var(--ink); cursor: pointer;
 }
 .vocab-list { list-style: none; margin: 0; padding: 8px 0; overflow-y: auto; flex: 1; }
 .vocab-entry {
@@ -1352,7 +1352,7 @@ body:not(:has(.header))::before {
 .vocab-entry-meta { color: var(--ink-muted); font-size: 0.85rem; }
 .vocab-entry-delete {
   flex: none; min-width: 32px; min-height: 32px; background: none; border: none;
-  color: var(--ink-muted); font-size: 1.2rem; line-height: 1; cursor: pointer;
+  color: var(--ink-muted); cursor: pointer;
 }
 .vocab-entry-delete:hover, .vocab-entry-delete:focus-visible { color: var(--accent); }
 .vocab-empty { padding: 16px; color: var(--ink-muted); }
