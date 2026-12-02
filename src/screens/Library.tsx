@@ -237,12 +237,16 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   // Entry ids currently downloading+importing, for per-book "Adding…" feedback.
   const [discoverAddingIds, setDiscoverAddingIds] = useState<Set<string>>(new Set());
 
-  // Sync showContinueReading when changed from SettingsPanel
+  // Sync showContinueReading when changed from SettingsPanel. Each of these
+  // three also re-reads the setting when it attaches: Settings can be opened
+  // from the reader, while the Library is hidden and its listeners are gone,
+  // so a change made then is picked up when the Library is shown again.
   useEffect(() => {
     const handler = () => {
       const stored = localStorage.getItem("carrel-show-continue-reading");
       setShowContinueReading(stored === null ? true : stored === "true");
     };
+    handler();
     window.addEventListener("carrel-show-continue-reading-changed", handler);
     return () => window.removeEventListener("carrel-show-continue-reading-changed", handler);
   }, []);
@@ -250,6 +254,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   // Sync showDiscover when changed from SettingsPanel
   useEffect(() => {
     const handler = () => setShowDiscover(localStorage.getItem("carrel-show-discover") === "true");
+    handler();
     window.addEventListener("carrel-show-discover-changed", handler);
     return () => window.removeEventListener("carrel-show-discover-changed", handler);
   }, []);
@@ -257,6 +262,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   // Sync showWantToRead when changed from SettingsPanel
   useEffect(() => {
     const handler = () => setShowWantToRead(localStorage.getItem("carrel-show-want-to-read") === "true");
+    handler();
     window.addEventListener("carrel-show-want-to-read-changed", handler);
     return () => window.removeEventListener("carrel-show-want-to-read-changed", handler);
   }, []);

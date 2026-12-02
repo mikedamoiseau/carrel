@@ -37,9 +37,9 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("./screens/Reader", () => ({ default: () => <div data-testid="reader" /> }));
 vi.mock("./components/VirtualizedBookGrid", () => ({
-  default: ({ items, scrollParent }: { items: Array<{ id: string; title: string }>; scrollParent: HTMLElement | null }) => {
+  default: ({ items, scrollParent, header }: { items: Array<{ id: string; title: string }>; scrollParent: HTMLElement | null; header?: React.ReactNode }) => {
     gridScrollParents.push(scrollParent);
-    return <div data-testid="grid">{items.map((b) => <div key={b.id} data-testid="grid-item">{b.title}</div>)}</div>;
+    return <div data-testid="grid">{header}{items.map((b) => <div key={b.id} data-testid="grid-item">{b.title}</div>)}</div>;
   },
 }));
 vi.mock("./components/OnboardingWizard", () => ({ default: () => null }));
@@ -196,6 +196,24 @@ describe("Library stays alive while the reader is open", () => {
     await waitFor(() =>
       expect(screen.getAllByTestId("grid-item").map((n) => n.textContent)).toEqual(["Emma"]),
     );
+  });
+
+  it("picks up a shelf toggled in Settings while reading", async () => {
+    localStorage.setItem("carrel-show-continue-reading", "false");
+    ipc.get_recently_read = () => Promise.resolve([BOOKS[0]]);
+    render(<App />);
+    await screen.findAllByTestId("grid-item");
+    await settle();
+    expect(screen.queryByText(enT("library.continueReading"))).toBeNull();
+
+    goTo("/reader/b1");
+    await screen.findByTestId("reader");
+    // What SettingsPanel does when the Continue Reading switch is turned on.
+    localStorage.setItem("carrel-show-continue-reading", "true");
+    window.dispatchEvent(new Event("carrel-show-continue-reading-changed"));
+    goTo("/");
+
+    expect(await screen.findByText(enT("library.continueReading"))).toBeInTheDocument();
   });
 
   it("loads the library once under StrictMode, whose extra effect run is not a return from the reader", async () => {
