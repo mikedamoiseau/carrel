@@ -1,13 +1,6 @@
-import {
-  OVERLAY_EXIT_MS,
-  POPOVER_CLASS,
-  popoverAttrs,
-  presenceAttrs,
-  useHeldWhileClosed,
-  usePresence,
-} from "../hooks/usePresence";
+import { POPOVER_CLASS, popoverAttrs, presenceAttrs, usePresenceOf } from "../hooks/usePresence";
 
-export interface DiscoverPopoverInfo {
+interface DiscoverPopoverInfo {
   title: string;
   author: string;
   summary: string;
@@ -23,9 +16,7 @@ const POPOVER_WIDTH = 272;
  * change while the popover fades out.
  */
 export default function DiscoverPopover({ info, onClose }: { info: DiscoverPopoverInfo | null; onClose: () => void }) {
-  const open = info != null;
-  const { mounted, state, onAnimationEnd } = usePresence(open, OVERLAY_EXIT_MS);
-  const shown = useHeldWhileClosed(open, info);
+  const { mounted, state, onAnimationEnd, shown } = usePresenceOf(info);
   if (!mounted || !shown) return null;
 
   const { rect } = shown;
@@ -37,8 +28,8 @@ export default function DiscoverPopover({ info, onClose }: { info: DiscoverPopov
       <div
         {...popoverAttrs(state)}
         onAnimationEnd={onAnimationEnd}
-        className={`fixed z-50 w-[272px] p-3.5 bg-surface border border-warm-border rounded-xl shadow-xl ${POPOVER_CLASS}`}
-        style={{ top: rect.bottom + 8, left }}
+        className={`fixed z-50 p-3.5 bg-surface border border-warm-border rounded-xl shadow-xl ${POPOVER_CLASS}`}
+        style={{ top: rect.bottom + 8, left, width: POPOVER_WIDTH }}
       >
         <p className="text-xs font-semibold text-ink mb-0.5 leading-snug">{shown.title}</p>
         {shown.author && <p className="text-[10px] text-ink-muted mb-2">{shown.author}</p>}

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { friendlyError, isLockRequired } from "../lib/errors";
 import ConfirmDialog from "./ConfirmDialog";
 import ProfileUnlockDialog from "./ProfileUnlockDialog";
+import { OVERLAY_EXIT_MS, POPOVER_CLASS, popoverAttrs, usePresence } from "../hooks/usePresence";
 
 interface Profile {
   name: string;
@@ -29,6 +30,7 @@ export default function ProfileSwitcher({ onSwitch }: ProfileSwitcherProps) {
   const [switching, setSwitching] = useState<string | null>(null);
   const [lockPrompt, setLockPrompt] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const { mounted, state, onAnimationEnd } = usePresence(open, OVERLAY_EXIT_MS);
 
   const loadProfiles = useCallback(async () => {
     try {
@@ -142,7 +144,7 @@ export default function ProfileSwitcher({ onSwitch }: ProfileSwitcherProps) {
   };
 
   // Don't show switcher if only default profile
-  if (profiles.length <= 1 && !open) {
+  if (profiles.length <= 1 && !mounted) {
     return (
       <button
         onClick={() => { loadProfiles(); setOpen(true); }}
@@ -174,8 +176,12 @@ export default function ProfileSwitcher({ onSwitch }: ProfileSwitcherProps) {
         </svg>
       </button>
 
-      {open && (
-        <div className="absolute top-full left-0 mt-1 w-52 bg-surface border border-warm-border rounded-xl shadow-lg z-50 py-1 animate-fade-in">
+      {mounted && (
+        <div
+          {...popoverAttrs(state)}
+          onAnimationEnd={onAnimationEnd}
+          className={`absolute top-full left-0 mt-1 w-52 bg-surface border border-warm-border rounded-xl shadow-lg z-50 py-1 ${POPOVER_CLASS}`}
+        >
           {profiles.map((p) => (
             <div
               key={p.name}

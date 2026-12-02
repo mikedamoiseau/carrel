@@ -6,7 +6,10 @@ import {
   DRAWER_LEFT_CLASS,
   DRAWER_SCRIM_CLASS,
   OVERLAY_EXIT_MS,
+  POPOVER_CLASS,
+  popoverAttrs,
   presenceAttrs,
+  useOpenSession,
   usePresence,
 } from "../hooks/usePresence";
 import {
@@ -171,6 +174,7 @@ function CollectionRow({
   const [isHovered, setIsHovered] = useState(false);
   const [shareMenu, setShareMenu] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const shareMenuPresence = usePresence(shareMenu, OVERLAY_EXIT_MS);
   const dragging = useSyncExternalStore(subscribe, isDragging);
 
   const copyToClipboard = async (text: string) => {
@@ -257,10 +261,18 @@ function CollectionRow({
             <path d="M9 1h4a2 2 0 012 2v10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
-        {shareMenu && (
+        {shareMenuPresence.mounted && (
           <>
-            <div className="fixed inset-0 z-30" onClick={(e) => { e.stopPropagation(); setShareMenu(false); }} />
-            <div className="absolute right-0 top-6 z-40 bg-surface border border-warm-border rounded-lg shadow-lg py-1 w-40 animate-fade-in">
+            <div
+              {...presenceAttrs(shareMenuPresence.state)}
+              className="fixed inset-0 z-30"
+              onClick={(e) => { e.stopPropagation(); setShareMenu(false); }}
+            />
+            <div
+              {...popoverAttrs(shareMenuPresence.state)}
+              onAnimationEnd={shareMenuPresence.onAnimationEnd}
+              className={`absolute right-0 top-6 z-40 bg-surface border border-warm-border rounded-lg shadow-lg py-1 w-40 ${POPOVER_CLASS}`}
+            >
               <button
                 className="w-full text-left px-3 py-1.5 text-xs text-ink hover:bg-warm-subtle transition-colors"
                 onClick={async (e) => {
@@ -763,6 +775,9 @@ export default function CollectionsSidebar({
 
   // The sidebar slides out before it unmounts.
   const { mounted, state, onAnimationEnd } = usePresence(open, OVERLAY_EXIT_MS);
+  // Keyed on the open session so rows and forms start fresh on every open,
+  // including a reopen that interrupts the exit.
+  const session = useOpenSession(open);
 
   // The parent keeps this component mounted while the sidebar is closed
   // (it renders `open={false}` rather than unmounting), so suggestion state
@@ -882,6 +897,7 @@ export default function CollectionsSidebar({
         className={`fixed inset-0 z-10 pointer-events-none ${DRAWER_SCRIM_CLASS}`}
       />
       <aside
+        key={session}
         ref={panelRef}
         {...presenceAttrs(state)}
         onAnimationEnd={onAnimationEnd}

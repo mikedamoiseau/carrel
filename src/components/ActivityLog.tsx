@@ -272,4 +272,4 @@ function ActivityLogContent({ onClose, state, onAnimationEnd }: ActivityLogProps
 }
 
 /** The activity log dialog. Pass `open` to let its exit play; without it the dialog is always shown. */
-export default withPresence(ActivityLogContent);
+export default withPresence<ActivityLogProps>(ActivityLogContent);

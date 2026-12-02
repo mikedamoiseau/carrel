@@ -232,8 +232,7 @@ function VocabularyPanelContent({ onClose, state, onAnimationEnd }: VocabularyPa
 }
 
 /** The vocabulary dialog. Pass `open` to let its exit play; without it the dialog is always shown. */
-const VocabularyPanel = withPresence(VocabularyPanelContent);
-export default VocabularyPanel;
+export default withPresence<VocabularyPanelProps>(VocabularyPanelContent);
 
 function WordRow({ word, onDelete, onJump }: { word: VocabularyWord; onDelete: () => void; onJump?: () => void }) {
   const { t } = useTranslation();

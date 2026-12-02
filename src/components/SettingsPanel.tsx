@@ -26,8 +26,9 @@ import {
   OVERLAY_EXIT_MS,
   SCRIM_CLASS,
   presenceAttrs,
-  useHeldWhileClosed,
+  useOpenSession,
   usePresence,
+  usePresenceOf,
 } from "../hooks/usePresence";
 import { useToast } from "./Toast";
 import {
@@ -403,6 +404,9 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
   const previousFocus = useRef<HTMLElement | null>(null);
   // The drawer stays mounted through its exit animation.
   const { mounted, state, onAnimationEnd } = usePresence(open, OVERLAY_EXIT_MS);
+  // Keyed on the open session so the drawer's children start fresh on every
+  // open, including a reopen that interrupts the exit.
+  const session = useOpenSession(open);
 
   // Autostart state
   const [autoStartEnabled, setAutoStartEnabled] = useState(false);
@@ -499,13 +503,13 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
   // The nested centred dialogs below stay mounted through their exit and keep
   // showing what they showed while open, even though the state that drives
   // them is cleared on close.
-  const migrationPresence = usePresence(migrationDialog != null, OVERLAY_EXIT_MS);
-  const shownMigration = useHeldWhileClosed(migrationDialog != null, migrationDialog);
-  const cleanupPresence = usePresence(cleanupState !== "idle", OVERLAY_EXIT_MS);
-  const shownCleanupState = useHeldWhileClosed(cleanupState !== "idle", cleanupState);
+  const migrationPresence = usePresenceOf(migrationDialog);
+  const shownMigration = migrationPresence.shown;
+  const cleanupPresence = usePresenceOf(cleanupState !== "idle" ? cleanupState : null);
+  const shownCleanupState = cleanupPresence.shown;
   const restoreListOpen = restoreModalOpen && !restoreConfirmPath;
   const restoreListPresence = usePresence(restoreListOpen, OVERLAY_EXIT_MS);
-  const restoreConfirmPresence = usePresence(restoreConfirmPath != null, OVERLAY_EXIT_MS);
+  const restoreConfirmPresence = usePresenceOf(restoreConfirmPath);
 
   // Import mode setting
   const [importMode, setImportMode] = useState<string>("import");
@@ -1349,6 +1353,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
 
       {/* Panel */}
       <div
+        key={session}
         ref={panelRef}
         role="dialog"
         aria-labelledby="settings-panel-title"
@@ -2947,328 +2952,331 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
         </div>
       </div>
 
-      <ActivityLog open={showActivityLog} onClose={() => setShowActivityLog(false)} />
+      {/* These dialogs sit beside the drawer, not inside it: inert them with it so they take no input while Settings fades out. */}
+      <div className="contents" inert={state === "closed"}>
+        <ActivityLog open={showActivityLog} onClose={() => setShowActivityLog(false)} />
 
-      {/* Migration confirmation dialog */}
-      {migrationPresence.mounted && shownMigration && (
-        <>
-          <div
-            {...presenceAttrs(migrationPresence.state)}
-            className={`fixed inset-0 z-[60] ${SCRIM_CLASS}`}
-            onClick={handleCancelMigration}
-            aria-hidden="true"
-          />
-          <div
-            role="dialog"
-            aria-label={t("settings.changeLibraryFolder")}
-            aria-modal="true"
-            {...presenceAttrs(migrationPresence.state)}
-            className="fixed inset-0 z-[70] flex items-center justify-center p-4"
-          >
+        {/* Migration confirmation dialog */}
+        {migrationPresence.mounted && shownMigration && (
+          <>
             <div
-              data-state={migrationPresence.state}
-              onAnimationEnd={migrationPresence.onAnimationEnd}
-              className={`bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5 ${MODAL_CLASS}`}
-            >
-              <h3 className="font-serif text-base font-semibold text-ink">
-                {t("settings.changeLibraryFolder")}
-              </h3>
-
-              {/* Paths */}
-              <div className="space-y-2 text-sm">
-                <div>
-                  <p className="text-xs text-ink-muted mb-0.5">{t("settings.currentFolder")}</p>
-                  <p className="text-ink font-mono text-xs break-all bg-warm-subtle rounded-lg px-2.5 py-1.5">
-                    {shownMigration.currentFolder}
-                  </p>
-                </div>
-                <div className="flex justify-center text-ink-muted text-xs">↓</div>
-                <div>
-                  <p className="text-xs text-ink-muted mb-0.5">{t("settings.newFolder")}</p>
-                  <p className="text-ink font-mono text-xs break-all bg-warm-subtle rounded-lg px-2.5 py-1.5">
-                    {shownMigration.newFolder}
-                  </p>
-                </div>
-              </div>
-
-              {/* File count / size */}
-              <p className="text-sm text-ink-muted">
-                {shownMigration.fileCount === 1 ? t("settings.fileCount", { count: shownMigration.fileCount }) : t("settings.filesCount", { count: shownMigration.fileCount })},{" "}
-                {formatBytes(shownMigration.totalSizeBytes)}
-              </p>
-
-              {/* Don't move checkbox */}
-              <label className="flex items-start gap-2.5 cursor-pointer group">
-                <input
-                  type="checkbox"
-                  checked={dontMoveFiles}
-                  onChange={(e) => setDontMoveFiles(e.target.checked)}
-                  disabled={migrating}
-                  className="mt-0.5 accent-accent"
-                />
-                <span className="flex flex-col gap-1 leading-snug">
-                  <span className="text-sm text-ink">
-                    {t("settings.dontMoveFiles")}
-                  </span>
-                  {dontMoveFiles && (
-                    <span className="text-xs text-amber-700 dark:text-amber-400">
-                      {t("settings.dontMoveFilesHint")}
-                    </span>
-                  )}
-                </span>
-              </label>
-
-              {/* Error */}
-              {migrationError && (
-                <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-lg px-3 py-2">
-                  {migrationError}
-                </p>
-              )}
-
-              {/* Actions */}
-              <div className="flex gap-2 justify-end">
-                <button
-                  onClick={handleCancelMigration}
-                  disabled={migrating}
-                  className="px-4 py-2 text-sm text-ink-muted hover:text-ink rounded-xl transition-colors disabled:opacity-40"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  onClick={handleConfirmMigration}
-                  disabled={migrating}
-                  className="px-4 py-2 text-sm font-medium bg-accent text-surface rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-2"
-                >
-                  {migrating && (
-                    <svg
-                      className="animate-spin w-3.5 h-3.5"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                    >
-                      <circle
-                        className="opacity-25"
-                        cx="12" cy="12" r="10"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                      />
-                      <path
-                        className="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-                      />
-                    </svg>
-                  )}
-                  {dontMoveFiles ? t("settings.changeFolder2") : t("settings.moveAndUpdate")}
-                </button>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-      {cleanupPresence.mounted && (
-        <>
-          <div
-            {...presenceAttrs(cleanupPresence.state)}
-            className={`fixed inset-0 z-[60] ${SCRIM_CLASS}`}
-            onClick={() => cleanupState !== "scanning" && setCleanupState("idle")}
-            aria-hidden="true"
-          />
-          <div
-            role="dialog"
-            aria-label={t("settings.cleanupConfirmTitle")}
-            aria-modal="true"
-            {...presenceAttrs(cleanupPresence.state)}
-            className="fixed inset-0 z-[70] flex items-center justify-center p-4"
-          >
+              {...presenceAttrs(migrationPresence.state)}
+              className={`fixed inset-0 z-[60] ${SCRIM_CLASS}`}
+              onClick={handleCancelMigration}
+              aria-hidden="true"
+            />
             <div
-              data-state={cleanupPresence.state}
-              onAnimationEnd={cleanupPresence.onAnimationEnd}
-              className={`bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5 ${MODAL_CLASS}`}
+              role="dialog"
+              aria-label={t("settings.changeLibraryFolder")}
+              aria-modal="true"
+              {...presenceAttrs(migrationPresence.state)}
+              className="fixed inset-0 z-[70] flex items-center justify-center p-4"
             >
-              <h3 className="font-serif text-base font-semibold text-ink">
-                {t("settings.cleanupConfirmTitle")}
-              </h3>
+              <div
+                data-state={migrationPresence.state}
+                onAnimationEnd={migrationPresence.onAnimationEnd}
+                className={`bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5 ${MODAL_CLASS}`}
+              >
+                <h3 className="font-serif text-base font-semibold text-ink">
+                  {t("settings.changeLibraryFolder")}
+                </h3>
 
-              {shownCleanupState === "confirm" && (
-                <>
-                  <p className="text-sm text-ink-muted">
-                    {t("settings.cleanupConfirmMessage")}
-                  </p>
-                  <div className="flex gap-3 justify-end pt-1">
-                    <button
-                      onClick={() => setCleanupState("idle")}
-                      className="px-4 py-2 text-sm text-ink-muted hover:text-ink transition-colors"
-                    >
-                      {t("common.cancel")}
-                    </button>
-                    <button
-                      onClick={handleCleanup}
-                      className="px-4 py-2 text-sm bg-accent text-white rounded-xl hover:bg-accent-hover transition-colors font-medium"
-                    >
-                      {t("settings.cleanupConfirmContinue")}
-                    </button>
-                  </div>
-                </>
-              )}
-
-              {shownCleanupState === "scanning" && (
-                <p className="text-sm text-ink-muted">
-                  {t("settings.cleanupScanning", {
-                    current: cleanupProgress.current,
-                    total: cleanupProgress.total,
-                  })}
-                </p>
-              )}
-
-              {shownCleanupState === "done" && (
-                <>
-                  <p className="text-sm text-ink-muted">
-                    {cleanupResult && cleanupResult.removedCount > 0
-                      ? t("settings.cleanupDoneRemoved", { count: cleanupResult.removedCount })
-                      : t("settings.cleanupDoneNone")}
-                  </p>
-                  {cleanupResult && (
-                    <p className="text-xs text-ink-muted/70 break-all font-mono">
-                      {t("settings.cleanupBackupSaved", { path: cleanupResult.backupPath })}
+                {/* Paths */}
+                <div className="space-y-2 text-sm">
+                  <div>
+                    <p className="text-xs text-ink-muted mb-0.5">{t("settings.currentFolder")}</p>
+                    <p className="text-ink font-mono text-xs break-all bg-warm-subtle rounded-lg px-2.5 py-1.5">
+                      {shownMigration.currentFolder}
                     </p>
-                  )}
-                  <div className="flex justify-end pt-1">
-                    <button
-                      onClick={() => {
-                        setCleanupState("idle");
-                        loadLibraryFolder();
-                      }}
-                      className="px-4 py-2 text-sm bg-accent text-white rounded-xl hover:bg-accent-hover transition-colors font-medium"
-                    >
-                      {t("settings.cleanupDone")}
-                    </button>
                   </div>
-                </>
-              )}
-            </div>
-          </div>
-        </>
-      )}
-      {restoreListPresence.mounted && (
-        <>
-          <div
-            {...presenceAttrs(restoreListPresence.state)}
-            className={`fixed inset-0 z-[60] ${SCRIM_CLASS}`}
-            onClick={() => !restoring && setRestoreModalOpen(false)}
-            aria-hidden="true"
-          />
-          <div
-            role="dialog"
-            aria-label={t("settings.restoreTitle")}
-            aria-modal="true"
-            {...presenceAttrs(restoreListPresence.state)}
-            className="fixed inset-0 z-[70] flex items-center justify-center p-4"
-          >
-            <div
-              data-state={restoreListPresence.state}
-              onAnimationEnd={restoreListPresence.onAnimationEnd}
-              className={`bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5 ${MODAL_CLASS}`}
-            >
-              <h3 className="font-serif text-base font-semibold text-ink">
-                {t("settings.restoreTitle")}
-              </h3>
+                  <div className="flex justify-center text-ink-muted text-xs">↓</div>
+                  <div>
+                    <p className="text-xs text-ink-muted mb-0.5">{t("settings.newFolder")}</p>
+                    <p className="text-ink font-mono text-xs break-all bg-warm-subtle rounded-lg px-2.5 py-1.5">
+                      {shownMigration.newFolder}
+                    </p>
+                  </div>
+                </div>
 
-              <div>
-                <p className="text-xs font-medium text-ink-muted mb-2">{t("settings.autoBackups")}</p>
-                {autoBackups.length === 0 ? (
-                  <p className="text-sm text-ink-muted/70 italic">{t("settings.noAutoBackups")}</p>
-                ) : (
-                  <div className="max-h-[200px] overflow-y-auto space-y-1.5">
-                    {autoBackups.map((backup) => (
-                      <div
-                        key={backup.path}
-                        className="flex items-center justify-between gap-2 bg-warm-subtle rounded-xl px-3 py-2"
+                {/* File count / size */}
+                <p className="text-sm text-ink-muted">
+                  {shownMigration.fileCount === 1 ? t("settings.fileCount", { count: shownMigration.fileCount }) : t("settings.filesCount", { count: shownMigration.fileCount })},{" "}
+                  {formatBytes(shownMigration.totalSizeBytes)}
+                </p>
+
+                {/* Don't move checkbox */}
+                <label className="flex items-start gap-2.5 cursor-pointer group">
+                  <input
+                    type="checkbox"
+                    checked={dontMoveFiles}
+                    onChange={(e) => setDontMoveFiles(e.target.checked)}
+                    disabled={migrating}
+                    className="mt-0.5 accent-accent"
+                  />
+                  <span className="flex flex-col gap-1 leading-snug">
+                    <span className="text-sm text-ink">
+                      {t("settings.dontMoveFiles")}
+                    </span>
+                    {dontMoveFiles && (
+                      <span className="text-xs text-amber-700 dark:text-amber-400">
+                        {t("settings.dontMoveFilesHint")}
+                      </span>
+                    )}
+                  </span>
+                </label>
+
+                {/* Error */}
+                {migrationError && (
+                  <p className="text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-lg px-3 py-2">
+                    {migrationError}
+                  </p>
+                )}
+
+                {/* Actions */}
+                <div className="flex gap-2 justify-end">
+                  <button
+                    onClick={handleCancelMigration}
+                    disabled={migrating}
+                    className="px-4 py-2 text-sm text-ink-muted hover:text-ink rounded-xl transition-colors disabled:opacity-40"
+                  >
+                    {t("common.cancel")}
+                  </button>
+                  <button
+                    onClick={handleConfirmMigration}
+                    disabled={migrating}
+                    className="px-4 py-2 text-sm font-medium bg-accent text-surface rounded-xl hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-2"
+                  >
+                    {migrating && (
+                      <svg
+                        className="animate-spin w-3.5 h-3.5"
+                        viewBox="0 0 24 24"
+                        fill="none"
                       >
-                        <div className="min-w-0">
-                          <p className="text-sm text-ink truncate">
-                            {backup.label} — {new Intl.DateTimeFormat(undefined, {
-                              dateStyle: "medium",
-                              timeStyle: "short",
-                            }).format(new Date(backup.timestamp * 1000))}
-                          </p>
-                          <p className="text-xs text-ink-muted">{formatBytes(backup.sizeBytes)}</p>
-                        </div>
-                        <button
-                          onClick={() => setRestoreConfirmPath(backup.path)}
-                          className="shrink-0 px-3 py-1.5 text-xs bg-accent text-white rounded-lg hover:bg-accent-hover transition-colors font-medium"
-                        >
-                          {t("settings.restore")}
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                        <circle
+                          className="opacity-25"
+                          cx="12" cy="12" r="10"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                        />
+                        <path
+                          className="opacity-75"
+                          fill="currentColor"
+                          d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                        />
+                      </svg>
+                    )}
+                    {dontMoveFiles ? t("settings.changeFolder2") : t("settings.moveAndUpdate")}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+        {cleanupPresence.mounted && (
+          <>
+            <div
+              {...presenceAttrs(cleanupPresence.state)}
+              className={`fixed inset-0 z-[60] ${SCRIM_CLASS}`}
+              onClick={() => cleanupState !== "scanning" && setCleanupState("idle")}
+              aria-hidden="true"
+            />
+            <div
+              role="dialog"
+              aria-label={t("settings.cleanupConfirmTitle")}
+              aria-modal="true"
+              {...presenceAttrs(cleanupPresence.state)}
+              className="fixed inset-0 z-[70] flex items-center justify-center p-4"
+            >
+              <div
+                data-state={cleanupPresence.state}
+                onAnimationEnd={cleanupPresence.onAnimationEnd}
+                className={`bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5 ${MODAL_CLASS}`}
+              >
+                <h3 className="font-serif text-base font-semibold text-ink">
+                  {t("settings.cleanupConfirmTitle")}
+                </h3>
+
+                {shownCleanupState === "confirm" && (
+                  <>
+                    <p className="text-sm text-ink-muted">
+                      {t("settings.cleanupConfirmMessage")}
+                    </p>
+                    <div className="flex gap-3 justify-end pt-1">
+                      <button
+                        onClick={() => setCleanupState("idle")}
+                        className="px-4 py-2 text-sm text-ink-muted hover:text-ink transition-colors"
+                      >
+                        {t("common.cancel")}
+                      </button>
+                      <button
+                        onClick={handleCleanup}
+                        className="px-4 py-2 text-sm bg-accent text-white rounded-xl hover:bg-accent-hover transition-colors font-medium"
+                      >
+                        {t("settings.cleanupConfirmContinue")}
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {shownCleanupState === "scanning" && (
+                  <p className="text-sm text-ink-muted">
+                    {t("settings.cleanupScanning", {
+                      current: cleanupProgress.current,
+                      total: cleanupProgress.total,
+                    })}
+                  </p>
+                )}
+
+                {shownCleanupState === "done" && (
+                  <>
+                    <p className="text-sm text-ink-muted">
+                      {cleanupResult && cleanupResult.removedCount > 0
+                        ? t("settings.cleanupDoneRemoved", { count: cleanupResult.removedCount })
+                        : t("settings.cleanupDoneNone")}
+                    </p>
+                    {cleanupResult && (
+                      <p className="text-xs text-ink-muted/70 break-all font-mono">
+                        {t("settings.cleanupBackupSaved", { path: cleanupResult.backupPath })}
+                      </p>
+                    )}
+                    <div className="flex justify-end pt-1">
+                      <button
+                        onClick={() => {
+                          setCleanupState("idle");
+                          loadLibraryFolder();
+                        }}
+                        className="px-4 py-2 text-sm bg-accent text-white rounded-xl hover:bg-accent-hover transition-colors font-medium"
+                      >
+                        {t("settings.cleanupDone")}
+                      </button>
+                    </div>
+                  </>
                 )}
               </div>
-
-              <div>
-                <p className="text-xs font-medium text-ink-muted mb-2">{t("settings.fromFile")}</p>
-                <button
-                  onClick={handleRestoreFromFile}
-                  className="w-full px-3 py-2 text-sm text-ink-muted hover:text-ink bg-warm-subtle hover:bg-warm-border rounded-xl transition-colors text-left"
-                >
-                  {t("settings.chooseFile")}
-                </button>
-              </div>
-
-              <div className="flex justify-end pt-1">
-                <button
-                  onClick={() => setRestoreModalOpen(false)}
-                  className="px-4 py-2 text-sm text-ink-muted hover:text-ink transition-colors"
-                >
-                  {t("common.cancel")}
-                </button>
-              </div>
             </div>
-          </div>
-        </>
-      )}
-
-      {restoreConfirmPresence.mounted && (
-        <>
-          <div {...presenceAttrs(restoreConfirmPresence.state)} className={`fixed inset-0 z-[80] ${SCRIM_CLASS}`} aria-hidden="true" />
-          <div
-            role="dialog"
-            aria-label={t("settings.restoreTitle")}
-            aria-modal="true"
-            {...presenceAttrs(restoreConfirmPresence.state)}
-            className="fixed inset-0 z-[90] flex items-center justify-center p-4"
-          >
+          </>
+        )}
+        {restoreListPresence.mounted && (
+          <>
             <div
-              data-state={restoreConfirmPresence.state}
-              onAnimationEnd={restoreConfirmPresence.onAnimationEnd}
-              className={`bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5 ${MODAL_CLASS}`}
+              {...presenceAttrs(restoreListPresence.state)}
+              className={`fixed inset-0 z-[60] ${SCRIM_CLASS}`}
+              onClick={() => !restoring && setRestoreModalOpen(false)}
+              aria-hidden="true"
+            />
+            <div
+              role="dialog"
+              aria-label={t("settings.restoreTitle")}
+              aria-modal="true"
+              {...presenceAttrs(restoreListPresence.state)}
+              className="fixed inset-0 z-[70] flex items-center justify-center p-4"
             >
-              <h3 className="font-serif text-base font-semibold text-ink">
-                {t("settings.restoreTitle")}
-              </h3>
-              <p className="text-sm text-ink-muted">
-                {t("settings.restoreConfirmMessage")}
-              </p>
-              <div className="flex gap-3 justify-end pt-1">
-                <button
-                  onClick={() => setRestoreConfirmPath(null)}
-                  disabled={restoring}
-                  className="px-4 py-2 text-sm text-ink-muted hover:text-ink transition-colors"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  onClick={handleConfirmRestore}
-                  disabled={restoring}
-                  className="px-4 py-2 text-sm bg-accent text-white rounded-xl hover:bg-accent-hover transition-colors font-medium disabled:opacity-40"
-                >
-                  {restoring ? t("common.working") : t("settings.restore")}
-                </button>
+              <div
+                data-state={restoreListPresence.state}
+                onAnimationEnd={restoreListPresence.onAnimationEnd}
+                className={`bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5 ${MODAL_CLASS}`}
+              >
+                <h3 className="font-serif text-base font-semibold text-ink">
+                  {t("settings.restoreTitle")}
+                </h3>
+
+                <div>
+                  <p className="text-xs font-medium text-ink-muted mb-2">{t("settings.autoBackups")}</p>
+                  {autoBackups.length === 0 ? (
+                    <p className="text-sm text-ink-muted/70 italic">{t("settings.noAutoBackups")}</p>
+                  ) : (
+                    <div className="max-h-[200px] overflow-y-auto space-y-1.5">
+                      {autoBackups.map((backup) => (
+                        <div
+                          key={backup.path}
+                          className="flex items-center justify-between gap-2 bg-warm-subtle rounded-xl px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm text-ink truncate">
+                              {backup.label} — {new Intl.DateTimeFormat(undefined, {
+                                dateStyle: "medium",
+                                timeStyle: "short",
+                              }).format(new Date(backup.timestamp * 1000))}
+                            </p>
+                            <p className="text-xs text-ink-muted">{formatBytes(backup.sizeBytes)}</p>
+                          </div>
+                          <button
+                            onClick={() => setRestoreConfirmPath(backup.path)}
+                            className="shrink-0 px-3 py-1.5 text-xs bg-accent text-white rounded-lg hover:bg-accent-hover transition-colors font-medium"
+                          >
+                            {t("settings.restore")}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium text-ink-muted mb-2">{t("settings.fromFile")}</p>
+                  <button
+                    onClick={handleRestoreFromFile}
+                    className="w-full px-3 py-2 text-sm text-ink-muted hover:text-ink bg-warm-subtle hover:bg-warm-border rounded-xl transition-colors text-left"
+                  >
+                    {t("settings.chooseFile")}
+                  </button>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    onClick={() => setRestoreModalOpen(false)}
+                    className="px-4 py-2 text-sm text-ink-muted hover:text-ink transition-colors"
+                  >
+                    {t("common.cancel")}
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        </>
-      )}
+          </>
+        )}
+
+        {restoreConfirmPresence.mounted && (
+          <>
+            <div {...presenceAttrs(restoreConfirmPresence.state)} className={`fixed inset-0 z-[80] ${SCRIM_CLASS}`} aria-hidden="true" />
+            <div
+              role="dialog"
+              aria-label={t("settings.restoreTitle")}
+              aria-modal="true"
+              {...presenceAttrs(restoreConfirmPresence.state)}
+              className="fixed inset-0 z-[90] flex items-center justify-center p-4"
+            >
+              <div
+                data-state={restoreConfirmPresence.state}
+                onAnimationEnd={restoreConfirmPresence.onAnimationEnd}
+                className={`bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5 ${MODAL_CLASS}`}
+              >
+                <h3 className="font-serif text-base font-semibold text-ink">
+                  {t("settings.restoreTitle")}
+                </h3>
+                <p className="text-sm text-ink-muted">
+                  {t("settings.restoreConfirmMessage")}
+                </p>
+                <div className="flex gap-3 justify-end pt-1">
+                  <button
+                    onClick={() => setRestoreConfirmPath(null)}
+                    disabled={restoring}
+                    className="px-4 py-2 text-sm text-ink-muted hover:text-ink transition-colors"
+                  >
+                    {t("common.cancel")}
+                  </button>
+                  <button
+                    onClick={handleConfirmRestore}
+                    disabled={restoring}
+                    className="px-4 py-2 text-sm bg-accent text-white rounded-xl hover:bg-accent-hover transition-colors font-medium disabled:opacity-40"
+                  >
+                    {restoring ? t("common.working") : t("settings.restore")}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
     </>
   );
 }

@@ -83,6 +83,35 @@ export function useHeldWhileClosed<T>(open: boolean, value: T): T {
 }
 
 /**
+ * Presence for an overlay driven by a nullable value (the book being edited,
+ * the pending confirmation): open while `value` is non-null. `shown` is the
+ * last non-null value, held until the exit has finished, so the content does
+ * not change while the overlay fades out.
+ */
+export function usePresenceOf<T>(value: T | null | undefined, exitMs: number = OVERLAY_EXIT_MS) {
+  const open = value != null;
+  const presence = usePresence(open, exitMs);
+  const shown = useHeldWhileClosed(open, value ?? null);
+  return { ...presence, shown };
+}
+
+/**
+ * A counter that advances each time `open` goes from false to true, including
+ * a reopen that interrupts the previous exit. Use it as a React `key` on the
+ * body of an overlay so that body's local state (and its children's) starts
+ * fresh on every open.
+ */
+export function useOpenSession(open: boolean): number {
+  const [session, setSession] = useState(0);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setSession((n) => n + 1);
+  }
+  return session;
+}
+
+/**
  * Attributes every overlay root takes while closing: the `data-state` hook the
  * exit keyframes key off, plus `inert` so a closing overlay takes no focus or
  * clicks (not `aria-hidden`, which would sit on a still-focused descendant).

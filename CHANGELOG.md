@@ -12,6 +12,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   re-render (their covers stopped reloading and their scroll position stops
   resetting). The drag preview now appears only once a book is actually
   dragged, not on a plain click.
+- **Dialogs opened from inside Settings are centred on the window again.**
+  Confirmations and similar dialogs opened from the Settings panel were
+  centred inside the panel; the panel's slide-in left a transform behind that
+  made it their containing block. The slide-in now ends with no transform.
 - **Desktop toasts pause on hover.** Hovering a toast now holds it open; it
   finishes its remaining time when the pointer leaves. Before, the pause was
   never wired up and an Undo toast could expire under the cursor.
@@ -58,11 +62,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   slide away instead of vanishing; the vocabulary list, catalog browser,
   activity log and the confirmation windows inside Settings and the catalog
   browser fade away like the other dialogs; and the tag filter, language
-  switcher, the reader's more-actions menu, the Add books menu and the
-  Discover summary pop out instead of blinking off. The backdrop behind a side
-  panel is now a light tint with no blur, so opening Settings from the reader
-  no longer blurs the page you are styling. While a panel is closing it takes
-  no clicks or keystrokes. With Reduce motion on they disappear at once.
+  switcher, the reader's more-actions menu, the Add books menu, the profile
+  menu, the private-mode popover, a collection's share menu and the Discover
+  summary pop out instead of blinking off, and the Add books by URL dialog
+  fades like the other dialogs. The backdrop behind a side panel is now a
+  light tint with no blur, so opening Settings from the reader no longer blurs
+  the page you are styling. While a panel is closing it takes no clicks or
+  keystrokes. With Reduce motion on they disappear at once.
 - **Web UI book page** reserves space for the cover while it loads, so the
   text below no longer jumps down by a whole cover's height.
 

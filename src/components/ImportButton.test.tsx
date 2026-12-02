@@ -85,3 +85,29 @@ describe("ImportButton URL import", () => {
     );
   });
 });
+
+describe("ImportButton URL dialog exit", () => {
+  it("cancelling lets the dialog play its exit: closed and inert, then gone", async () => {
+    render(<ImportButton onImportFiles={() => {}} onImportFolder={() => {}} onImportUrl={() => {}} />);
+    await openUrlDialog();
+    const heading = () => screen.getByRole("heading", { name: "import.importFromUrl" });
+    const dialog = () => heading().closest("[data-state]") as HTMLElement;
+    expect(dialog()).toHaveAttribute("data-state", "open");
+
+    await act(async () => fireEvent.click(screen.getByText("common.cancel")));
+    expect(dialog()).toHaveAttribute("data-state", "closed");
+    expect(dialog().closest("[inert]")).not.toBeNull();
+
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "import.importFromUrl" })).not.toBeInTheDocument());
+  });
+
+  it("keeps the typed URL on screen while it fades out", async () => {
+    render(<ImportButton onImportFiles={() => {}} onImportFolder={() => {}} onImportUrl={() => {}} />);
+    await openUrlDialog();
+    await act(async () =>
+      fireEvent.change(screen.getByPlaceholderText("import.urlPlaceholder"), { target: { value: "https://x.test/a.epub" } }),
+    );
+    await act(async () => fireEvent.click(screen.getByText("common.cancel")));
+    expect((screen.getByPlaceholderText("import.urlPlaceholder") as HTMLInputElement).value).toBe("https://x.test/a.epub");
+  });
+});

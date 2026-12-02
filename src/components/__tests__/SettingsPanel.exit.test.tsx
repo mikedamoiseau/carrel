@@ -39,8 +39,20 @@ vi.mock("../../context/OnboardingContext", () => ({
 }));
 // Child subtrees are irrelevant to the toggle and pull in their own deps.
 vi.mock("../SavedThemesList", () => ({ default: () => null }));
-vi.mock("../PluginsPanel", () => ({ default: () => null }));
-vi.mock("../ActivityLog", () => ({ default: () => null }));
+// Stateful probe: stands in for any child of the drawer that keeps local state.
+vi.mock("../PluginsPanel", async () => {
+  const { useState } = await import("react");
+  return {
+    default: function Probe() {
+      const [n, setN] = useState(0);
+      return <button onClick={() => setN(n + 1)}>{`probe ${n}`}</button>;
+    },
+  };
+});
+// The real ActivityLog is a sibling of the drawer; this stand-in keeps that.
+vi.mock("../ActivityLog", () => ({
+  default: ({ open }: { open?: boolean }) => (open ? <div data-testid="activity-log" /> : null),
+}));
 vi.mock("../../context/ThemeContext", () => ({
   MIN_FONT_SIZE: 14,
   MAX_FONT_SIZE: 24,
@@ -130,5 +142,25 @@ describe("SettingsPanel exit", () => {
     rerender(<SettingsPanel open onClose={vi.fn()} />);
     act(() => vi.advanceTimersByTime(500));
     expect(panel()).toHaveAttribute("data-state", "open");
+  });
+
+  it("reopening mid-exit starts the drawer's children fresh", () => {
+    const { rerender } = render(<SettingsPanel open onClose={vi.fn()} />);
+    fireEvent.click(screen.getByText("probe 0"));
+    expect(screen.getByText("probe 1")).toBeInTheDocument();
+
+    rerender(<SettingsPanel open={false} onClose={vi.fn()} />);
+    rerender(<SettingsPanel open onClose={vi.fn()} />);
+    expect(screen.getByText("probe 0")).toBeInTheDocument();
+  });
+
+  it("dialogs beside the drawer go inert with it while Settings is closing", () => {
+    const { rerender } = render(<SettingsPanel open onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "settings.librarySection" }));
+    fireEvent.click(screen.getByText("settings.viewActivityLog"));
+    expect(screen.getByTestId("activity-log").closest("[inert]")).toBeNull();
+
+    rerender(<SettingsPanel open={false} onClose={vi.fn()} />);
+    expect(screen.getByTestId("activity-log").closest("[inert]")).not.toBeNull();
   });
 });

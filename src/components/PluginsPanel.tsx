@@ -4,11 +4,9 @@ import { open as openDirPicker } from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "react-i18next";
 import {
   MODAL_CLASS,
-  OVERLAY_EXIT_MS,
   SCRIM_CLASS,
   presenceAttrs,
-  useHeldWhileClosed,
-  usePresence,
+  usePresenceOf,
 } from "../hooks/usePresence";
 
 interface GrantInput {
@@ -59,8 +57,8 @@ export default function PluginsPanel({
   const [consentFor, setConsentFor] = useState<PluginView | null>(null);
   const [busy, setBusy] = useState(false);
   // The consent dialog fades out showing the plugin it was asking about.
-  const consent = usePresence(consentFor != null, OVERLAY_EXIT_MS);
-  const shownConsentFor = useHeldWhileClosed(consentFor != null, consentFor);
+  const consentPresence = usePresenceOf(consentFor);
+  const shownConsentFor = consentPresence.shown;
 
   const refresh = useCallback(async () => {
     try {
@@ -324,10 +322,10 @@ export default function PluginsPanel({
         </div>
       )}
 
-      {consent.mounted && shownConsentFor && (
+      {consentPresence.mounted && shownConsentFor && (
         <>
           <div
-            {...presenceAttrs(consent.state)}
+            {...presenceAttrs(consentPresence.state)}
             className={`fixed inset-0 z-[60] ${SCRIM_CLASS}`}
             onClick={() => setConsentFor(null)}
             aria-hidden="true"
@@ -336,12 +334,12 @@ export default function PluginsPanel({
             role="dialog"
             aria-modal="true"
             aria-label={t("plugins.consentTitle", { name: shownConsentFor.name })}
-            {...presenceAttrs(consent.state)}
+            {...presenceAttrs(consentPresence.state)}
             className="fixed inset-0 z-[70] flex items-center justify-center p-4"
           >
             <div
-              data-state={consent.state}
-              onAnimationEnd={consent.onAnimationEnd}
+              data-state={consentPresence.state}
+              onAnimationEnd={consentPresence.onAnimationEnd}
               className={`w-full max-w-md rounded-2xl bg-paper p-5 shadow-xl space-y-4 ${MODAL_CLASS}`}
             >
               <h3 className="font-semibold text-ink">

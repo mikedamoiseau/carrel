@@ -278,4 +278,4 @@ function HighlightsPanelContent({ bookId, onClose, onGoToChapter, onMutate, stat
 }
 
 /** The highlights drawer. Pass `open` to let its exit play; without it the panel is always shown. */
-export default withPresence(HighlightsPanelContent);
+export default withPresence<HighlightsPanelProps>(HighlightsPanelContent);

@@ -271,4 +271,4 @@ function BookmarksPanelContent({
 }
 
 /** The bookmarks drawer. Pass `open` to let its exit play; without it the panel is always shown. */
-export default withPresence(BookmarksPanelContent);
+export default withPresence<BookmarksPanelProps>(BookmarksPanelContent);

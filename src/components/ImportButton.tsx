@@ -2,7 +2,15 @@ import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { friendlyError } from "../lib/errors";
 import { isValidHttpUrl } from "../lib/utils";
-import { OVERLAY_EXIT_MS, POPOVER_CLASS, popoverAttrs, usePresence } from "../hooks/usePresence";
+import {
+  MODAL_CLASS,
+  OVERLAY_EXIT_MS,
+  POPOVER_CLASS,
+  SCRIM_CLASS,
+  popoverAttrs,
+  presenceAttrs,
+  usePresence,
+} from "../hooks/usePresence";
 
 interface ImportButtonProps {
   onImportFiles: () => void;
@@ -27,13 +35,17 @@ export default function ImportButton({
   const [importing, setImporting] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const urlInputRef = useRef<HTMLInputElement>(null);
-  const menu = usePresence(menuOpen, OVERLAY_EXIT_MS);
+  const menuPresence = usePresence(menuOpen, OVERLAY_EXIT_MS);
+  const urlDialogPresence = usePresence(urlDialogOpen, OVERLAY_EXIT_MS);
 
-  const closeUrlDialog = () => {
-    setUrlDialogOpen(false);
+  // The typed URL and any error are cleared when the dialog opens, not when it
+  // closes, so the dialog does not change while it fades out.
+  const openUrlDialog = () => {
     setUrl("");
     setUrlError(null);
+    setUrlDialogOpen(true);
   };
+  const closeUrlDialog = () => setUrlDialogOpen(false);
 
   const label =
     loading && progress && progress.total > 1
@@ -119,10 +131,10 @@ export default function ImportButton({
         </button>
 
         {/* Dropdown menu */}
-        {menu.mounted && (
+        {menuPresence.mounted && (
           <div
-            {...popoverAttrs(menu.state)}
-            onAnimationEnd={menu.onAnimationEnd}
+            {...popoverAttrs(menuPresence.state)}
+            onAnimationEnd={menuPresence.onAnimationEnd}
             className={`absolute right-0 top-full mt-1 w-48 bg-surface border border-warm-border rounded-xl shadow-lg py-1 z-30 ${POPOVER_CLASS}`}
           >
             <button
@@ -157,7 +169,7 @@ export default function ImportButton({
               className="w-full px-4 py-2.5 text-left text-sm text-ink hover:bg-warm-subtle flex items-center gap-2.5 transition-colors"
               onClick={() => {
                 setMenuOpen(false);
-                setUrlDialogOpen(true);
+                openUrlDialog();
               }}
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" className="shrink-0 text-ink-muted">
@@ -171,13 +183,18 @@ export default function ImportButton({
       </div>
 
       {/* URL import dialog */}
-      {urlDialogOpen && (
+      {urlDialogPresence.mounted && (
         <>
           <div
-            className="fixed inset-0 bg-ink/20 backdrop-blur-sm z-40 animate-fade-in"
+            {...presenceAttrs(urlDialogPresence.state)}
+            className={`fixed inset-0 z-40 ${SCRIM_CLASS}`}
             onClick={() => (importing ? undefined : closeUrlDialog())}
           />
-          <div className="fixed top-1/3 left-1/2 -translate-x-1/2 w-[420px] max-w-[90vw] bg-surface border border-warm-border rounded-2xl shadow-xl z-50 p-6 animate-fade-in">
+          <div
+            {...presenceAttrs(urlDialogPresence.state)}
+            onAnimationEnd={urlDialogPresence.onAnimationEnd}
+            className={`fixed top-1/3 left-1/2 -translate-x-1/2 w-[420px] max-w-[90vw] bg-surface border border-warm-border rounded-2xl shadow-xl z-50 p-6 ${MODAL_CLASS}`}
+          >
             <h3 className="font-serif text-base font-semibold text-ink mb-4">
               {t("import.importFromUrl")}
             </h3>

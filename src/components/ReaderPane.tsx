@@ -30,6 +30,7 @@ import {
   OVERLAY_EXIT_MS,
   presenceAttrs,
   useHeldWhileClosed,
+  useOpenSession,
   usePresence,
 } from "../hooks/usePresence";
 import { useKidsMode } from "../hooks/useKidsMode";
@@ -305,6 +306,7 @@ export default function ReaderPane({
   );
   const shownShareCard = useHeldWhileClosed(shareCard != null, shareCard);
   const tocPresence = usePresence(tocOpen, OVERLAY_EXIT_MS);
+  const tocSession = useOpenSession(tocOpen);
 
   // ---- Navigation history (back/forward) ----
   // Tracks jump-style navigations (TOC clicks, search-result jumps, bookmark
@@ -2396,7 +2398,7 @@ export default function ReaderPane({
             onClick={() => setTocOpen(false)}
           />
           {/* Sidebar */}
-          <aside ref={tocSidebarRef} role="dialog" aria-modal="true" aria-label={t("reader.contents")} {...presenceAttrs(tocPresence.state)} onAnimationEnd={tocPresence.onAnimationEnd} className={`absolute left-0 top-0 bottom-0 w-72 bg-surface border-r border-warm-border z-20 flex flex-col shadow-[4px_0_24px_-4px_rgba(44,34,24,0.12)] ${DRAWER_LEFT_CLASS}`}>
+          <aside key={tocSession} ref={tocSidebarRef} role="dialog" aria-modal="true" aria-label={t("reader.contents")} {...presenceAttrs(tocPresence.state)} onAnimationEnd={tocPresence.onAnimationEnd} className={`absolute left-0 top-0 bottom-0 w-72 bg-surface border-r border-warm-border z-20 flex flex-col shadow-[4px_0_24px_-4px_rgba(44,34,24,0.12)] ${DRAWER_LEFT_CLASS}`}>
             <div className="px-5 py-4 border-b border-warm-border flex items-center justify-between">
               <h2 className="font-serif text-base font-semibold text-ink">
                 {t("reader.contents")}

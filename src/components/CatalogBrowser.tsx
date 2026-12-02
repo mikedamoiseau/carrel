@@ -9,11 +9,9 @@ import OpdsPresetPicker from "./OpdsPresetPicker";
 import ConfirmDialog from "./ConfirmDialog";
 import {
   MODAL_CLASS,
-  OVERLAY_EXIT_MS,
   SCRIM_CLASS,
   presenceAttrs,
-  useHeldWhileClosed,
-  usePresence,
+  usePresenceOf,
 } from "../hooks/usePresence";
 import { withPresence, type PresenceProps } from "./withPresence";
 
@@ -251,17 +249,16 @@ function CatalogBrowserContent({ onClose, onBookImported, state, onAnimationEnd 
       return false;
     }
   };
-  const authPromptNeedsInsecureAck = promptNeedsInsecureAck(authPrompt);
   // The sign-in panel fades out showing what it showed while open.
-  const authPresence = usePresence(authPrompt != null, OVERLAY_EXIT_MS);
-  const shownAuthPrompt = useHeldWhileClosed(authPrompt != null, authPrompt);
+  const authPresence = usePresenceOf(authPrompt);
+  const shownAuthPrompt = authPresence.shown;
 
   const submitAuthPrompt = async () => {
     if (!authPrompt || authPrompt.submitting) return;
     const username = authPrompt.kind === "basic" ? authPrompt.username.trim() : "";
     if (authPrompt.kind === "basic" && !username) return;
     if (!authPrompt.secret) return;
-    if (authPromptNeedsInsecureAck && !authPrompt.allowInsecure) return;
+    if (promptNeedsInsecureAck(authPrompt) && !authPrompt.allowInsecure) return;
 
     setAuthPrompt((prev) => (prev ? { ...prev, submitting: true, error: null } : prev));
     try {
@@ -1153,4 +1150,4 @@ function CatalogBrowserContent({ onClose, onBookImported, state, onAnimationEnd 
  * The catalog browser dialog. Pass `open` to let its exit play; without it the
  * dialog is always shown.
  */
-export default withPresence(CatalogBrowserContent);
+export default withPresence<CatalogBrowserProps>(CatalogBrowserContent);

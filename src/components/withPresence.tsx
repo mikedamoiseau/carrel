@@ -1,5 +1,5 @@
-import { useState, type AnimationEvent, type ComponentType } from "react";
-import { OVERLAY_EXIT_MS, useHeldWhileClosed, usePresence } from "../hooks/usePresence";
+import { type AnimationEvent, type ComponentType } from "react";
+import { OVERLAY_EXIT_MS, useHeldWhileClosed, useOpenSession, usePresence } from "../hooks/usePresence";
 
 /** What `withPresence` hands the wrapped dialog. */
 export interface PresenceProps {
@@ -31,12 +31,7 @@ export function withPresence<P extends object>(Dialog: ComponentType<P & Presenc
     // Each open starts a new session, even one that interrupts the previous
     // exit: keying the body on it remounts it, so a dialog reopened for
     // another book never shows the last one's form fields.
-    const [session, setSession] = useState(0);
-    const [wasOpen, setWasOpen] = useState(open);
-    if (open !== wasOpen) {
-      setWasOpen(open);
-      if (open) setSession((n) => n + 1);
-    }
+    const session = useOpenSession(open);
     if (!mounted) return null;
     return <Dialog key={session} {...(shown as unknown as P)} state={state} onAnimationEnd={onAnimationEnd} />;
   }
