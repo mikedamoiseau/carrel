@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { computeReadingPace, getDayOfYear } from "../lib/utils";
 import { friendlyError } from "../lib/errors";
 import { useToast } from "./Toast";
+import { Icon } from "./Icon";
 
 const GOAL_SETTING_KEY = "yearly_reading_goal";
 // A 20x20 viewBox (matching the app's icon convention) with strokeWidth 2 —
@@ -179,9 +180,7 @@ export default function ReadingGoalRing({ finishedThisYear }: ReadingGoalRingPro
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             {completed && (
-              <span aria-hidden="true" className="text-sm leading-none mb-0.5">
-                ✨
-              </span>
+              <Icon name="sparkles" size={14} className="text-accent mb-0.5" />
             )}
             <span className="text-sm font-semibold text-ink tabular-nums">
               {finishedThisYear} / {goal}

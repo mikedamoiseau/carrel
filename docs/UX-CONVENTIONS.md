@@ -60,12 +60,38 @@ stroke is in grid units, so a 2 on the 24 grid is thinner on screen than a 2 on
 the old 20 grid at the same size (1.5 px against 1.8 px at 18 px) — which also
 makes glyphs from the two grids match each other.
 
-Not migrated yet: the other inline `<svg>`s outside Library, `BookCard`,
-`TagFilter`, `WantToReadToggle` and the book glyph (the reader toolbar among
-them). Source guards in `uxConsistency.audit.test.ts` hold those four files to no
-inline `<svg>` and to an `aria-label` on every icon-only button. The one
-exception is Library's two 8×5 solid sort carets (the ▲▼ in the sort header), which
-the guard allows by count and by their `viewBox="0 0 8 5"`.
+Not migrated yet: the many close-X `<svg>`s that are still pasted per file on
+the 20 grid (`M15 5L5 15M5 5l10 10`) or the 24 grid (`M18 6L6 18M6 6l12 12`),
+and a handful of one-off glyphs (the book details' scan sparkles, the profile
+manager's person-plus). They should become `<Icon name="x" />` and friends, but
+no guard holds them yet. Source guards in `uxConsistency.audit.test.ts` hold
+Library, `BookCard`, `TagFilter`, `WantToReadToggle` and `ReaderPane` to no
+inline `<svg>`. The one exception is Library's two 8×5 solid sort carets (the
+▲▼ in the sort header), which the guard allows by count and by their
+`viewBox="0 0 8 5"`.
+
+Two more guards run over all of `src/`:
+
+- **No glyph icons.** No `.tsx` file may put an emoji, pictograph, dingbat,
+  arrow, geometric or technical symbol, or a single guillemet in JSX text or a
+  string, written as a character, an HTML entity or a `\u` escape. These are
+  the same ranges the web UI's guard uses. `×` counts only as the whole text of
+  a node (a close button), so `1200×800` passes, and `−` is never flagged
+  (it is the text half of a `−` / `+` stepper, like `A−` / `A+`). Comments are
+  ignored, and so are the i18n strings in `src/locales/`. A keep names a glyph
+  and a marker that must be on the same source line (`GLYPH_KEEPS` in
+  `uxConsistency.audit.ts`), so reformatting a line does not unprotect it and a
+  second glyph beside it is still caught. The test also asserts it walked the
+  tree and saw its JSX text, so it cannot go blind quietly.
+- **No unlabelled icon-only button.** Every `<button>` whose only content is an
+  icon carries an `aria-label`; a `title` alone is not enough.
+
+Deliberate desktop keeps: the collection emoji picker's `PRESET_ICONS` (the user
+chooses one, so it is their content, not chrome); the shortcut help's key
+legends (`←` `→` `⌥`, which are the keys); the `↵` key hint in the bookmark
+toast (marked `data-key-hint`); and the `A−` / `A+` and `−` stepper text. The
+language switcher's flag emoji live in `src/i18n.ts`, a `.ts` file the guard
+does not read, and are data about a language rather than an icon.
 
 ### Web UI icons
 
@@ -80,14 +106,16 @@ them. Add a new icon to the
 map; never put an emoji or glyph character (`&times;`, `&larr;`, `🔖`, `⋮`) in
 markup as an icon.
 
-Source guards in `web_server/mod.rs` enforce exactly three things:
+Source guards in `web_server/mod.rs` enforce exactly four things:
 
 - no glyph or emoji icon in UI text (button contents, `textContent` /
   `innerHTML` assignments, badge / chevron / icon spans, and glyph-only string
   literals; comments and prose are not scanned);
 - every icon-only `<button>` carries an `aria-label`, and a `createElement`
   button given an icon gets its label in the same block;
-- every `icon("name")` call names a key of `ICON_PATH`.
+- every `icon("name")` call names a key of `ICON_PATH`;
+- the Collections series row draws `icon("library")` instead of a pasted copy of
+  the library path (its muted colour comes from `.collection-icon-series`).
 
 What the guards do not enforce: the `icon-inline` modifier (pass it beside a text
 label), and the rule that a click handler must read its target with `closest()`,

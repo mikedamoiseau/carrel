@@ -289,6 +289,133 @@ export function findIconOnlyButtonsWithoutLabel(source: string, file: string): F
 }
 
 // ---------------------------------------------------------------------------
+// Glyph icons — chrome draws its icons through <Icon>, never as an emoji or a
+// pictograph / arrow / geometric character in JSX text or a rendered string.
+// ---------------------------------------------------------------------------
+
+export interface GlyphKeep {
+  /** Text that must sit on the same source line as the glyph. */
+  marker: string;
+  /** The glyphs excused on a line carrying the marker. */
+  glyphs: string;
+}
+
+// The ranges the web UI's guard (web_server/mod.rs) uses: pictographs and
+// emoji, dingbats, arrows, math operators, technical and geometric symbols,
+// and the single guillemets. Punctuation (dashes, bullets, ellipses) is text.
+const GLYPH_RANGES: Array<[number, number]> = [
+  [0x1f000, 0x1faff],
+  [0x2600, 0x27bf],
+  [0x2190, 0x21ff],
+  [0x2200, 0x22ff],
+  [0x2300, 0x23ff],
+  [0x25a0, 0x25ff],
+  [0x27f0, 0x27ff],
+  [0x2900, 0x297f],
+  [0x2b00, 0x2bff],
+  [0x2039, 0x203a],
+];
+const TIMES = 0xd7;
+
+const NAMED_ENTITIES: Record<string, number> = {
+  times: TIMES, larr: 0x2190, uarr: 0x2191, rarr: 0x2192, darr: 0x2193, harr: 0x2194,
+  lsaquo: 0x2039, rsaquo: 0x203a, check: 0x2713, cross: 0x2717, star: 0x2606, starf: 0x2605,
+  hearts: 0x2665, equiv: 0x2261,
+};
+
+// One token of source text: an entity, a JS \u escape (a surrogate pair is one
+// token), or a single code point.
+const TOKEN_RE =
+  /&#[xX][0-9a-fA-F]+;|&#\d+;|&[a-zA-Z][a-zA-Z0-9]*;|\\u\{[0-9a-fA-F]+\}|\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|\\u[0-9a-fA-F]{4}|[\s\S]/gu;
+
+function tokenCodePoint(tok: string): number | undefined {
+  if (tok.startsWith("&#")) {
+    const body = tok.slice(2, -1);
+    return /^[xX]/.test(body) ? parseInt(body.slice(1), 16) : parseInt(body, 10);
+  }
+  if (tok.length > 1 && tok.startsWith("&")) return NAMED_ENTITIES[tok.slice(1, -1)];
+  if (tok.startsWith("\\u{")) return parseInt(tok.slice(3, -1), 16);
+  if (tok.startsWith("\\u")) {
+    if (tok.length === 12) {
+      const hi = parseInt(tok.slice(2, 6), 16);
+      const lo = parseInt(tok.slice(8, 12), 16);
+      return 0x10000 + ((hi - 0xd800) << 10) + (lo - 0xdc00);
+    }
+    return parseInt(tok.slice(2), 16);
+  }
+  return tok.codePointAt(0);
+}
+
+const MINUS = 0x2212; // inside the operators block, but text: the half of a `−` / `+` stepper
+const isGlyph = (cp: number) => cp !== MINUS && GLYPH_RANGES.some(([lo, hi]) => cp >= lo && cp <= hi);
+
+/** Replaces every comment with spaces, keeping newlines and offsets. */
+function blankComments(source: string): string {
+  const blank = (m: string) => m.replace(/[^\n]/g, " ");
+  return source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/(^|\s)\/\/.*$/gm, blank);
+}
+
+const JSX_TEXT_RE = />([^<>{}]+)</g;
+
+/** The text between a `>` and the next `<` (JSX text, plus the odd generic's tail). */
+export function jsxTextNodes(source: string): string[] {
+  return [...blankComments(source).matchAll(JSX_TEXT_RE)].map((m) => m[1]);
+}
+
+/**
+ * Glyph characters standing in for icons: anything in the web guard's ranges,
+ * written as a character, an entity or a `\u` escape, in JSX text or any string.
+ * `×` counts only as the whole text of a node (a close button), so "1200×800"
+ * passes; `−` is never flagged (it is the text half of a stepper beside a `+`).
+ * Comments are ignored. `keeps` excuse a glyph on a line carrying its marker.
+ */
+export function findGlyphIcons(source: string, file: string, keeps: GlyphKeep[] = []): Finding[] {
+  const code = blankComments(source);
+  const lines = code.split("\n");
+  const out: Finding[] = [];
+  const excused = (line: string, cp: number) =>
+    keeps.some((k) => line.includes(k.marker) && [...k.glyphs].some((g) => g.codePointAt(0) === cp));
+  const report = (offset: number, tok: string, cp: number) => {
+    const line = lineAt(code, offset);
+    if (!excused(lines[line - 1], cp)) out.push({ file, line, match: tok });
+  };
+  for (const m of code.matchAll(TOKEN_RE)) {
+    const cp = tokenCodePoint(m[0]);
+    if (cp !== undefined && isGlyph(cp)) report(m.index, m[0], cp);
+  }
+  for (const m of code.matchAll(JSX_TEXT_RE)) {
+    const toks = [...m[1].trim().matchAll(TOKEN_RE)].map((t) => t[0]);
+    if (toks.length === 1 && tokenCodePoint(toks[0]) === TIMES) report(m.index + m[0].indexOf(toks[0]), toks[0], TIMES);
+  }
+  return out;
+}
+
+// Deliberate survivors. A keep is a glyph plus a marker on the same line, so
+// reformatting the line cannot silently unprotect it and a stray glyph beside
+// it is still caught.
+export const GLYPH_KEEPS: GlyphKeep[] = [
+  // User-chosen collection emoji are the user's content, not chrome.
+  { marker: "PRESET_ICONS", glyphs: "📚⭐❤🔖🎯💡🌟📖🏆✨" },
+  // Keyboard keys shown in the shortcut help are the keys' own legends.
+  { marker: "keys:", glyphs: "←→⌥" },
+  // A key hint beside a toast action, like the shortcut help.
+  { marker: "data-key-hint", glyphs: "↵" },
+];
+
+export function scanTreeForGlyphIcons(root: string): { findings: Finding[]; files: number; textNodes: number } {
+  const findings: Finding[] = [];
+  let textNodes = 0;
+  const files = collectSourceFiles(root).filter((f) => f.endsWith(".tsx"));
+  for (const file of files) {
+    const source = readFileSync(file, "utf8");
+    const rel = relative(root, file);
+    findings.push(...findGlyphIcons(source, rel, GLYPH_KEEPS));
+    textNodes += jsxTextNodes(source).filter((t) => /[A-Za-z]/.test(t)).length;
+  }
+  return { findings, files: files.length, textNodes };
+}
+
+// ---------------------------------------------------------------------------
 // Animation timing — Tailwind duration classes must come from the cluster the
 // codebase already converged on: 150 / 200 / 300 ms. Arbitrary `duration-[…]`
 // brackets are banned outright.

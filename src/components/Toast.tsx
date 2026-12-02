@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from "react";
 import { OVERLAY_EXIT_MS, presenceAttrs, usePresence } from "../hooks/usePresence";
+import { Icon } from "./Icon";
 
 export type ToastType = "success" | "error" | "info";
 
@@ -245,7 +246,7 @@ function ToastItem({
           className="opacity-60 hover:opacity-100 text-xs ml-1"
           aria-label="Dismiss"
         >
-          &times;
+          <Icon name="x" size={12} />
         </button>
       )}
     </div>

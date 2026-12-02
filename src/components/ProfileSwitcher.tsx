@@ -150,6 +150,7 @@ export default function ProfileSwitcher({ onSwitch }: ProfileSwitcherProps) {
         onClick={() => { loadProfiles(); setOpen(true); }}
         className="text-xs text-ink-muted hover:text-ink transition-colors ml-2"
         title={t("profiles.manageProfiles")}
+        aria-label={t("profiles.manageProfiles")}
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
           <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="1.5" />

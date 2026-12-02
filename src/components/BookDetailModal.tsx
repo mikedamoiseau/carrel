@@ -59,6 +59,7 @@ function ScanButton({ bookId, onScan }: { bookId: string; onScan: (id: string) =
       }}
       className="px-4 py-2 rounded-xl bg-warm-subtle text-ink text-sm font-medium hover:bg-warm-border transition-colors disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
       title={t("detail.scanForMetadata")}
+      aria-label={t("detail.scanForMetadata")}
     >
       {scanning ? (
         <div className="w-4 h-4 border-2 border-ink-muted border-t-transparent rounded-full animate-spin mx-auto" />

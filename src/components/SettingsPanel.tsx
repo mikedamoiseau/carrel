@@ -45,6 +45,7 @@ import KidsModeSettings from "./KidsModeSettings";
 import { useKidsMode } from "../hooks/useKidsMode";
 import { emit } from "@tauri-apps/api/event";
 import { releaseNotes, appVersion as buildVersion } from "virtual:release-notes";
+import { Icon } from "./Icon";
 import {
   loadSavedThemes,
   saveSavedThemes,
@@ -2238,7 +2239,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
                           className="text-[10px] leading-none text-ink-muted hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed"
                           aria-label={`Move ${provider.name} up`}
                         >
-                          ▲
+                          <Icon name="chevron-up" size={12} />
                         </button>
                         <button
                           onClick={async () => {
@@ -2254,7 +2255,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
                           className="text-[10px] leading-none text-ink-muted hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed"
                           aria-label={`Move ${provider.name} down`}
                         >
-                          ▼
+                          <Icon name="chevron-down" size={12} />
                         </button>
                       </div>
                       <input
@@ -2989,7 +2990,9 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
                       {shownMigration.currentFolder}
                     </p>
                   </div>
-                  <div className="flex justify-center text-ink-muted text-xs">↓</div>
+                  <div className="flex justify-center text-ink-muted">
+                    <Icon name="arrow-down" size={14} />
+                  </div>
                   <div>
                     <p className="text-xs text-ink-muted mb-0.5">{t("settings.newFolder")}</p>
                     <p className="text-ink font-mono text-xs break-all bg-warm-subtle rounded-lg px-2.5 py-1.5">

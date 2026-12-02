@@ -9,6 +9,7 @@ import StarRating from "./StarRating";
 import { useToast } from "./Toast";
 import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
 import { withPresence, type PresenceProps } from "./withPresence";
+import { Icon } from "./Icon";
 
 interface BookCompletionModalProps {
   bookId: string;
@@ -111,7 +112,7 @@ function BookCompletionContent({
               </div>
             ) : (
               <div className="w-24 aspect-[2/3] rounded-lg mb-4 bg-warm-border/30 flex items-center justify-center">
-                <span className="text-3xl" aria-hidden="true">📖</span>
+                <Icon name="book" size={32} className="text-ink-muted/30" />
               </div>
             )}
             <h2 className="font-serif text-lg font-semibold text-ink text-center leading-snug">
@@ -149,8 +150,9 @@ function BookCompletionContent({
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-accent text-center font-medium">
-                ✓ {t("celebration.ratingThanks")}
+              <p className="flex items-center justify-center gap-1 text-xs text-accent font-medium">
+                <Icon name="check" size={12} />
+                {t("celebration.ratingThanks")}
               </p>
             )}
           </div>

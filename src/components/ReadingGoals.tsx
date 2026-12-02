@@ -6,6 +6,7 @@ import { secsReadOn, computeDailyGoalProgress, parseDailyGoalMinutes } from "../
 import { friendlyError } from "../lib/errors";
 import { useToast } from "./Toast";
 import ReadingGoalRing from "./ReadingGoalRing";
+import { Icon } from "./Icon";
 
 const DAILY_GOAL_SETTING_KEY = "daily_reading_minutes_goal";
 
@@ -178,8 +179,9 @@ function DailyGoalBar({ dailyReadingYear }: { dailyReadingYear: [string, number]
           {t("stats.dailyGoal.progress", { minutes: progress.minutesRead, goal: progress.goalMinutes })}
         </p>
         {progress.metGoal && (
-          <p className="text-sm mt-1 text-accent font-medium">
-            {t("stats.dailyGoal.met")} <span aria-hidden="true">✨</span>
+          <p className="flex items-center gap-1.5 text-sm mt-1 text-accent font-medium">
+            {t("stats.dailyGoal.met")}
+            <Icon name="sparkles" size={14} />
           </p>
         )}
       </div>

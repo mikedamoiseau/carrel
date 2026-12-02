@@ -9,6 +9,7 @@ import {
   availableCategories,
 } from "../lib/opdsPresets";
 import type { LanguageCode, Category, Preset } from "../types/opdsPreset";
+import { Icon } from "./Icon";
 
 interface OpdsCatalog {
   name: string;
@@ -200,8 +201,9 @@ export default function OpdsPresetPicker({
                       <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">{p.description}</p>
                     </div>
                     {added ? (
-                      <span className="text-[11px] text-ink-muted shrink-0 px-2 py-0.5">
-                        ✓ {t("catalog.presets.added")}
+                      <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted shrink-0 px-2 py-0.5">
+                        <Icon name="check" size={12} />
+                        {t("catalog.presets.added")}
                       </span>
                     ) : adding ? (
                       <span className="text-[11px] text-ink-muted shrink-0 px-2 py-0.5">…</span>

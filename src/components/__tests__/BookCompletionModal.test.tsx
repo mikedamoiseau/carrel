@@ -140,7 +140,7 @@ describe("BookCompletionModal", () => {
       expect.objectContaining({ bookId: "book-1", rating: 4 }),
     );
     expect(addToast).toHaveBeenCalledWith("Rating saved", "success");
-    expect(screen.getByText("✓ Rating saved")).toBeInTheDocument();
+    expect(screen.getByText("Rating saved")).toBeInTheDocument();
   });
 
   it("shows an error toast when saving the rating fails", async () => {

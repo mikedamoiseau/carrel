@@ -23,6 +23,7 @@ import LanguageSwitcher from "./LanguageSwitcher";
 import PrivateModeToggle from "./PrivateModeToggle";
 import OverflowMenu from "./OverflowMenu";
 import ReaderSkeleton from "./ReaderSkeleton";
+import { Icon } from "./Icon";
 import { usePrivateMode } from "../hooks/usePrivateMode";
 import {
   DRAWER_LEFT_CLASS,
@@ -2408,9 +2409,7 @@ export default function ReaderPane({
                 className="p-1 text-ink-muted hover:text-ink transition-colors rounded focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
                 aria-label={t("reader.closeToc")}
               >
-                <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-                  <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
+                <Icon name="x" size={18} />
               </button>
             </div>
 
@@ -2456,9 +2455,7 @@ export default function ReaderPane({
             className="p-1.5 text-ink-muted hover:text-ink transition-colors rounded-lg hover:bg-warm-subtle focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
             aria-label={t("reader.backToLibrary")}
           >
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-              <path d="M12 4l-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <Icon name="chevron-left" size={18} />
           </button>
 
           <button
@@ -2466,9 +2463,7 @@ export default function ReaderPane({
             className="p-1.5 text-ink-muted hover:text-ink transition-colors rounded-lg hover:bg-warm-subtle focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
             aria-label={t("reader.openToc")}
           >
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-              <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Icon name="menu" size={18} />
           </button>
 
           {/* Navigation history — available for all formats */}
@@ -2479,9 +2474,7 @@ export default function ReaderPane({
             aria-label={t("reader.historyBack")}
             title={t("reader.historyBackShortcut")}
           >
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-              <path d="M11 4l-5 6 5 6M6 10h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <Icon name="arrow-left" size={18} />
           </button>
           <button
             onClick={goHistoryForward}
@@ -2490,9 +2483,7 @@ export default function ReaderPane({
             aria-label={t("reader.historyForward")}
             title={t("reader.historyForwardShortcut")}
           >
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-              <path d="M9 4l5 6-5 6M14 10H4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <Icon name="arrow-right" size={18} />
           </button>
 
           <h1 className="flex-1 text-sm text-ink-muted truncate font-medium px-1">
@@ -2507,10 +2498,7 @@ export default function ReaderPane({
               aria-label={t("reader.searchLabel")}
               title={t("reader.searchShortcut")}
             >
-              <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-                <circle cx="9" cy="9" r="5.5" stroke="currentColor" strokeWidth="1.5" />
-                <path d="M13 13l4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
+              <Icon name="search" size={18} />
             </button>
           )}
 
@@ -2520,9 +2508,7 @@ export default function ReaderPane({
             className={`p-1.5 transition-colors rounded-lg focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ${highlightsOpen ? "text-accent bg-accent-light" : "text-ink-muted hover:text-ink hover:bg-warm-subtle"}`}
             aria-label={t("highlights.title")}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-              <path d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <Icon name="pencil" size={18} />
           </button>
 
           {/* Bookmarks button */}
@@ -2532,9 +2518,7 @@ export default function ReaderPane({
             aria-label={t("bookmarks.title")}
             title={t("bookmarks.title")}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M19 21l-7-3.5L5 21V5a2 2 0 012-2h10a2 2 0 012 2z" />
-            </svg>
+            <Icon name="bookmark" size={18} />
           </button>
 
           {/* Book details (info) button */}
@@ -2545,10 +2529,7 @@ export default function ReaderPane({
             aria-label={t("reader.bookInfo")}
             title={t("reader.bookInfo")}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 16v-4M12 8h.01" />
-            </svg>
+            <Icon name="info" size={18} />
           </button>
 
           <div className="w-px h-5 bg-warm-border/60 mx-0.5 shrink-0" aria-hidden="true" />
@@ -2585,10 +2566,7 @@ export default function ReaderPane({
                 aria-label={t("reader.toggleDualPage")}
                 title={t("reader.dualPageSpread")}
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                  <rect x="2" y="4" width="8" height="16" rx="1" stroke="currentColor" strokeWidth="1.5" />
-                  <rect x="14" y="4" width="8" height="16" rx="1" stroke="currentColor" strokeWidth="1.5" />
-                </svg>
+                <Icon name="pages" size={18} />
               </button>
               {dualPage && (
                 <button
@@ -2597,10 +2575,7 @@ export default function ReaderPane({
                   aria-label={t("reader.toggleMangaMode")}
                   title={t("reader.mangaMode")}
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                    <path d="M19 12H5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                    <path d="M10 7l-5 5 5 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+                  <Icon name="arrow-left" size={18} />
                 </button>
               )}
               {!isHtmlBook && (
@@ -2611,11 +2586,7 @@ export default function ReaderPane({
                   title={t("reader.thumbStripTitle")}
                   aria-pressed={thumbStripOpen}
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                    <rect x="3" y="6" width="4" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" />
-                    <rect x="10" y="6" width="4" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" />
-                    <rect x="17" y="6" width="4" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" />
-                  </svg>
+                  <Icon name="thumbnails" size={18} />
                 </button>
               )}
             </div>
@@ -2632,9 +2603,7 @@ export default function ReaderPane({
               aria-label={t("reader.closePane")}
               title={t("reader.closePane")}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
+              <Icon name="x" size={18} />
             </button>
           )}
 
@@ -2648,12 +2617,7 @@ export default function ReaderPane({
               aria-label={t("reader.chooseAnotherBook")}
               title={t("reader.chooseAnotherBook")}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <path d="M4 5h12v14H4z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                <path d="M8 9h4M8 12h4M8 15h2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <circle cx="18" cy="6" r="3" stroke="currentColor" strokeWidth="1.5" fill="none" />
-                <path d="M18 4.5v3M16.5 6h3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
+              <Icon name="book-plus" size={18} />
             </button>
           )}
 
@@ -2666,9 +2630,7 @@ export default function ReaderPane({
               aria-label={t("reader.swapPanes")}
               title={t("reader.swapPanes")}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <path d="M7 8h13l-3-3M17 16H4l3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <Icon name="swap" size={18} />
             </button>
           )}
 
@@ -2685,10 +2647,7 @@ export default function ReaderPane({
                   distinct from the dual-page-spread icon (two book
                   pages side by side) and the thumbnail-strip icon
                   (three vertical bars). */}
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.5" />
-                <path d="M12 5v14" stroke="currentColor" strokeWidth="1.5" />
-              </svg>
+              <Icon name="split-view" size={18} />
             </button>
           )}
 
@@ -2702,10 +2661,7 @@ export default function ReaderPane({
               role="menuitem"
               className={`flex items-center gap-2 px-3 py-2 text-sm transition-colors text-left w-full hover:bg-warm-subtle ${dndMode ? "text-accent" : "text-ink-muted hover:text-ink"}`}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="shrink-0">
-                <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5" />
-                <path d="M12 8v4l2.5 2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <Icon name="clock" size={18} className="shrink-0" />
               {t("reader.focusMode")}
             </button>
             <button
@@ -2734,18 +2690,7 @@ export default function ReaderPane({
             className={`p-1.5 transition-colors rounded-lg focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ${settingsOpen ? "text-accent bg-accent-light" : "text-ink-muted hover:text-ink hover:bg-warm-subtle"}`}
             aria-label={t("reader.openSettings")}
           >
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-              <path
-                d="M10 12.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z"
-                stroke="currentColor"
-                strokeWidth="1.5"
-              />
-              <path
-                d="M16.2 12.3a1.3 1.3 0 00.26 1.43l.05.05a1.58 1.58 0 11-2.23 2.23l-.05-.05a1.3 1.3 0 00-1.43-.26 1.3 1.3 0 00-.79 1.19v.14a1.58 1.58 0 01-3.16 0v-.07a1.3 1.3 0 00-.85-1.19 1.3 1.3 0 00-1.43.26l-.05.05a1.58 1.58 0 11-2.23-2.23l.05-.05a1.3 1.3 0 00.26-1.43 1.3 1.3 0 00-1.19-.79h-.14a1.58 1.58 0 010-3.16h.07a1.3 1.3 0 001.19-.85 1.3 1.3 0 00-.26-1.43l-.05-.05a1.58 1.58 0 112.23-2.23l.05.05a1.3 1.3 0 001.43.26h.06a1.3 1.3 0 00.79-1.19v-.14a1.58 1.58 0 013.16 0v.07a1.3 1.3 0 00.79 1.19 1.3 1.3 0 001.43-.26l.05-.05a1.58 1.58 0 112.23 2.23l-.05.05a1.3 1.3 0 00-.26 1.43v.06a1.3 1.3 0 001.19.79h.14a1.58 1.58 0 010 3.16h-.07a1.3 1.3 0 00-1.19.79z"
-                stroke="currentColor"
-                strokeWidth="1.5"
-              />
-            </svg>
+            <Icon name="cog" size={18} />
           </button>
           )}
         </header>
@@ -2753,10 +2698,7 @@ export default function ReaderPane({
         {/* Book search panel */}
         {searchOpen && (isHtmlBook || bookFormat === "pdf") && (
           <div className="shrink-0 border-b border-warm-border bg-surface px-4 py-2 flex items-center gap-2">
-            <svg width="14" height="14" viewBox="0 0 20 20" fill="none" className="text-ink-muted shrink-0">
-              <circle cx="9" cy="9" r="6" stroke="currentColor" strokeWidth="2" />
-              <path d="M13.5 13.5L17 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Icon name="search" size={14} className="text-ink-muted shrink-0" />
             <input
               ref={searchInputRef}
               type="text"
@@ -2795,10 +2737,10 @@ export default function ReaderPane({
                   {t("reader.matchNav", { current: activeMatchIndex + 1, total: searchResults.length })}
                 </span>
                 <button type="button" onClick={prevMatch} className="p-0.5 text-ink-muted hover:text-ink transition-colors" aria-label={t("reader.prevMatch")} title={t("reader.searchNavHint")}>
-                  <svg width="14" height="14" viewBox="0 0 20 20" fill="none"><path d="M12 15l-5-5 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  <Icon name="chevron-left" size={14} />
                 </button>
                 <button type="button" onClick={nextMatch} className="p-0.5 text-ink-muted hover:text-ink transition-colors" aria-label={t("reader.nextMatch")} title={t("reader.searchNavHint")}>
-                  <svg width="14" height="14" viewBox="0 0 20 20" fill="none"><path d="M8 5l5 5-5 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  <Icon name="chevron-right" size={14} />
                 </button>
               </div>
             )}
@@ -2808,9 +2750,7 @@ export default function ReaderPane({
               className="p-1 text-ink-muted hover:text-ink transition-colors"
               aria-label={t("reader.closeSearch")}
             >
-              <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-                <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
+              <Icon name="x" size={14} />
             </button>
           </div>
         )}
@@ -2954,9 +2894,7 @@ export default function ReaderPane({
                       className="fixed left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 flex items-center justify-center rounded-full bg-surface/90 border border-warm-border shadow-md text-ink-muted hover:text-ink hover:bg-surface transition-all opacity-60 hover:opacity-100 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
                       aria-label={t("reader.previousChapter")}
                     >
-                      <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-                        <path d="M12 4l-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
+                      <Icon name="chevron-left" size={16} />
                     </button>
                   )}
                   {chapterIndex < totalChapters - 1 && (
@@ -2965,9 +2903,7 @@ export default function ReaderPane({
                       className="fixed right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 flex items-center justify-center rounded-full bg-surface/90 border border-warm-border shadow-md text-ink-muted hover:text-ink hover:bg-surface transition-all opacity-60 hover:opacity-100 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
                       aria-label={t("reader.nextChapter")}
                     >
-                      <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-                        <path d="M8 4l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
+                      <Icon name="chevron-right" size={16} />
                     </button>
                   )}
                 </>
@@ -3046,9 +2982,7 @@ export default function ReaderPane({
                     className="w-5 h-5 rounded-full hover:scale-125 transition-transform flex items-center justify-center text-white/60 hover:text-white"
                     aria-label={t("reader.dismiss")}
                   >
-                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
-                      <path d="M12 4L4 12M4 4l8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
+                    <Icon name="x" size={12} />
                   </button>
                 </div>
                 );
@@ -3096,9 +3030,7 @@ export default function ReaderPane({
                         className="shrink-0 w-5 h-5 rounded-full text-ink-muted hover:text-ink hover:bg-warm-subtle flex items-center justify-center"
                         aria-label={t("reader.dismiss")}
                       >
-                        <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
-                          <path d="M12 4L4 12M4 4l8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                        </svg>
+                        <Icon name="x" size={12} />
                       </button>
                     </div>
 
@@ -3208,9 +3140,7 @@ export default function ReaderPane({
                     disabled={chapterIndex <= 0}
                     className="flex items-center gap-1.5 px-4 py-2 text-sm text-ink-muted bg-warm-subtle hover:bg-warm-border rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
                   >
-                    <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-                      <path d="M12 4l-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
+                    <Icon name="chevron-left" size={14} />
                     {t("common.previous")}
                   </button>
                   <span className="text-xs text-ink-muted tabular-nums">
@@ -3222,9 +3152,7 @@ export default function ReaderPane({
                     className="flex items-center gap-1.5 px-4 py-2 text-sm text-ink-muted bg-warm-subtle hover:bg-warm-border rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
                   >
                     {t("common.next")}
-                    <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-                      <path d="M8 4l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
+                    <Icon name="chevron-right" size={14} />
                   </button>
                 </div>
               )}

@@ -20,6 +20,7 @@ import {
   suppressNextOutsideClickClose,
   consumeSuppressOutsideClick,
 } from "../lib/dragState";
+import { Icon } from "./Icon";
 
 // ---- Types ----
 
@@ -1100,8 +1101,9 @@ export default function CollectionsSidebar({
                         <button
                           onClick={() => handleDismissSuggestion(s)}
                           className="text-[11px] py-1 px-2 rounded text-ink-muted/40 hover:text-ink-muted transition-colors"
+                          aria-label={t("reader.dismiss")}
                         >
-                          ✕
+                          <Icon name="x" size={12} />
                         </button>
                       </div>
                     </div>

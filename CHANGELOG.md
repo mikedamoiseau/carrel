@@ -97,9 +97,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   instead of a folder emoji. The desktop app now draws its icons from one
   module too: the book glyph that was pasted into eight files is one icon, and
   the Library toolbar and the book card's hover buttons use a single stroke
-  weight each, where they used to mix two. The cancel-scan button, the select
-  toggle, the book card's scan-for-metadata button and the tag filter's chip
-  remove buttons now have screen-reader names.
+  weight each, where they used to mix two. The reader toolbar is on it too,
+  and so are the emoji and text characters that stood in for icons around the
+  desktop app: the activity log's row badges, the reorder arrows and the
+  folder-move arrow in Settings, the What's new banner and changelog link, the
+  clear-rating, dismiss-suggestion and toast close buttons, and the check marks
+  and sparkles in the preset picker, the book-completion dialog and the
+  reading goals. The cancel-scan button, the select
+  toggle, the book card's scan-for-metadata button, the tag filter's chip
+  remove buttons, the What's new close button, the profile manager button and
+  the book details' scan button now have screen-reader names. The web
+  Collections screen's series rows use the same library icon as the rest of
+  the web UI.
 - **Desktop book cards put the cover first.** The card box is gone: each book
   is now just its cover, a little rounded with a soft warm shadow and a fine
   inner edge, and the title, author and a thin progress line sit on the page

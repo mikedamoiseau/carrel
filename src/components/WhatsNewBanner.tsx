@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Icon } from "./Icon";
 
 interface WhatsNewBannerProps {
   version: string;
@@ -20,9 +21,10 @@ export default function WhatsNewBanner({ version, summary, onClickCta, onDismiss
       <button
         type="button"
         onClick={onClickCta}
-        className="shrink-0 font-medium hover:underline transition-colors"
+        className="shrink-0 inline-flex items-center gap-1 font-medium hover:underline transition-colors"
       >
-        {t("whatsNew.bannerCta")} →
+        {t("whatsNew.bannerCta")}
+        <Icon name="arrow-right" size={14} />
       </button>
       <button
         type="button"

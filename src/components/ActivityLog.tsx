@@ -6,6 +6,7 @@ import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
 import { withPresence, type PresenceProps } from "./withPresence";
 import { friendlyError } from "../lib/errors";
 import { useToast } from "./Toast";
+import { Icon, type IconName } from "./Icon";
 
 interface ActivityEntry {
   id: string;
@@ -37,20 +38,20 @@ const ACTION_LABEL_KEYS: Record<string, string> = {
   book_completed: "activity.bookCompleted",
 };
 
-const ACTION_ICONS: Record<string, string> = {
-  book_imported: "+",
-  book_deleted: "−",
-  book_updated: "✎",
-  book_enriched: "✦",
-  book_scanned: "◈",
-  collection_created: "+",
-  collection_deleted: "−",
-  collection_modified: "✎",
-  library_exported: "↑",
-  library_imported: "↓",
-  backup_completed: "☁",
-  profile_switched: "⇄",
-  book_completed: "✓",
+const ACTION_ICONS: Record<string, IconName> = {
+  book_imported: "plus",
+  book_deleted: "minus",
+  book_updated: "pencil",
+  book_enriched: "sparkles",
+  book_scanned: "document-search",
+  collection_created: "plus",
+  collection_deleted: "minus",
+  collection_modified: "pencil",
+  library_exported: "upload",
+  library_imported: "download",
+  backup_completed: "cloud",
+  profile_switched: "swap",
+  book_completed: "check",
 };
 
 const LIMIT = 50;
@@ -202,7 +203,7 @@ function ActivityLogContent({ onClose, state, onAnimationEnd }: ActivityLogProps
             ) : (
               <ul className="divide-y divide-warm-border">
                 {entries.map((entry) => {
-                  const icon = ACTION_ICONS[entry.action] ?? "·";
+                  const iconName = ACTION_ICONS[entry.action];
                   const labelKey = ACTION_LABEL_KEYS[entry.action];
                   const label = labelKey ? t(labelKey) : entry.action;
                   const timeStr = formatRelativeTime(entry.timestamp);
@@ -217,7 +218,7 @@ function ActivityLogContent({ onClose, state, onAnimationEnd }: ActivityLogProps
                         className="mt-0.5 w-6 h-6 flex items-center justify-center rounded-full bg-warm-subtle text-ink-muted text-xs shrink-0"
                         aria-hidden="true"
                       >
-                        {icon}
+                        {iconName ? <Icon name={iconName} size={12} /> : "·"}
                       </span>
 
                       {/* Content */}

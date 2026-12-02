@@ -871,6 +871,7 @@ body:not(:has(.header))::before {
 .collection-row { background: var(--surface); border-radius: var(--radius); padding: 14px 16px; display: flex; align-items: center; gap: 12px; cursor: pointer; border: 1px solid var(--warm-border); transition: border-color 0.15s; }
 .collection-row:hover { border-color: var(--accent); }
 .collection-icon { font-size: 1.2rem; flex-shrink: 0; }
+.collection-icon-series { display: flex; align-items: center; color: #888; }
 .collection-info { flex: 1; min-width: 0; }
 .collection-name { font-size: 0.9rem; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .collection-type { font-size: 0.7rem; color: var(--ink-muted); margin-top: 2px; }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
-import { Icon, type IconName } from "./Icon";
+import { Icon, ICON_NAMES, type IconName } from "./Icon";
 
 function svgOf(name: IconName, props: Partial<Parameters<typeof Icon>[0]> = {}) {
   const { container } = render(<Icon name={name} {...props} />);
@@ -51,6 +51,19 @@ describe("Icon", () => {
     const path = svgOf("pause").querySelector("path")!;
     expect(path.getAttribute("fill")).toBe("currentColor");
     expect(path.getAttribute("stroke")).toBeNull();
+  });
+
+  it("keeps every glyph well-formed: a path starts with a move and holds only path syntax", () => {
+    expect(ICON_NAMES.length).toBeGreaterThan(30);
+    for (const name of ICON_NAMES) {
+      const paths = [...svgOf(name).querySelectorAll("path")];
+      expect(paths.length, name).toBeGreaterThan(0);
+      for (const path of paths) {
+        const d = path.getAttribute("d") ?? "";
+        expect(d, name).toMatch(/^M[-\d.]/);
+        expect(d, name).toMatch(/^[MmLlHhVvCcSsAaZz\d .,-]+$/);
+      }
+    }
   });
 
   it("rejects an unknown name at compile time", () => {

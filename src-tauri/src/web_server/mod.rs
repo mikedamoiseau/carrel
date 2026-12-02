@@ -5839,6 +5839,33 @@ mod tests {
         assert!(calls >= 30, "found only {calls} icon(...) calls");
     }
 
+    // M6c: the Collections screen's series row draws the library glyph from the
+    // map, in the muted colour a class gives it. A pasted copy of the path (it
+    // used to carry a literal `stroke="#888"`) would drift from `ICON_PATH`.
+    #[test]
+    fn series_row_icon_comes_from_the_map() {
+        const APP_JS: &str = include_str!("static/app.js");
+        const APP_CSS: &str = include_str!("static/app.css");
+        let library_path = "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z";
+        assert_eq!(
+            APP_JS.matches(library_path).count(),
+            1,
+            "the library glyph's path belongs in ICON_PATH only"
+        );
+        assert!(
+            APP_JS.contains(r#"<span class="collection-icon collection-icon-series">${icon("library", 18)}</span>"#),
+            "the series row draws icon(\"library\") inside .collection-icon-series"
+        );
+        assert!(
+            !APP_JS.contains(r##"stroke="#888""##),
+            "no inline svg may paint its own stroke colour"
+        );
+        assert!(
+            css_block(APP_CSS, ".collection-icon-series").is_some_and(|b| b.contains("color:")),
+            ".collection-icon-series carries the muted colour"
+        );
+    }
+
     // M3c: reduced motion keeps the fade but not the movement: popovers and
     // dialogs stop scaling (the scale token goes to 1) and drawers stop sliding.
     #[test]

@@ -4,6 +4,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ReleaseVersion } from "../../vite-plugin-release-notes";
 import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
 import { withPresence, type PresenceProps } from "./withPresence";
+import { Icon } from "./Icon";
 
 interface WhatsNewModalProps {
   release: ReleaseVersion;
@@ -57,6 +58,7 @@ function WhatsNewDialog({ release, onClose, state, onAnimationEnd }: WhatsNewMod
           <button
             type="button"
             onClick={onClose}
+            aria-label={t("common.close")}
             className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-warm-subtle transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
@@ -88,9 +90,10 @@ function WhatsNewDialog({ release, onClose, state, onAnimationEnd }: WhatsNewMod
           <button
             type="button"
             onClick={() => openUrl(CHANGELOG_URL)}
-            className="text-sm text-accent hover:text-accent-hover transition-colors hover:underline"
+            className="inline-flex items-center gap-1 text-sm text-accent hover:text-accent-hover transition-colors hover:underline"
           >
-            {t("whatsNew.modalFullChangelog")} ↗
+            {t("whatsNew.modalFullChangelog")}
+            <Icon name="external-link" size={12} />
           </button>
         </div>
       </div>
