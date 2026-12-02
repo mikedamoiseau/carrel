@@ -210,7 +210,7 @@ test.describe("saved words drawer", () => {
     });
     await page.locator("#hl-popover #hl-define-btn").click();
     await page.locator("#dict-popover #dict-save-btn").click();
-    await expect(page.locator("#dict-popover #dict-save-btn")).toHaveText("Saved ✓");
+    await expect(page.locator("#dict-popover #dict-save-btn")).toHaveText("Saved");
     await page.keyboard.press("Escape"); // dismiss the Define result card
 
     await page.locator("#vocab-btn").click();

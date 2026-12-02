@@ -1255,7 +1255,7 @@
     const container = ensureToastContainer();
     const toast = document.createElement("div");
     toast.className = "toast";
-    toast.innerHTML = `<span>${esc(msg)}</span><button type="button" class="toast-close" aria-label="Dismiss">&times;</button>`;
+    toast.innerHTML = `<span>${esc(msg)}</span><button type="button" class="toast-close" aria-label="Dismiss">${icon("x", 14)}</button>`;
     container.appendChild(toast);
     // Play the CSS exit (.leaving) before detaching. The timeout is the
     // fallback for when no transitionend arrives (reduced motion, a hidden
@@ -1379,7 +1379,7 @@
   function renderViewError(message, onBack) {
     app().innerHTML = `
       <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
+        <button class="back-btn" id="back-btn" aria-label="Back">${icon("arrow-left", 20)}</button>
       </div>
       <div class="error view-error">${esc(message)}</div>`;
     $("#back-btn").addEventListener("click", onBack);
@@ -1412,7 +1412,7 @@
   function bookHeaderHtml(title) {
     return `
       <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
+        <button class="back-btn" id="back-btn" aria-label="Back">${icon("arrow-left", 20)}</button>
         <h1 class="nav-book-title">${esc(title)}</h1>
         ${navIconsHtml("")}
       </div>`;
@@ -2060,7 +2060,7 @@
   function filterDropdownHtml(key, label) {
     return `
       <div class="filter-dropdown">
-        <button class="filter-dropdown-btn" id="${key}-dropdown-btn" aria-haspopup="true" aria-expanded="false">${label} &#9662;</button>
+        <button class="filter-dropdown-btn" id="${key}-dropdown-btn" aria-haspopup="true" aria-expanded="false">${label} ${icon("chevron-down", 12, "icon-inline")}</button>
         <div class="filter-panel" id="${key}-panel" hidden>
           <input type="text" class="filter-panel-search" id="${key}-panel-input" placeholder="Filter ${label.toLowerCase()}..." aria-label="Filter ${label.toLowerCase()}">
           <div class="filter-panel-list" id="${key}-panel-list"></div>
@@ -2145,7 +2145,7 @@
   }
 
   function chipHtml(key, label) {
-    return `<span class="chip">${esc(label)}<button type="button" class="chip-remove" data-remove="${key}" aria-label="Remove ${esc(label)} filter">&times;</button></span>`;
+    return `<span class="chip">${esc(label)}<button type="button" class="chip-remove" data-remove="${key}" aria-label="Remove ${esc(label)} filter">${icon("x", 12)}</button></span>`;
   }
 
   // Renders the removable chips + the dropdown buttons' "active" styling
@@ -2225,7 +2225,7 @@
     // dropdowns only appear when there's something to put in them.
     bar.innerHTML = `
       <button type="button" class="filter-reset" id="filter-reset-btn">All books</button>
-      <button type="button" class="filter-want-toggle" id="filter-want-btn" aria-pressed="false">🔖 Want to read</button>
+      <button type="button" class="filter-want-toggle" id="filter-want-btn" aria-pressed="false">${icon("bookmark", 14, "icon-inline")} Want to read</button>
       ${cachedCollections.length > 0 ? filterDropdownHtml("collection", "Collections") : ""}
       ${cachedSeries.length > 0 ? filterDropdownHtml("series", "Series") : ""}
       <div class="filter-chips" id="filter-chips"></div>`;
@@ -2927,12 +2927,12 @@
     // kept current by save/unsave, so the badge always reflects a real
     // manifest row — never an assumption.
     const offlineBadge = offlineBookIds.has(b.id)
-      ? '<span class="offline-badge" title="Available offline" aria-label="Available offline">⤓</span>'
+      ? `<span class="offline-badge" title="Available offline" aria-label="Available offline">${icon("download", 12)}</span>`
       : "";
     // Read-only indicator (the web card has no toggle — the flag is set on the
     // book detail view). Renders straight from the fetched server value.
     const wantBadge = b.want_to_read
-      ? '<span class="want-badge" title="Want to read" aria-label="Want to read">🔖</span>'
+      ? `<span class="want-badge" title="Want to read" aria-label="Want to read">${icon("bookmark", 12)}</span>`
       : "";
     return `
       <div class="card" data-id="${b.id}" tabindex="0" role="button" aria-label="${esc(`Open ${b.title}`)}">
@@ -3185,7 +3185,7 @@
   // read-only). `aria-pressed` carries the on/off state to assistive tech;
   // the label + CSS reflect it visually.
   function wantToReadBtnLabel(on) {
-    return `🔖 ${on ? "In Want to read" : "Want to read"}`;
+    return `${icon("bookmark", 14, "icon-inline")} ${on ? "In Want to read" : "Want to read"}`;
   }
   function wantToReadBtnHtml(on) {
     return `<button type="button" class="btn-secondary want-to-read-btn" id="want-btn" aria-pressed="${on ? "true" : "false"}">${wantToReadBtnLabel(on)}</button>`;
@@ -3194,8 +3194,8 @@
   function seriesNavHtml(book, nav) {
     if (!book.series) return "";
     if (!nav) return `<p class="detail-series-line">Series: ${esc(book.series)}</p>`;
-    const prevBtn = nav.prevId ? `<button class="btn-secondary" id="series-prev-btn">&larr; Prev</button>` : "";
-    const nextBtn = nav.nextId ? `<button class="btn-secondary" id="series-next-btn">Next &rarr;</button>` : "";
+    const prevBtn = nav.prevId ? `<button class="btn-secondary" id="series-prev-btn">${icon("arrow-left", 14, "icon-inline")} Prev</button>` : "";
+    const nextBtn = nav.nextId ? `<button class="btn-secondary" id="series-next-btn">Next ${icon("arrow-right", 14, "icon-inline")}</button>` : "";
     return `
       <div class="detail-series">
         <a href="#" class="series-link" id="series-link">Series: ${esc(book.series)} (${nav.position}/${nav.total})</a>
@@ -3587,7 +3587,7 @@
         book.want_to_read = next;
         if (wantBtn.isConnected) {
           wantBtn.setAttribute("aria-pressed", next ? "true" : "false");
-          wantBtn.textContent = wantToReadBtnLabel(next);
+          wantBtn.innerHTML = wantToReadBtnLabel(next);
         }
       });
     }
@@ -4544,9 +4544,9 @@
         <div class="typo-row">
           <span class="typo-row-label" id="typo-linespacing-label">Line spacing</span>
           <div class="typo-stepper" role="group" aria-labelledby="typo-linespacing-label">
-            <button type="button" id="typo-linespacing-dec" aria-label="Decrease line spacing">&minus;</button>
+            <button type="button" id="typo-linespacing-dec" aria-label="Decrease line spacing">${icon("minus", 14)}</button>
             <span id="typo-linespacing-val" aria-live="polite"></span>
-            <button type="button" id="typo-linespacing-inc" aria-label="Increase line spacing">+</button>
+            <button type="button" id="typo-linespacing-inc" aria-label="Increase line spacing">${icon("plus", 14)}</button>
           </div>
         </div>
         <div class="typo-row typo-row-col">
@@ -4792,7 +4792,7 @@
     if (!slot) return;
     const ready = readerState && readerState.tocStatus === "ready";
     slot.innerHTML = ready
-      ? `<button id="toc-btn" class="toc-trigger" aria-haspopup="dialog" aria-expanded="false"><span id="page-label"></span><span class="toc-caret" aria-hidden="true">&#9662;</span></button>`
+      ? `<button id="toc-btn" class="toc-trigger" aria-haspopup="dialog" aria-expanded="false"><span id="page-label"></span><span class="toc-caret" aria-hidden="true">${icon("chevron-down", 12)}</span></button>`
       : `<span class="toc-plain"><span id="page-label"></span></span>`;
     if (ready) {
       const btn = $("#toc-btn");
@@ -4811,7 +4811,7 @@
       <div class="drawer" id="toc-panel" role="dialog" aria-label="Table of contents">
         <div class="toc-head">
           <span class="toc-title">Contents</span>
-          <button type="button" id="toc-close" class="toc-close" aria-label="Close contents">&times;</button>
+          <button type="button" id="toc-close" class="toc-close" aria-label="Close contents">${icon("x", 22)}</button>
         </div>
         <ul class="toc-list" id="toc-list"></ul>
       </div>`;
@@ -4902,9 +4902,9 @@
       <div class="drawer" id="bookmark-panel" role="dialog" aria-label="Bookmarks">
         <div class="bookmark-head">
           <span class="bookmark-title">Bookmarks</span>
-          <button id="bookmark-close" class="bookmark-close" aria-label="Close">&times;</button>
+          <button id="bookmark-close" class="bookmark-close" aria-label="Close">${icon("x", 22)}</button>
         </div>
-        <button id="bookmark-add-btn" class="bookmark-add">+ Add bookmark here</button>
+        <button id="bookmark-add-btn" class="bookmark-add">${icon("plus", 14, "icon-inline")} Add bookmark here</button>
         <div class="bookmark-list" id="bookmark-list"></div>
       </div>`;
   }
@@ -4991,8 +4991,8 @@
         return `
       <div class="bookmark-entry" data-id="${esc(bm.id)}" data-index="${esc(idx)}" data-scroll="${esc(scroll)}" tabindex="0" role="button">
         <span class="bookmark-entry-label">${bookmarkLabel(bm)}</span>
-        <button class="bookmark-rename" data-id="${esc(bm.id)}" aria-label="Rename bookmark">&#9998;</button>
-        <button class="bookmark-del" data-id="${esc(bm.id)}" aria-label="Delete bookmark">&times;</button>
+        <button class="bookmark-rename" data-id="${esc(bm.id)}" aria-label="Rename bookmark">${icon("edit-2", 16)}</button>
+        <button class="bookmark-del" data-id="${esc(bm.id)}" aria-label="Delete bookmark">${icon("x", 18)}</button>
       </div>`;
       })
       .join("");
@@ -5261,13 +5261,13 @@
     const tocPanel = mode === "page" ? "" : tocPanelHtml();
     // Bookmark control — present in BOTH reader modes (chapter + page).
     const bookmarkBtn =
-      `<button id="bookmark-btn" aria-label="Bookmarks" aria-haspopup="dialog" aria-expanded="false">&#128278;</button>`;
+      `<button id="bookmark-btn" aria-label="Bookmarks" aria-haspopup="dialog" aria-expanded="false">${icon("bookmark", 18)}</button>`;
     const bookmarkPanel = bookmarkPanelHtml();
     // Highlights control — chapter mode only (page-image formats have no
     // selectable text, spec §5 format gating).
     const hlBtn = mode === "page"
       ? ""
-      : `<button id="hl-btn" aria-label="Highlights" aria-haspopup="dialog" aria-expanded="false">&#128397;</button>`;
+      : `<button id="hl-btn" aria-label="Highlights" aria-haspopup="dialog" aria-expanded="false">${icon("edit-3", 18)}</button>`;
     const hlPanel = mode === "page" ? "" : hlPanelHtml();
     // Saved-words (vocabulary) control — chapter mode only, same format
     // gating as highlights (words can only be captured from selectable
@@ -5276,7 +5276,7 @@
     // (applyVocabButtonVisibility, called below and off ensureDictionaryStatus).
     const vocabBtn = mode === "page"
       ? ""
-      : `<button id="vocab-btn" aria-label="Saved words" aria-haspopup="dialog" aria-expanded="false" hidden>&#128218;</button>`;
+      : `<button id="vocab-btn" aria-label="Saved words" aria-haspopup="dialog" aria-expanded="false" hidden>${icon("vocabulary", 18)}</button>`;
     const vocabPanel = mode === "page" ? "" : vocabPanelHtml();
 
     app().innerHTML = `
@@ -5286,11 +5286,11 @@
         <div class="drawer-backdrop" aria-hidden="true"></div>
         <div class="reader-chrome-bottom">
           <div class="reader-toolbar">
-            <button id="prev-btn">Prev</button>
+            <button id="prev-btn" aria-label="Previous">${icon("chevron-left", 18)}</button>
             ${mode === "page"
               ? `<input type="range" id="page-slider" min="0" max="${count - 1}" value="${index}" aria-label="Page slider"><span id="page-label"></span>`
               : `<span id="toc-slot" class="toc-slot"></span>`}
-            <button id="next-btn">Next</button>
+            <button id="next-btn" aria-label="Next">${icon("chevron-right", 18)}</button>
             ${typoBtn}
             ${fitToggleBtn}
             ${bookmarkBtn}
@@ -5303,7 +5303,7 @@
           ${hlPanel}
           ${vocabPanel}
         </div>
-        <button class="chrome-toggle-fab" id="chrome-toggle-btn" title="Toggle toolbar" aria-label="Toggle toolbar">&#8942;</button>
+        <button class="chrome-toggle-fab" id="chrome-toggle-btn" title="Toggle toolbar" aria-label="Toggle toolbar">${icon("more-vertical", 22)}</button>
       </div>`;
 
     bindBookHeader(() => readerState.handlers.goBack());
@@ -5697,7 +5697,7 @@
         <div class="vocab-head">
           <span class="vocab-title">Saved words</span>
           <a href="#/vocabulary" id="vocab-see-all" class="vocab-see-all">See all</a>
-          <button id="vocab-close" class="vocab-close" aria-label="Close">&times;</button>
+          <button id="vocab-close" class="vocab-close" aria-label="Close">${icon("x", 22)}</button>
         </div>
         <div class="vocab-list" id="vocab-list"></div>
       </div>`;
@@ -5796,7 +5796,7 @@
           <span class="vocab-entry-def">${esc(w.definition)}</span>
           ${meta ? `<span class="vocab-entry-meta">${esc(meta)}</span>` : ""}
         </span>
-        <button class="vocab-entry-delete" data-id="${esc(w.id)}" aria-label="Delete saved word">&times;</button>
+        <button class="vocab-entry-delete" data-id="${esc(w.id)}" aria-label="Delete saved word">${icon("x", 18)}</button>
       </div>`;
       })
       .join("");
@@ -6282,7 +6282,7 @@
     createNoteBtn.id = "hl-create-note-btn";
     createNoteBtn.className = "popover-btn";
     createNoteBtn.setAttribute("aria-label", "Highlight with note");
-    createNoteBtn.textContent = "✎";
+    createNoteBtn.innerHTML = icon("edit-2", 20);
     createNoteBtn.addEventListener("click", async () => {
       const captured = hlCaptured; // frozen before closeHlPopover clears it
       await createHighlightFromCapture(captured, HIGHLIGHT_COLORS[0]); // default yellow
@@ -6313,7 +6313,7 @@
       clearBtn.id = "hl-clear-btn";
       clearBtn.className = "popover-btn";
       clearBtn.setAttribute("aria-label", "Remove overlapping highlights");
-      clearBtn.textContent = "\u{1F5D1}";
+      clearBtn.innerHTML = icon("trash-2", 20);
       clearBtn.addEventListener("click", () => {
         for (const h of overlapped) deleteHighlight(h.id);
         closeHlPopover();
@@ -6329,7 +6329,7 @@
       defineBtn.id = "hl-define-btn";
       defineBtn.className = "popover-btn";
       defineBtn.setAttribute("aria-label", "Define");
-      defineBtn.textContent = "\u{1F4D6}"; // 📖
+      defineBtn.innerHTML = icon("vocabulary", 20);
       defineBtn.addEventListener("click", () => {
         const captured = hlCaptured; // frozen before closeHlPopover clears it
         const rect = captured.rect;
@@ -6463,7 +6463,7 @@
           return;
         }
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        btn.textContent = "Saved ✓";
+        btn.innerHTML = `${icon("check", 14, "icon-inline")} Saved`;
       } catch {
         btn.disabled = false;
         showToast("Could not save");
@@ -6622,7 +6622,7 @@
     noteBtn.id = "hl-note-btn";
     noteBtn.className = "popover-btn";
     noteBtn.setAttribute("aria-label", "Edit note");
-    noteBtn.textContent = "✎";
+    noteBtn.innerHTML = icon("edit-2", 20);
     noteBtn.addEventListener("click", () => {
       // Note editing lives in the drawer: open it on this highlight's row.
       closeHlEditPopover();
@@ -6636,7 +6636,7 @@
     delBtn.id = "hl-delete-btn";
     delBtn.className = "popover-btn";
     delBtn.setAttribute("aria-label", "Delete highlight");
-    delBtn.textContent = "\u{1F5D1}";
+    delBtn.innerHTML = icon("trash-2", 20);
     delBtn.addEventListener("click", () => { deleteHighlight(hlId); closeHlEditPopover(); });
     pop.appendChild(delBtn);
     document.body.appendChild(pop);
@@ -6755,7 +6755,7 @@
       <div class="drawer" id="hl-panel" role="dialog" aria-label="Highlights">
         <div class="hl-head">
           <span class="hl-title">Highlights</span>
-          <button id="hl-close" class="hl-close" aria-label="Close">&times;</button>
+          <button id="hl-close" class="hl-close" aria-label="Close">${icon("x", 22)}</button>
         </div>
         <div class="hl-list" id="hl-list"></div>
       </div>`;
@@ -6811,8 +6811,8 @@
           ${hl.note ? `<span class="hl-entry-note">${esc(hl.note)}</span>` : ""}
           <span class="hl-entry-chapter">${esc(hlChapterLabel(hl))}</span>
         </span>
-        <button class="hl-entry-note-btn" data-id="${esc(hl.id)}" aria-label="Edit note">&#9998;</button>
-        <button class="hl-entry-delete" data-id="${esc(hl.id)}" aria-label="Delete highlight">&times;</button>
+        <button class="hl-entry-note-btn" data-id="${esc(hl.id)}" aria-label="Edit note">${icon("edit-2", 16)}</button>
+        <button class="hl-entry-delete" data-id="${esc(hl.id)}" aria-label="Delete highlight">${icon("x", 18)}</button>
       </div>`;
       })
       .join("");
@@ -7619,7 +7619,7 @@
     resumePromptActive = false;
     app().innerHTML = `
       <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
+        <button class="back-btn" id="back-btn" aria-label="Back">${icon("arrow-left", 20)}</button>
         <h1>Reading Stats</h1>
         <span style="flex:1"></span>
         ${navIconsHtml("stats")}
@@ -7709,7 +7709,7 @@
     resumePromptActive = false;
     app().innerHTML = `
       <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
+        <button class="back-btn" id="back-btn" aria-label="Back">${icon("arrow-left", 20)}</button>
         <h1>Collections</h1>
         <span style="flex:1"></span>
         ${navIconsHtml("collections")}
@@ -7905,7 +7905,7 @@
     resumePromptActive = false;
     app().innerHTML = `
       <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
+        <button class="back-btn" id="back-btn" aria-label="Back">${icon("arrow-left", 20)}</button>
         <h1>Vocabulary</h1>
         <span style="flex:1"></span>
         ${navIconsHtml("vocabulary")}
@@ -8107,7 +8107,7 @@
               <span class="vocab-entry-def">${esc(w.definition)}</span>
               ${meta ? `<span class="vocab-entry-meta">${esc(meta)}</span>` : ""}
             </span>
-            <button class="vocab-entry-delete" data-id="${esc(w.id)}" aria-label="Delete saved word">&times;</button>
+            <button class="vocab-entry-delete" data-id="${esc(w.id)}" aria-label="Delete saved word">${icon("x", 18)}</button>
           </div>`;
         }
         html += '</div>';
@@ -9071,8 +9071,8 @@
           ${p.active ? 'aria-current="true"' : ""}${unreachable ? " disabled" : ""}
           title="${esc(title)}">
           <span class="profile-row-name">${esc(p.name)}</span>
-          ${p.active ? '<span class="profile-row-flag" aria-hidden="true">&#10003;</span>' : ""}
-          ${unreachable ? '<span class="profile-row-flag" aria-hidden="true">&#128274;</span>' : ""}
+          ${p.active ? `<span class="profile-row-flag" aria-hidden="true">${icon("check", 14)}</span>` : ""}
+          ${unreachable ? `<span class="profile-row-flag" aria-hidden="true">${icon("lock", 14)}</span>` : ""}
         </button>`;
       })
       .join("");
@@ -9176,9 +9176,34 @@
     library: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
     // M5: Feather "book-open", distinct from the closed-book `library` glyph.
     vocabulary: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+    // M6a: the rest of the chrome glyphs (close, back, edit, ...) — Feather
+    // paths under their Feather names, drawn by icon(name, size) below. Add new
+    // icons here, never as an emoji or a glyph character in markup (a source
+    // guard in web_server/mod.rs enforces it).
+    "x": '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+    "arrow-left": '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+    "arrow-right": '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+    "chevron-left": '<polyline points="15 18 9 12 15 6"/>',
+    "chevron-right": '<polyline points="9 18 15 12 9 6"/>',
+    "chevron-down": '<polyline points="6 9 12 15 18 9"/>',
+    "bookmark": '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+    "edit-2": '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
+    // Feather has no highlighter; edit-3 (pen over a baseline) is the closest.
+    "edit-3": '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>',
+    "more-vertical": '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>',
+    "download": '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    "plus": '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+    "minus": '<line x1="5" y1="12" x2="19" y2="12"/>',
+    "trash-2": '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/>',
+    "check": '<polyline points="20 6 9 17 4 12"/>',
+    "lock": '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   };
-  const navIconSvg = (size, inner) =>
-    `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+  const navIconSvg = (size, inner, attrs = "") =>
+    `<svg${attrs} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+  // A decorative icon for a button or badge: the button's aria-label (not the
+  // svg) names it. `extra` adds a class, e.g. "icon-inline" beside text.
+  const icon = (name, size = 18, extra = "") =>
+    navIconSvg(size, NAV_ICON_PATH[name], ` class="icon${extra ? " " + extra : ""}" aria-hidden="true" focusable="false"`);
 
   function navIconsHtml(activePage) {
     const folderColor = activePage === "collections" ? "active" : "";

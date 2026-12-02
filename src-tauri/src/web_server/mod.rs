@@ -5395,6 +5395,239 @@ mod tests {
         );
     }
 
+    // M6a: one icon set. Chrome icons in the web UI are Feather SVGs from the
+    // single `NAV_ICON_PATH` map, not emoji or glyph characters (which render
+    // differently on every platform and cannot take `currentColor` strokes).
+    // The banned list is every glyph app.js used as an icon; GLYPH_KEEPS are the
+    // deliberate survivors (typographic `A−`, the "A→Z" sort label and the
+    // shortcut help's arrow keys are text, not icons). Collection emoji and the
+    // star rating are user content / data and are not in the list at all.
+    const GLYPH_ICONS: &[&str] = &[
+        "&times;",
+        "×",
+        "✕",
+        "&larr;",
+        "←",
+        "&rarr;",
+        "→",
+        "&#9998;",
+        "✎",
+        "&#128278;",
+        "🔖",
+        "&#128397;",
+        "🖍",
+        "&#128218;",
+        "📚",
+        "&#8942;",
+        "⋮",
+        "⤓",
+        "&#9662;",
+        "▾",
+        "&minus;",
+        "&#10003;",
+        "✓",
+        "&#128274;",
+        "🔒",
+        r"\u{1F4D6}",
+        "📖",
+        r"\u{1F5D1}",
+        "🗑",
+    ];
+    const GLYPH_KEEPS: &[&str] = &["A&minus;", "A→Z", "Z→A", "<dt>&larr; / &rarr;</dt>"];
+
+    fn glyph_offenders(src: &str) -> Vec<String> {
+        let trailing_comment = regex::Regex::new(r"\s//\s.*$").unwrap();
+        let mut out = Vec::new();
+        for (i, line) in src.lines().enumerate() {
+            if line.trim_start().starts_with("//") {
+                continue;
+            }
+            // A trailing `// comment` is prose, not UI.
+            let mut scrubbed = trailing_comment.replace(line, "").to_string();
+            for keep in GLYPH_KEEPS {
+                scrubbed = scrubbed.replace(keep, "");
+            }
+            for glyph in GLYPH_ICONS {
+                if scrubbed.contains(glyph) {
+                    out.push(format!("line {}: `{glyph}` in `{}`", i + 1, line.trim()));
+                }
+            }
+        }
+        out
+    }
+
+    /// `(attributes, content)` of every `<button ...>...</button>` in a source.
+    fn button_elements(src: &str) -> Vec<(String, String)> {
+        let re = regex::Regex::new(r"(?s)<button\b([^>]*)>(.*?)</button>").unwrap();
+        re.captures_iter(src)
+            .map(|c| (c[1].to_string(), c[2].to_string()))
+            .collect()
+    }
+
+    /// A button whose content is nothing but an svg / icon call.
+    fn is_icon_only(content: &str) -> bool {
+        let svg = regex::Regex::new(r"(?s)<svg\b.*?</svg>").unwrap();
+        let call = regex::Regex::new(r"\$\{\s*(?:icon|navIconSvg|themeIconSvg)\([^}]*\}").unwrap();
+        let no_svg = svg.replace_all(content, "");
+        let rest = call.replace_all(&no_svg, "");
+        !content.trim().is_empty() && rest.trim().is_empty()
+    }
+
+    #[test]
+    fn glyph_scanner_flags_glyph_icons_and_spares_keeps() {
+        // Non-vacuity: the scanner must see a glyph in a button, in a
+        // createElement assignment and in a badge span, and must ignore the
+        // keeps and comments.
+        let fixture = [
+            r#"x = `<button aria-label="Close">&times;</button>`;"#,
+            r#"b.textContent = "✎";"#,
+            r#"'<span class="offline-badge">⤓</span>'"#,
+            r#"<button id="a">A&minus;</button> ${s ? "A→Z" : "Z→A"}"#,
+            "// the old ✕ glyph",
+            "update(); // empty → clear",
+        ]
+        .join("\n");
+        let found = glyph_offenders(&fixture);
+        assert_eq!(found.len(), 3, "{found:?}");
+        assert!(found[0].starts_with("line 1:") && found[1].starts_with("line 2:"));
+        assert!(found[2].starts_with("line 3:"));
+    }
+
+    #[test]
+    fn icon_only_detection_sees_svg_and_icon_calls() {
+        assert!(is_icon_only("\n  ${icon(\"x\", 18)}\n"));
+        assert!(is_icon_only("<svg viewBox=\"0 0 24 24\"></svg>"));
+        assert!(is_icon_only("${navIconSvg(20, NAV_ICON_PATH.stats)}"));
+        assert!(!is_icon_only("${icon(\"bookmark\", 14)} Want to read"));
+        assert!(!is_icon_only("Close"));
+        assert!(!is_icon_only("  "));
+    }
+
+    #[test]
+    fn reader_prev_next_are_icon_buttons() {
+        // The reader toolbar's Prev/Next were text buttons; they are icons now,
+        // so a screen reader hears the aria-label and the toolbar stays narrow.
+        const APP_JS: &str = include_str!("static/app.js");
+        for id in ["prev-btn", "next-btn"] {
+            let (attrs, content) = button_elements(APP_JS)
+                .into_iter()
+                .find(|(a, _)| a.contains(&format!("id=\"{id}\"")))
+                .unwrap_or_else(|| panic!("no #{id} button in app.js"));
+            assert!(
+                is_icon_only(&content),
+                "#{id} must be icon-only, got `{content}`"
+            );
+            assert!(attrs.contains("aria-label="), "#{id} needs an aria-label");
+        }
+    }
+
+    #[test]
+    fn web_ui_chrome_uses_no_glyph_icons() {
+        const APP_JS: &str = include_str!("static/app.js");
+        const INDEX_HTML: &str = include_str!("static/index.html");
+        let mut offenders = glyph_offenders(APP_JS);
+        offenders.extend(glyph_offenders(INDEX_HTML));
+        // A "+" button (add bookmark, line-spacing stepper) is a glyph icon too.
+        let buttons = button_elements(APP_JS);
+        let markup = regex::Regex::new(r"(?s)<[^>]*>|\$\{[^}]*\}").unwrap();
+        for (attrs, content) in &buttons {
+            let text = markup.replace_all(content, "");
+            if text.trim_start().starts_with('+') {
+                offenders.push(format!(
+                    "`+` as button text: `{attrs}` / `{}`",
+                    content.trim()
+                ));
+            }
+        }
+        assert!(
+            offenders.is_empty(),
+            "chrome icons must be Feather SVGs from NAV_ICON_PATH (icon(...)), not glyph \
+             characters:\n{}",
+            offenders.join("\n")
+        );
+        // The scan is not vacuous: it actually found the app's buttons.
+        assert!(buttons.len() > 40, "found only {} buttons", buttons.len());
+    }
+
+    #[test]
+    fn icon_only_buttons_carry_an_aria_label() {
+        const APP_JS: &str = include_str!("static/app.js");
+        let buttons = button_elements(APP_JS);
+        let icon_only: Vec<_> = buttons.iter().filter(|(_, c)| is_icon_only(c)).collect();
+        // Not vacuous: the migration leaves a known number of icon-only buttons
+        // (close, back, delete, rename, reader toolbar, FAB ...).
+        assert!(
+            icon_only.len() >= 18,
+            "found only {} icon-only buttons; is the scanner blind?",
+            icon_only.len()
+        );
+        let unlabelled: Vec<_> = icon_only
+            .iter()
+            .filter(|(attrs, _)| !attrs.contains("aria-label="))
+            .map(|(attrs, c)| format!("<button{attrs}>{}", c.trim()))
+            .collect();
+        assert!(
+            unlabelled.is_empty(),
+            "icon-only buttons need an aria-label: {unlabelled:?}"
+        );
+        // createElement buttons: whoever sets `X.innerHTML = icon(...)` must also
+        // label X.
+        let assign = regex::Regex::new(r"(\w+)\.innerHTML = icon\(").unwrap();
+        let mut created = 0;
+        for cap in assign.captures_iter(APP_JS) {
+            created += 1;
+            let var = &cap[1];
+            assert!(
+                APP_JS.contains(&format!("{var}.setAttribute(\"aria-label\"")),
+                "`{var}` gets an icon but no aria-label"
+            );
+        }
+        assert!(created >= 4, "found only {created} icon-button assignments");
+    }
+
+    #[test]
+    fn every_icon_call_names_a_path_in_the_map() {
+        const APP_JS: &str = include_str!("static/app.js");
+        let start = APP_JS
+            .find("const NAV_ICON_PATH = {")
+            .expect("NAV_ICON_PATH");
+        let end = start + APP_JS[start..].find("\n  };").unwrap();
+        let key = regex::Regex::new(r#"(?m)^    ["']?([\w-]+)["']?: "#).unwrap();
+        let keys: Vec<&str> = key
+            .captures_iter(&APP_JS[start..end])
+            .map(|c| c.get(1).unwrap().as_str())
+            .collect();
+        for needed in [
+            "x",
+            "arrow-left",
+            "chevron-left",
+            "chevron-right",
+            "bookmark",
+            "edit-2",
+            "more-vertical",
+            "download",
+            "chevron-down",
+            "plus",
+            "minus",
+        ] {
+            assert!(
+                keys.contains(&needed),
+                "NAV_ICON_PATH lacks `{needed}`: {keys:?}"
+            );
+        }
+        let call = regex::Regex::new(r#"\bicon\("([\w-]+)""#).unwrap();
+        let mut calls = 0;
+        for cap in call.captures_iter(APP_JS) {
+            calls += 1;
+            assert!(
+                keys.contains(&&cap[1]),
+                "icon(\"{}\") is not in NAV_ICON_PATH",
+                &cap[1]
+            );
+        }
+        assert!(calls >= 30, "found only {calls} icon(...) calls");
+    }
+
     // M3c: reduced motion keeps the fade but not the movement: popovers and
     // dialogs stop scaling (the scale token goes to 1) and drawers stop sliding.
     #[test]

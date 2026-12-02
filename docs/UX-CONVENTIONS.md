@@ -34,6 +34,19 @@ A scanner test enforces this — values like `1.75`, `2.5`, `3` (outside a
 spinner), and `4` (outside a spinner) fail CI. Pick the cluster that matches
 the icon family you're cribbing from; don't introduce a third stroke weight.
 
+### Web UI icons
+
+The embedded web UI (`static/app.js`) draws its chrome icons from one map,
+`NAV_ICON_PATH` (the detail menu's `DETAIL_ICONS`, the theme and Kids glyphs
+predate it), of Feather paths (24 grid, `currentColor`, stroke 2, round
+caps), through `icon(name, size)`. Add a new icon to the map; never put an
+emoji or glyph character (`&times;`, `&larr;`, `🔖`, `⋮`) in markup as an icon.
+Pass `"icon-inline"` as the third argument beside a text label. An icon-only
+`<button>` needs an `aria-label` (the svg is `aria-hidden`), and a click handler
+must read its target with `closest()` since a click can land on the svg. Source
+guards in `web_server/mod.rs` enforce the first two. Not covered: user content
+(collection emoji), the star rating, and typographic labels (`A−`, `A→Z`).
+
 ## Animation timing — 150 / 200 / 300 ms
 
 Tailwind `duration-*` classes must come from the cluster the codebase

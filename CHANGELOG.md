@@ -87,6 +87,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   when it is ready. Tab switches, filters, search, chapter and page turns
   stay instant. Browsers without view transitions, and Reduce motion, keep
   the plain cut.
+- **Web UI uses one icon set.** The close, back, edit, delete, bookmark,
+  highlight, saved-words, toolbar-menu and previous/next buttons, the want-to-read
+  and offline badges, the filter and contents carets, and the profile menu's
+  check and lock marks were emoji and text characters that look different on
+  every phone. They are now the same line icons as the header, and every
+  icon-only button has a screen-reader name. The reader's Prev / Next buttons
+  are arrows.
 - **Desktop book cards put the cover first.** The card box is gone: each book
   is now just its cover, a little rounded with a soft warm shadow and a fine
   inner edge, and the title, author and a thin progress line sit on the page
