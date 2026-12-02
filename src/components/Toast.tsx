@@ -54,6 +54,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const nextId = useRef(0);
   const timers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
   const onTimeouts = useRef<Map<number, () => void>>(new Map());
+  // When each running timer fires (epoch ms), and how much time a paused
+  // toast still had left. Hover pauses a toast; leaving resumes it with only
+  // the remaining time, not a fresh window.
+  const deadlines = useRef<Map<number, number>>(new Map());
+  const remaining = useRef<Map<number, number>>(new Map());
 
   // On unmount, drop any open timers so a deferred undo commit (which calls
   // backend invoke() + a screen refresh) can never fire against a torn-down
@@ -75,22 +80,50 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
       timers.current.delete(id);
     }
+    deadlines.current.delete(id);
+    remaining.current.delete(id);
     const cb = onTimeouts.current.get(id);
     onTimeouts.current.delete(id);
     setToasts((prev) => prev.filter((t) => t.id !== id));
     if (runTimeout && cb) cb();
   }, []);
 
+  const startTimer = useCallback(
+    (id: number, ms: number) => {
+      deadlines.current.set(id, Date.now() + ms);
+      timers.current.set(id, setTimeout(() => finalize(id, true), ms));
+    },
+    [finalize]
+  );
+
   const addToast = useCallback(
     (message: string, type: ToastType = "info", options?: ToastOptions) => {
       const id = nextId.current++;
       if (options?.onTimeout) onTimeouts.current.set(id, options.onTimeout);
       setToasts((prev) => [...prev, { id, message, type, action: options?.action }]);
-      const duration = options?.durationMs ?? TOAST_AUTO_DISMISS_MS;
-      const timer = setTimeout(() => finalize(id, true), duration);
-      timers.current.set(id, timer);
+      startTimer(id, options?.durationMs ?? TOAST_AUTO_DISMISS_MS);
     },
-    [finalize]
+    [startTimer]
+  );
+
+  const pause = useCallback((id: number) => {
+    const timer = timers.current.get(id);
+    const deadline = deadlines.current.get(id);
+    if (timer === undefined || deadline === undefined) return;
+    clearTimeout(timer);
+    timers.current.delete(id);
+    deadlines.current.delete(id);
+    remaining.current.set(id, Math.max(0, deadline - Date.now()));
+  }, []);
+
+  const resume = useCallback(
+    (id: number) => {
+      const left = remaining.current.get(id);
+      if (left === undefined) return;
+      remaining.current.delete(id);
+      startTimer(id, left);
+    },
+    [startTimer]
   );
 
   return (
@@ -99,6 +132,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <ToastContainer
         toasts={toasts}
         onDismiss={(id) => finalize(id, true)}
+        onPause={pause}
+        onResume={resume}
         onAction={(id) => {
           const toast = toasts.find((t) => t.id === id);
           finalize(id, false);
@@ -119,10 +154,14 @@ export function ToastContainer({
   toasts = [],
   onDismiss,
   onAction,
+  onPause,
+  onResume,
 }: {
   toasts?: Toast[];
   onDismiss?: (id: number) => void;
   onAction?: (id: number) => void;
+  onPause?: (id: number) => void;
+  onResume?: (id: number) => void;
 }) {
   return (
     <div
@@ -134,13 +173,8 @@ export function ToastContainer({
         <div
           key={toast.id}
           className={`pointer-events-auto px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium animate-fade-in flex items-center gap-2 max-w-sm ${TYPE_STYLES[toast.type]}`}
-          onMouseEnter={(e) => {
-            // Pause auto-dismiss on hover by clearing parent's timeout
-            e.currentTarget.dataset.paused = "true";
-          }}
-          onMouseLeave={(e) => {
-            delete e.currentTarget.dataset.paused;
-          }}
+          onMouseEnter={() => onPause?.(toast.id)}
+          onMouseLeave={() => onResume?.(toast.id)}
         >
           <span className="flex-1">{toast.message}</span>
           {toast.action && onAction && (

@@ -110,6 +110,33 @@ describe("Toast undo action", () => {
     expect(screen.queryByText("Book removed")).not.toBeInTheDocument();
   });
 
+  it("hovering pauses auto-dismiss and leaving resumes with the remaining time", () => {
+    const onUndo = vi.fn();
+    const onTimeout = vi.fn();
+    render(
+      <ToastProvider>
+        <UndoTrigger onUndo={onUndo} onTimeout={onTimeout} durationMs={5000} />
+      </ToastProvider>
+    );
+
+    act(() => fireEvent.click(screen.getByText("trigger")));
+    act(() => vi.advanceTimersByTime(3000));
+
+    // Hovered: the window must not elapse, however long the pointer stays.
+    act(() => fireEvent.mouseEnter(screen.getByText("Book removed")));
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(screen.getByText("Book removed")).toBeInTheDocument();
+    expect(onTimeout).not.toHaveBeenCalled();
+
+    // Left: only the 2000ms that were still remaining run, not a fresh window.
+    act(() => fireEvent.mouseLeave(screen.getByText("Book removed")));
+    act(() => vi.advanceTimersByTime(1999));
+    expect(screen.getByText("Book removed")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1));
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Book removed")).not.toBeInTheDocument();
+  });
+
   it("manual dismiss commits (runs onTimeout) rather than cancelling", () => {
     const onUndo = vi.fn();
     const onTimeout = vi.fn();

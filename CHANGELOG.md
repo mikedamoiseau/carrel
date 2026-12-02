@@ -5,6 +5,41 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **Desktop library stays smooth under the mouse.** Moving the pointer over
+  the library no longer re-renders the whole screen, and the Continue
+  Reading / Want to Read rows above the grid are no longer rebuilt on every
+  re-render (their covers stopped reloading and their scroll position stops
+  resetting). The drag preview now appears only once a book is actually
+  dragged, not on a plain click.
+- **Desktop toasts pause on hover.** Hovering a toast now holds it open; it
+  finishes its remaining time when the pointer leaves. Before, the pause was
+  never wired up and an Undo toast could expire under the cursor.
+- **Web UI uses its own fonts.** The web UI now renders in DM Sans and reads
+  chapters in Lora, as intended. A font-name mismatch made phones fall back
+  to the system font.
+- **Web UI Kids-mode pills have their border back** (they used colour names
+  that were never defined).
+
+### Changed
+- **Smoother motion on both apps.**
+  - Desktop transitions share one timing curve.
+  - Hover buttons on book covers fade in instead of popping.
+  - Web UI toasts slide in and out.
+  - On phones, tapping a card or button gives a slight press instead of the
+    grey tap box.
+- **Reduce motion is respected more fully on desktop.** With the system
+  setting on, spinners and pulsing placeholders rest instead of flickering,
+  delayed entrances show at once, and comic page turns fade instead of
+  sliding.
+- **Dark mode polish.**
+  - Desktop focus rings no longer draw a white halo.
+  - The web UI's dropdowns, sliders and scrollbars follow the dark theme.
+  - Desktop book cards show their focus ring for keyboard focus only, not on
+    a mouse click.
+- **Web UI book page** reserves space for the cover, so the text below no
+  longer jumps down when the cover loads.
+
 ## [3.3.0] - 2026-11-24
 
 ### Security

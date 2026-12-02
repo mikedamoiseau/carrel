@@ -81,7 +81,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) setInteractive(false);
       }}
-      className={`w-full h-full group text-left rounded-xl bg-surface border overflow-hidden cursor-pointer transition-all duration-200 ease-out shadow-sm hover:shadow-[0_8px_24px_-4px_rgba(44,34,24,0.18)] hover:-translate-y-1 focus:outline-2 focus:outline-accent focus:outline-offset-2 ${
+      className={`w-full h-full group text-left rounded-xl bg-surface border overflow-hidden cursor-pointer transition-all duration-200 ease-out shadow-sm hover:shadow-[0_8px_24px_-4px_rgba(44,34,24,0.18)] hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 ${
         isSelected
           ? "border-accent ring-2 ring-accent ring-offset-2 ring-offset-paper"
           : "border-warm-border"
@@ -192,7 +192,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
         {/* Metadata action buttons — top-left, vertical stack.
             Mounted only while hovered/focused to keep off-hover cards light. */}
         {interactive && !confirming && (
-          <div className="absolute top-2 left-2 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+          <div className="absolute top-2 left-2 flex flex-col gap-1 opacity-0 group-hover:opacity-100 starting:opacity-0 transition-opacity duration-150">
             {onWantToReadChange && (
               <span className="w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 hover:bg-accent [&>button]:text-paper">
                 <WantToReadToggle
@@ -254,7 +254,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
             type="button"
             onClick={handleDeleteClick}
             aria-label={t("bookCard.removeLabel", { title })}
-            className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-red-600 focus:opacity-100 focus:outline-none"
+            className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 starting:opacity-0 transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-red-600 focus:opacity-100 focus:outline-none"
           >
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
               <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -269,7 +269,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
             onClick={(e) => { e.stopPropagation(); onRemoveFromCollection(); }}
             aria-label={t("bookCard.removeFromCollection")}
             title={t("bookCard.removeFromCollection")}
-            className="absolute bottom-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none"
+            className="absolute bottom-2 left-2 opacity-0 group-hover:opacity-100 starting:opacity-0 transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none"
           >
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />

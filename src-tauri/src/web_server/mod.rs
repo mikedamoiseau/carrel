@@ -4836,6 +4836,83 @@ mod tests {
         );
     }
 
+    // A `var(--x)` with no fallback and no `--x:` definition is invalid at
+    // computed-value time, so the whole declaration silently drops — the Kids
+    // pills once drew with no border because `--border`/`--text` were never
+    // defined (the palette calls them `--warm-border`/`--ink`). Nothing renders
+    // an error, so guard the source.
+    #[test]
+    fn app_css_custom_properties_are_all_defined() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const APP_JS: &str = include_str!("static/app.js");
+
+        let used = regex::Regex::new(r"var\(\s*(--[\w-]+)\s*\)").unwrap();
+        let mut undefined: Vec<&str> = used
+            .captures_iter(APP_CSS)
+            .map(|c| c.get(1).unwrap().as_str())
+            // Defined in app.css, or set from app.js (style.setProperty).
+            .filter(|name| {
+                !APP_CSS.contains(&format!("{name}:")) && !APP_JS.contains(&format!("\"{name}\""))
+            })
+            .collect();
+        undefined.sort_unstable();
+        undefined.dedup();
+        assert!(
+            undefined.is_empty(),
+            "app.css uses custom properties that are never defined (and have no \
+             fallback), so those declarations are dropped: {undefined:?}"
+        );
+    }
+
+    // The web UI self-hosts its faces under their fontsource names ("DM Sans
+    // Variable", …). A stack that leads with a bare family name ("DM Sans")
+    // matches no @font-face, so phones silently render the next fallback —
+    // the chrome showed the system font instead of DM Sans. Every stack must
+    // lead with a face app.css actually declares.
+    #[test]
+    fn app_css_font_stacks_lead_with_a_declared_face() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        // Display face the web UI does not ship yet; its stacks deliberately
+        // fall back to Georgia. Remove from this list when it is self-hosted.
+        const NOT_YET_SHIPPED: &[&str] = &["Playfair Display"];
+
+        let face_re =
+            regex::Regex::new(r#"@font-face\s*\{[^}]*?font-family:\s*"([^"]+)""#).unwrap();
+        let mut faces: Vec<&str> = face_re
+            .captures_iter(APP_CSS)
+            .map(|c| c.get(1).unwrap().as_str())
+            .collect();
+        faces.sort_unstable();
+        faces.dedup();
+        assert!(
+            !faces.is_empty(),
+            "app.css must declare its self-hosted faces"
+        );
+
+        let without_faces = face_re.replace_all(APP_CSS, "");
+        let stack_re = regex::Regex::new(r"font-family:\s*([^;}]+)").unwrap();
+        let mut bad: Vec<String> = stack_re
+            .captures_iter(&without_faces)
+            .filter_map(|c| {
+                let lead = c[1]
+                    .split(',')
+                    .next()
+                    .unwrap()
+                    .trim()
+                    .trim_matches(['"', '\'']);
+                (!faces.contains(&lead) && !NOT_YET_SHIPPED.contains(&lead))
+                    .then(|| lead.to_string())
+            })
+            .collect();
+        bad.sort_unstable();
+        bad.dedup();
+        assert!(
+            bad.is_empty(),
+            "app.css font stacks lead with families no @font-face declares, so \
+             they never load: {bad:?} (declared: {faces:?})"
+        );
+    }
+
     // Finding 11: PUBLIC_SHELL_ASSETS is the single source of truth shared by
     // web_ui::routes() and auth::auth_middleware's carve-out — this walks the
     // list end-to-end against a live, PIN-protected server, so a path added

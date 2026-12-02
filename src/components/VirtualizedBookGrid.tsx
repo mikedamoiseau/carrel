@@ -23,6 +23,15 @@ export function chunkRows<T>(items: T[], columns: number): T[][] {
   return rows;
 }
 
+/** Virtuoso renders `components.Header` as a component type, so it must be
+ * stable: an inline arrow would be a new type each render and remount the
+ * whole header (carousels lose their images and scroll position). The header
+ * content travels through Virtuoso's `context` prop instead. */
+function GridHeader({ context }: { context: ReactNode }) {
+  return <>{context}</>;
+}
+const HEADER_COMPONENTS = { Header: GridHeader };
+
 interface VirtualizedBookGridProps<T> {
   items: T[];
   /** Render a single card. `index` is the item's global index in `items`. */
@@ -75,7 +84,8 @@ export default function VirtualizedBookGrid<T>({
     <Virtuoso
       customScrollParent={scrollParent}
       data={rows}
-      components={header ? { Header: () => <>{header}</> } : undefined}
+      context={header}
+      components={header ? HEADER_COMPONENTS : undefined}
       computeItemKey={(_index, row) => row.map(itemKey).join("|")}
       itemContent={(rowIndex, row) => (
         <div style={{ display: "flex", justifyContent: "flex-start", gap: GAP, paddingBottom: GAP }}>

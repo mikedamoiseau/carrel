@@ -131,6 +131,9 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
+  /* Native controls (select, range, scrollbars) follow the palette: the OS
+     scheme by default, the manual choice when data-theme pins one. */
+  color-scheme: light dark;
   --paper:        #faf8f3;
   --surface:      #ffffff;
   --ink:          #2c2218;
@@ -171,6 +174,7 @@
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --paper:        #1a1614;
   --surface:      #231f1b;
   --ink:          #e8e2d9;
@@ -187,6 +191,7 @@
 }
 
 :root[data-theme="light"] {
+  color-scheme: light;
   --paper:        #faf8f3;
   --surface:      #ffffff;
   --ink:          #2c2218;
@@ -209,7 +214,7 @@
 html { overscroll-behavior: none; }
 
 body {
-  font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "DM Sans Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--paper);
   color: var(--ink);
   min-height: 100vh; /* fallback for browsers without dvh */
@@ -365,7 +370,7 @@ body:not(:has(.header))::before {
 .detail { max-width: 700px; margin: 0 auto; padding: var(--gap); padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom)); }
 .detail .meta { display: flex; gap: var(--gap); margin-bottom: var(--gap); }
 .detail .cover { width: 200px; border-radius: var(--radius); flex-shrink: 0; }
-.detail .cover img { width: 100%; border-radius: var(--radius); border: 1px solid var(--warm-border); background: var(--warm-subtle); }
+.detail .cover img { width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--warm-border); background: var(--warm-subtle); }
 .detail .cover .cover-placeholder { border-radius: var(--radius); padding: 20px; }
 .detail .cover .cover-placeholder span { font-size: 1rem; }
 .detail .info { min-width: 0; }
@@ -486,7 +491,7 @@ body:not(:has(.header))::before {
 .reader-stage img.page-img-incoming[hidden] { display: none; }
 
 .reader-chapter .reader-stage { display: block; overflow-y: auto; padding: var(--gap); }
-.reader-chapter .content { max-width: 700px; margin: 0 auto; font-family: "Lora", Georgia, serif; line-height: 1.7; }
+.reader-chapter .content { max-width: 700px; margin: 0 auto; font-family: "Lora Variable", Georgia, serif; line-height: 1.7; }
 .reader-chapter .content img { max-width: 100%; height: auto; }
 
 /* Item 12: page-turn / chapter-turn commit animation — same element (or its
@@ -720,6 +725,13 @@ body:not(:has(.header))::before {
 .toast-container { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 200; display: flex; flex-direction: column; gap: 8px; max-width: calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
 .toast { background: var(--ink); color: var(--paper); padding: 10px 14px; border-radius: var(--radius); display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 24px var(--shadow); font-size: 0.85rem; }
 .toast-close { background: none; border: none; color: inherit; cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 2px; }
+/* Toast enter/exit: rises in on the page-turn ease-out curve, sinks out faster
+   with an ease-in (exits should not linger). `translate` rather than
+   `transform`, so it can never fight a transform-based position. Browsers
+   without @starting-style simply show the toast without the entrance. */
+.toast { transition: opacity 0.2s ease-out, translate 0.26s var(--ease-page-turn); }
+@starting-style { .toast { opacity: 0; translate: 0 8px; } }
+.toast.leaving { opacity: 0; translate: 0 8px; transition-duration: 0.16s; transition-timing-function: ease-in; }
 
 /* ── Stats ────────────────────────────────────── */
 .stats { max-width: 500px; margin: 0 auto; padding: var(--gap); }
@@ -888,6 +900,20 @@ body:not(:has(.header))::before {
    these two rules here changes nothing about the desktop cascade. */
 @media (hover: hover) and (pointer: fine) {
   .card:hover, .shelf-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px -4px var(--shadow); }
+}
+
+/* Touch press feedback: the counterpart of the lift above for devices that
+   can't hover. The pressed object sinks slightly, replacing iOS's grey tap
+   box (suppressed on html). `scale` composes with any transform, so it never
+   disturbs translate-based layout. Hover-capable pointers don't get it, so a
+   desktop click doesn't wobble. */
+html { -webkit-tap-highlight-color: transparent; }
+@media (hover: none) {
+  .card, .shelf-card { transition: scale 0.12s ease-out; }
+  .collection-row { transition: border-color 0.15s, scale 0.12s ease-out; }
+  .btn-primary, .btn-secondary, .back-btn { transition: scale 0.12s ease-out; }
+  .card:active, .shelf-card:active, .collection-row:active { scale: 0.97; }
+  .btn-primary:active, .btn-secondary:active, .back-btn:active { scale: 0.96; }
 }
 
 /* ── 44px minimum tap targets (Item E) ──────────── */
@@ -1203,10 +1229,10 @@ body:not(:has(.header))::before {
 .vocab-review-answers button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Parent-side Kids marking */
-.kids-series-toggle { background: none; border: 1px solid var(--border); border-radius: 14px; padding: 3px 10px; font-size: 0.75rem; color: var(--accent); cursor: pointer; }
+.kids-series-toggle { background: none; border: 1px solid var(--warm-border); border-radius: 14px; padding: 3px 10px; font-size: 0.75rem; color: var(--accent); cursor: pointer; }
 .kids-series-toggle[aria-pressed="true"] { background: var(--accent-light); }
 .kids-mark { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .kids-mark-opts { display: inline-flex; gap: 4px; }
-.kids-mark-opt { background: none; border: 1px solid var(--border); border-radius: 14px; padding: 4px 10px; font-size: 0.8rem; color: var(--text); cursor: pointer; }
+.kids-mark-opt { background: none; border: 1px solid var(--warm-border); border-radius: 14px; padding: 4px 10px; font-size: 0.8rem; color: var(--ink); cursor: pointer; }
 .kids-mark-opt[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .kids-mark-status { font-size: 0.8rem; color: inherit; }

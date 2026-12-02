@@ -1257,7 +1257,15 @@
     toast.className = "toast";
     toast.innerHTML = `<span>${esc(msg)}</span><button type="button" class="toast-close" aria-label="Dismiss">&times;</button>`;
     container.appendChild(toast);
-    const remove = () => toast.remove();
+    // Play the CSS exit (.leaving) before detaching. The timeout is the
+    // fallback for when no transitionend arrives (reduced motion, a hidden
+    // tab, a browser without the transition); remove() twice is a no-op.
+    const remove = () => {
+      if (toast.classList.contains("leaving")) return;
+      toast.classList.add("leaving");
+      toast.addEventListener("transitionend", () => toast.remove(), { once: true });
+      setTimeout(() => toast.remove(), 300);
+    };
     toast.querySelector(".toast-close").onclick = remove;
     setTimeout(remove, 6000);
   }

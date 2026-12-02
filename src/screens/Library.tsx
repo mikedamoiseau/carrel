@@ -59,6 +59,36 @@ interface LibraryProps {
   catalogImportedBookIds?: string[];
 }
 
+/**
+ * Follows the pointer while a book is dragged to a collection. It owns its
+ * mousemove listener (mounted only during a drag) and moves itself through a
+ * ref with a compositor-only transform, so pointer motion re-renders nothing.
+ * Hidden until the first move, so a plain click on a card shows no ghost.
+ */
+function DragGhost({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      const el = ref.current;
+      if (!el) return;
+      el.style.transform = `translate3d(${e.clientX - 40}px, ${e.clientY - 55}px, 0)`;
+      el.style.visibility = "visible";
+    };
+    window.addEventListener("mousemove", onMove);
+    return () => window.removeEventListener("mousemove", onMove);
+  }, []);
+  return (
+    <div
+      ref={ref}
+      data-drag-ghost
+      className="fixed left-0 top-0 z-50 pointer-events-none opacity-75"
+      style={{ visibility: "hidden" }}
+    >
+      {children}
+    </div>
+  );
+}
+
 export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -714,19 +744,14 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
     addToast(t("library.wantToReadFailed"), "error");
   }, [addToast, t]);
 
-  // Drag ghost: track mouse position and drag state
+  // Drag state. The ghost tracks the pointer itself (see DragGhost), so
+  // pointer motion never re-renders the Library.
   const bookDragging = useSyncExternalStore(subscribe, isDragging);
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
     const handleGlobalMouseUp = () => endDrag();
-    const handleMouseMove = (e: MouseEvent) => setMousePos({ x: e.clientX, y: e.clientY });
     window.addEventListener("mouseup", handleGlobalMouseUp);
-    window.addEventListener("mousemove", handleMouseMove);
-    return () => {
-      window.removeEventListener("mouseup", handleGlobalMouseUp);
-      window.removeEventListener("mousemove", handleMouseMove);
-    };
+    return () => window.removeEventListener("mouseup", handleGlobalMouseUp);
   }, []);
 
   // Keyboard shortcuts
@@ -1777,10 +1802,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
 
       {/* Drag ghost thumbnail */}
       {bookDragging && (
-        <div
-          className="fixed z-50 pointer-events-none opacity-75"
-          style={{ left: mousePos.x - 40, top: mousePos.y - 55 }}
-        >
+        <DragGhost>
           {getDraggedCoverSrc() ? (
             <img
               src={getDraggedCoverSrc()!}
@@ -1795,7 +1817,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
               </svg>
             </div>
           )}
-        </div>
+        </DragGhost>
       )}
 
       {/* Collections sidebar */}

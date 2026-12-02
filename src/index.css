@@ -88,9 +88,13 @@
   --color-private-fg:  var(--private-fg);
 
   /* Animation */
+  /* Default for every un-suffixed `transition-*` utility: the house
+     ease-out curve, so state changes settle the same way everywhere. */
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-slide-in-left:  slide-in-left  0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-slide-in-right: slide-in-right 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-fade-in:        fade-in 0.18s ease both;
+  --animate-fade-in:        fade-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-shimmer:        shimmer 1.5s ease-in-out infinite;
   --animate-progress-fill:  progress-fill 0.6s ease-out both;
   --animate-slide-in-up:    slide-in-up 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -288,5 +292,23 @@ html, body, #root {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    /* Without these, delayed entrances still wait out their delay, and
+       infinite loops (spinners, shimmer) restart every 0.01ms and flicker
+       instead of resting. */
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
+  }
+}
+
+/* ── Focus-ring offset ──────────────────────────────────────── */
+/* Tailwind's ring offset defaults to #fff and the variable does not inherit,
+   so every `ring-offset-*` drew a white halo in dark mode. Set it per element
+   to the surface color (still white in light mode). An explicit
+   `ring-offset-<color>` utility still wins: utilities outrank base. */
+
+@layer base {
+  *, ::before, ::after {
+    --tw-ring-offset-color: var(--surface);
   }
 }

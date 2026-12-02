@@ -238,11 +238,15 @@ export default function PageViewer({
     // Offset is half the container width — enough to start fully off-page
     const containerW = containerRef.current?.clientWidth ?? 800;
     const offset = directionRef.current === "right" ? containerW / 2 : -containerW / 2;
+    // The global reduced-motion CSS rule can't reach Web Animations, so check
+    // here: keep the fade as page-change feedback, drop the slide.
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+    const fromX = reduceMotion ? "-50%" : `-50% + ${offset}px`;
     isAnimating.current = true;
     animationRef.current = spreadRef.current.animate([
-      { transform: `translate(calc(-50% + ${offset}px), calc(-50%))`, opacity: 0.3 },
+      { transform: `translate(calc(${fromX}), calc(-50%))`, opacity: 0.3 },
       { transform: `translate(calc(-50%), calc(-50%))`, opacity: 1 },
-    ], { duration: 300, easing: "ease-out" });
+    ], { duration: reduceMotion ? 150 : 300, easing: "ease-out" });
     animationRef.current.onfinish = () => { isAnimating.current = false; };
     animationRef.current.oncancel = () => { isAnimating.current = false; };
   }, [pageAnimation]);
