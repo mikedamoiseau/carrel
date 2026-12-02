@@ -115,6 +115,10 @@ entry from a parent session is never used in Kids mode) and its cover node is
 kept by the final render. Timing tokens `--dur-view-group` (260ms) and
 `--dur-view-root` (120ms) live in `:root` of `app.css`; reduced motion is
 skipped in JS (`canViewTransition`) and in CSS (`::view-transition-group(*)`).
+A navigation the browser already animated itself (iOS Safari's edge swipe,
+Chrome's back gesture) reports `PopStateEvent.hasUAVisualTransition` on the
+popstate that precedes its hashchange; that one navigation renders with a plain
+`route()`, so the motion is not doubled. Browsers without the field never set it.
 The snapshot overlay takes every pointer event for the transition's length
 (`pointer-events: none` on the `::view-transition-*` pseudos does not change
 that in Chromium), so an e2e that clicks at raw coordinates (`page.mouse`)
@@ -123,9 +127,11 @@ right after a route change waits for `:active-view-transition` to clear;
 
 Rules for both:
 
-- **Durations reuse the keyframe tokens** (0.15s for the root fade, 0.26s for
-  groups and the arriving screen), set in the "View transitions" block of
-  `src/index.css`, not Tailwind `duration-*`.
+- **Durations reuse the keyframe tokens** (0.26s for groups and the arriving
+  screen on both UIs; the root fade is 0.15s on the desktop and 0.12s on the
+  web), set in the "View transitions" block of `src/index.css` on the desktop
+  and as `--dur-view-group` / `--dur-view-root` in `app.css` on the web, not
+  Tailwind `duration-*`.
 - **Reduced motion:** `*` in the global `prefers-reduced-motion` block does not
   match `::view-transition-*` pseudo-elements. The block at the end of
   `index.css` drops group movement; the cover morph is skipped in JS

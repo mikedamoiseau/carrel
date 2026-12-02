@@ -1404,10 +1404,12 @@
     return `<div class="skeleton-grid">${html}</div>`;
   }
 
-  // M5b: the header is part of the skeletons, so it does not flash out while a
-  // book loads and back in when it arrives. The title comes from the shell
-  // cache when the library list has shown this book.
-  function skeletonHeaderHtml(title) {
+  // M5b: the header of a book's views (detail, reader) and of their skeletons.
+  // One markup, so the header does not flash out while a book loads and back in
+  // when it arrives: the skeleton's header and the real one cannot drift apart.
+  // The skeleton's title comes from the shell cache when the library list has
+  // shown this book.
+  function bookHeaderHtml(title) {
     return `
       <div class="header">
         <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
@@ -1416,7 +1418,7 @@
       </div>`;
   }
 
-  function bindSkeletonHeader(onBack) {
+  function bindBookHeader(onBack) {
     $("#back-btn").addEventListener("click", onBack);
     bindNavIcons();
   }
@@ -1444,7 +1446,7 @@
             <div class="skeleton-line" style="width:90%;margin-top:16px"></div>
             <div class="skeleton-line" style="width:80%"></div>`;
     if (!entry) {
-      return `${skeletonHeaderHtml("")}
+      return `${bookHeaderHtml("")}
       <div class="detail">
         <div class="meta">
           <div class="cover"><div class="skeleton-cover" style="border-radius:var(--radius)"></div></div>
@@ -1455,7 +1457,7 @@
         </div>
       </div>`;
     }
-    return `${skeletonHeaderHtml(entry.title)}
+    return `${bookHeaderHtml(entry.title)}
       <div class="detail" data-shell-id="${esc(id)}">
         <div class="meta">
           <div class="cover">
@@ -1474,19 +1476,37 @@
   // the cover, which starts on the thumb the grid already decoded and moves to
   // the full cover once that has decoded too (never a blank box in between).
   function bindDetailSkeleton(id) {
-    bindSkeletonHeader(goHome);
-    const img = $(".detail[data-shell-id] .cover img");
+    bindBookHeader(goHome);
+    const slot = $(".detail[data-shell-id] .cover");
+    const img = slot && slot.querySelector("img");
     if (!img) return;
     bindCoverFallback(img);
     const full = new Image();
     full.src = `/api/books/${id}/cover`;
-    full.decode().then(() => { if (img.isConnected) img.src = full.src; }, () => { /* keep the thumb */ });
+    // The slot, not the img, is what survives into the final render, and the
+    // thumb failing (so the img became a placeholder) must not decide the
+    // outcome: the full cover has its own say.
+    full.decode().then(() => {
+      if (!slot.isConnected) return;
+      const current = slot.querySelector("img, .cover-placeholder");
+      if (current && current.tagName === "IMG") {
+        current.src = full.src;
+        return;
+      }
+      const shown = document.createElement("img");
+      shown.src = full.src;
+      shown.alt = "";
+      shown.dataset.coverTitle = current ? current.textContent : "";
+      bindCoverFallback(shown);
+      if (current && unnameForMorph(current)) nameForMorph(shown);
+      if (current) current.replaceWith(shown); else slot.append(shown);
+    }, () => { /* keep the thumb, or the placeholder */ });
   }
 
   function readerSkeletonHtml(id) {
     const entry = shellEntry(id);
     return `<div class="reader-skeleton">
-      <div class="reader-chrome-top">${skeletonHeaderHtml(entry ? entry.title : "")}</div>
+      <div class="reader-chrome-top">${bookHeaderHtml(entry ? entry.title : "")}</div>
       <div class="reader-skeleton-stage"><div class="skeleton-cover"></div></div>
     </div>`;
   }
@@ -1681,9 +1701,14 @@
     morphNamed.add(el);
   }
 
+  // Takes the name off `el`; true when it was one of ours.
+  function unnameForMorph(el) {
+    el.style.viewTransitionName = "";
+    return morphNamed.delete(el);
+  }
+
   function clearMorphNames() {
-    for (const el of morphNamed) el.style.viewTransitionName = "";
-    morphNamed.clear();
+    for (const el of [...morphNamed]) unnameForMorph(el);
     document.documentElement.removeAttribute(COVER_MORPH_ATTR);
   }
 
@@ -1721,7 +1746,7 @@
         // put a second name into the newer transition's capture.
         if (mine !== routeTransitionGen) { route(); return; }
         // The new state must not carry the name on the old cover as well.
-        if (from) { from.style.viewTransitionName = ""; morphNamed.delete(from); }
+        if (from) unnameForMorph(from);
         route();
         if (from) {
           const to = findDetailCover();
@@ -1739,11 +1764,20 @@
     transition.finished.then(finish, finish);
   }
 
+  // A swipe-back (or back button) the browser already animated by itself reports
+  // `hasUAVisualTransition` on its popstate, which fires before the hashchange it
+  // causes. A second fade of ours on top would double the motion, so that one
+  // navigation renders plainly. Browsers without the field never set the flag.
+  let uaTransitioned = false;
+  window.addEventListener("popstate", (e) => { uaTransitioned = !!e.hasUAVisualTransition; });
+
   function onHashChange() {
     const tapped = takePendingMorph();
+    const browserAnimated = uaTransitioned;
+    uaTransitioned = false;
     const leaving = currentView;
     const arriving = viewOfHash(rawHash());
-    if (!canViewTransition() || !TRANSITION_VIEWS.has(leaving) || !arriving || arriving === leaving) {
+    if (browserAnimated || !canViewTransition() || !TRANSITION_VIEWS.has(leaving) || !arriving || arriving === leaving) {
       route();
       return;
     }
@@ -2925,7 +2959,7 @@
       div.className = "cover-placeholder";
       div.innerHTML = `<span>${esc(img.dataset.coverTitle || "")}</span>`;
       // A cover that fails mid-morph must keep flying as its placeholder.
-      if (morphNamed.delete(img)) nameForMorph(div);
+      if (unnameForMorph(img)) nameForMorph(div);
       img.replaceWith(div);
     }, { once: true });
   }
@@ -3365,12 +3399,7 @@
     // browser nothing to land on (and show a blank frame between thumb and full).
     const shell = $(".detail[data-shell-id]");
     const shellCover = shell && shell.dataset.shellId === id ? shell.querySelector(".cover") : null;
-    app().innerHTML = `
-      <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
-        <h1 class="nav-book-title">${esc(book.title)}</h1>
-        ${navIconsHtml("")}
-      </div>
+    app().innerHTML = `${bookHeaderHtml(book.title)}
       <div class="detail">
         <div class="meta">
           <div class="cover">${shellCover ? "" : `
@@ -3396,8 +3425,7 @@
           </div>
         </div>
       </div>`;
-    $("#back-btn").addEventListener("click", goHome);
-    bindNavIcons();
+    bindBookHeader(goHome);
     ensureDictionaryStatus().then(applyVocabNavVisibility);
     if (shellCover) {
       $(".detail .cover").replaceWith(shellCover);
@@ -3626,7 +3654,7 @@
       readerState = null;
       resumePromptActive = false;
       app().innerHTML = readerSkeletonHtml(id);
-      bindSkeletonHeader(() => navigate("#/book/" + id));
+      bindBookHeader(() => navigate("#/book/" + id));
 
       // Finding 1: the book fetch is required to render anything at all —
       // unlike the resume-position check below, its failure (network error,
@@ -5253,13 +5281,7 @@
 
     app().innerHTML = `
       <div class="${rootClass}" id="reader-root">
-        <div class="reader-chrome-top">
-          <div class="header">
-            <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
-            <h1 class="nav-book-title">${esc(book.title)}</h1>
-            ${navIconsHtml("")}
-          </div>
-        </div>
+        <div class="reader-chrome-top">${bookHeaderHtml(book.title)}</div>
         <div class="reader-stage" id="reader-stage" tabindex="-1">${stageInner}</div>
         <div class="drawer-backdrop" aria-hidden="true"></div>
         <div class="reader-chrome-bottom">
@@ -5284,7 +5306,7 @@
         <button class="chrome-toggle-fab" id="chrome-toggle-btn" title="Toggle toolbar" aria-label="Toggle toolbar">&#8942;</button>
       </div>`;
 
-    $("#back-btn").addEventListener("click", () => readerState.handlers.goBack());
+    bindBookHeader(() => readerState.handlers.goBack());
     $("#prev-btn").addEventListener("click", () => readerState.handlers.prev());
     $("#next-btn").addEventListener("click", () => readerState.handlers.next());
     $("#chrome-toggle-btn").addEventListener("click", () => readerState.handlers.toggleChrome());
@@ -5296,7 +5318,6 @@
       // Item 12: a slider jump stays instant — no slide-in.
       gotoReaderIndex(parseInt(e.target.value, 10), { instant: true });
     });
-    bindNavIcons();
     // M5: the nav cluster's Vocabulary icon is gated the same way in every
     // mode (unlike the chapter-mode-only vocab-btn toolbar button below).
     ensureDictionaryStatus().then(applyVocabNavVisibility);

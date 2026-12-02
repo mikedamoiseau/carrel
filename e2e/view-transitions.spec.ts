@@ -24,6 +24,8 @@ type Call = {
   atReady: Named[] | null;
   atFinish: Named[] | null;
   anims: { pseudo: string; duration: number }[];
+  /** `typeof` what the app's update callback returned. */
+  returned: string;
 };
 type Win = Window & { __vt: { calls: Call[] } };
 
@@ -48,10 +50,11 @@ function installProbe() {
         inDetail: !!el.closest(".detail"),
       }));
   proto.startViewTransition = function (this: Document, cb: () => unknown) {
-    const rec: Call = { atCall: named(), inCallback: null, atReady: null, atFinish: null, anims: [] };
+    const rec: Call = { atCall: named(), inCallback: null, atReady: null, atFinish: null, anims: [], returned: "" };
     w.__vt.calls.push(rec);
     const t = orig.call(this, () => {
       const r = cb();
+      rec.returned = typeof r;
       rec.inCallback = named();
       // Tag the cover the new state starts with, so a test can tell that the
       // final render kept this very node instead of replacing it mid-flight.
@@ -84,6 +87,10 @@ function installProbe() {
 function dropViewTransitions() {
   delete (Document.prototype as unknown as Record<string, unknown>).startViewTransition;
 }
+
+// The update callback must hand nothing back: `route()` is async, and a returned
+// promise would hold rendering on the old frame until its fetch settled.
+const expectNoReturn = (all: Call[]) => expect(all.map((c) => c.returned)).toEqual(all.map(() => "undefined"));
 
 const calls = (page: Page) => page.evaluate(() => (window as unknown as Win).__vt.calls);
 const callCount = (page: Page) => page.evaluate(() => (window as unknown as Win).__vt.calls.length);
@@ -161,6 +168,7 @@ test.describe("M5b — the cover flies from the card to the detail", () => {
 
     const all = await calls(page);
     expect(all).toHaveLength(1);
+    expectNoReturn(all);
     const [vt] = all;
     // Old state: only the tapped card's cover image carries the name.
     expect(vt.atCall).toEqual([{ tag: "IMG", name: "book-cover", inCard: true, inShelf: false, inDetail: false }]);
@@ -214,6 +222,7 @@ test.describe("M5b — the cover flies from the card to the detail", () => {
     await page.locator("#back-btn").click();
     await expect(page.locator(".grid .card").first()).toBeVisible();
     await expect.poll(async () => (await calls(page))[1]?.atFinish ?? null).not.toBeNull();
+    expectNoReturn(await calls(page));
     const back = (await calls(page))[1];
     // The library re-renders from a skeleton, so no card exists yet to land on;
     // naming the old detail cover alone would only make it fade in place.
@@ -280,6 +289,37 @@ test.describe("M5b — the detail shell", () => {
     expect(await img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
   });
 
+  test("a thumb that 404s does not leave a placeholder where the full cover loads", async ({ page }) => {
+    await page.addInitScript(installProbe);
+    // Thumbs fail (so every grid card shows a placeholder, and the detail's thumb
+    // fails too); the full cover is fine but arrives only after that, so the
+    // shell has already fallen back to a placeholder when it decodes.
+    let releaseFull: () => void = () => {};
+    const heldFull = new Promise<void>((r) => (releaseFull = r));
+    await page.route(/\/api\/books\/[^/]+\/cover/, async (route) => {
+      if (route.request().url().includes("size=thumb")) return route.fulfill({ status: 404, body: "" });
+      await heldFull;
+      return route.fulfill({ status: 200, contentType: "image/png", body: PNG });
+    });
+    await openHome(page);
+    await expect(page.locator(".grid .card .cover-placeholder").first()).toBeVisible();
+    const id = (await page.locator(".grid .card").first().getAttribute("data-id"))!;
+    await page.locator(".grid .card").first().click();
+    await expect(page.locator(".detail .detail-primary")).toBeVisible();
+    await expect(page.locator(".detail .cover-placeholder")).toHaveCount(1);
+    releaseFull();
+
+    const img = page.locator(".detail .cover img");
+    await expect(img).toHaveAttribute("src", new RegExp(`/api/books/${id}/cover$`));
+    await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+    await expect(page.locator(".detail .cover-placeholder")).toHaveCount(0);
+    // The swapped-in image has the fallback bound, like every other cover.
+    expect(await img.getAttribute("data-cover-title")).not.toBeNull();
+    // And the transition's name is gone once it ends (it can still be on while it runs).
+    await expect.poll(async () => (await calls(page))[0]?.atFinish ?? null).not.toBeNull();
+    expect(await namedNow(page)).toBe(0);
+  });
+
   test("the reader skeleton keeps the header while the book loads", async ({ page }) => {
     await page.addInitScript(installProbe);
     await openHome(page, "/#/library?sort=title");
@@ -325,17 +365,53 @@ test.describe("M5b — which navigations transition", () => {
     await expect(page.locator(".grid .card").first()).toBeVisible();
     await expectCalls(4);
     // a sort change re-renders the library in place
-    await page.locator("#sort-select").selectOption("author");
-    await expect(page).toHaveURL(/sort=author/);
-    await expect(page.locator(".grid .card").first()).toBeVisible();
+    // (by title the first card is Book 001; by date added it is Book 130)
+    await expect(page.locator(".grid .card").first()).toHaveAttribute("data-id", "e2e-book-001");
+    await page.locator("#sort-select").selectOption("date_added");
+    await expect(page.locator(".grid .card").first()).toHaveAttribute("data-id", "e2e-book-130");
     await expectCalls(4);
     // a tab switch is a peer destination, not a deeper one
     await page.locator('.header [data-nav="collections"]').click();
     await expect(page).toHaveURL(/#\/collections/);
-    await expect(page.locator(".header")).toBeVisible();
+    await expect(page.locator(".collections")).toBeVisible(); // only the destination has it
+    await expect(page.locator(".grid")).toHaveCount(0);
     await expectCalls(4);
     expect(await namedNow(page)).toBe(0);
+    expectNoReturn(await calls(page));
   });
+
+  // The browser's own swipe-back already animated the page; a second fade on top
+  // would double it. `PopStateEvent.hasUAVisualTransition` says so, and popstate
+  // fires (synchronously) before the queued hashchange. A synthetic popstate sent
+  // right after the hash is set reproduces that order.
+  for (const uaTransitioned of [true, false]) {
+    test(`a popstate with hasUAVisualTransition ${uaTransitioned} ${uaTransitioned ? "skips" : "keeps"} the transition`, async ({
+      page,
+    }) => {
+      await page.addInitScript(installProbe);
+      await stubCovers(page);
+      await openHome(page);
+      const id = (await page.locator(".grid .card").first().getAttribute("data-id"))!;
+      const title = await page.locator(".grid .card .title").first().innerText();
+      await page.evaluate(
+        ({ id, uaTransitioned }) => {
+          location.hash = `#/book/${id}`;
+          window.dispatchEvent(new PopStateEvent("popstate", { hasUAVisualTransition: uaTransitioned }));
+        },
+        { id, uaTransitioned },
+      );
+      // The destination renders either way.
+      await expect(page.locator(".detail h2")).toHaveText(title);
+      await expect(page.locator(".detail .detail-primary")).toBeVisible();
+      expect(await callCount(page)).toBe(uaTransitioned ? 0 : 1);
+      // The flag is spent by that one navigation: the next one transitions again.
+      if (uaTransitioned) {
+        await page.locator("#back-btn").click();
+        await expect(page.locator(".grid .card").first()).toBeVisible();
+        await expect.poll(() => callCount(page)).toBe(1);
+      }
+    });
+  }
 
   test("reduced motion skips the transition outright", async ({ page }) => {
     await page.addInitScript(installProbe);
@@ -382,11 +458,18 @@ test.describe("M5b — navigation lands, and the library scroll comes back", () 
       await expect.poll(() => page.evaluate((y) => Math.abs(window.scrollY - y), y0), { timeout: 10_000 }).toBeLessThan(3);
 
       // library -> detail -> reader -> back -> back: the same scroll position.
-      const readerCard = page.locator(`.card[data-id="${READER_BOOK_ID}"]`);
-      await readerCard.scrollIntoViewIfNeeded();
-      const y1 = await page.evaluate(() => window.scrollY);
+      // The tap happens in the same task that reads the scroll offset, so the
+      // offset the app saves is exactly the one expected back (a late scroll
+      // settling between a read and a Playwright click would otherwise skew it).
+      const y1 = await page
+        .locator(`.card[data-id="${READER_BOOK_ID}"]`)
+        .evaluate((card) => {
+          card.scrollIntoView({ block: "center" });
+          const y = window.scrollY;
+          (card as HTMLElement).click();
+          return y;
+        });
       expect(y1).toBeGreaterThan(300);
-      await readerCard.click();
       await expect(page.locator(".detail .detail-primary")).toBeVisible();
       await enterReaderFromDetail(page);
       await page.locator("#back-btn").click();
