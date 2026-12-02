@@ -391,6 +391,11 @@ test.describe("Web reader typography — Aa control", () => {
   test("all popover controls meet the 44px minimum tap target", async ({ page }) => {
     await openEpubChapter(page);
     await page.locator("#typo-btn").click();
+    // The panel scales up from 0.97 as it opens; a bounding box taken mid-entrance
+    // is 3% small. Measure the resting size.
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.querySelector("#typo-panel")!).scale))
+      .toBe("1");
     const controls = page.locator("#typo-panel button, #typo-panel [role=radio]");
     const n = await controls.count();
     expect(n).toBeGreaterThan(0);

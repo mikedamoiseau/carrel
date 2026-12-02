@@ -1605,6 +1605,23 @@
     }
   }
 
+  // Play an overlay's CSS exit (`.leaving`) before detaching it — for the
+  // popovers/dialogs app.js creates and removes itself (hidden-toggled panels
+  // animate from CSS alone). The timeout is the fallback for when no
+  // transitionend arrives (reduced motion, a hidden tab, a browser without the
+  // transition); a second call is a no-op. The leaver is made inert and loses
+  // every id, so a replacement opened mid-exit is the only match for
+  // document-level `#id` lookups and can't be shadowed by the dying copy.
+  function dismissOverlay(el) {
+    if (!el || el.classList.contains("leaving")) return;
+    el.classList.add("leaving");
+    el.inert = true;
+    el.removeAttribute("id");
+    el.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+    el.addEventListener("transitionend", (e) => { if (e.target === el) el.remove(); });
+    setTimeout(() => el.remove(), 300);
+  }
+
   function openShortcutsOverlay() {
     if (shortcutsOverlayOpen) return;
     shortcutsOverlayOpen = true;
@@ -1625,14 +1642,13 @@
         <button id="shortcuts-close">Close</button>
       </div>`;
     document.body.appendChild(div);
-    $("#shortcuts-close").addEventListener("click", closeShortcutsOverlay);
+    div.querySelector("#shortcuts-close").addEventListener("click", closeShortcutsOverlay);
     div.addEventListener("click", (e) => { if (e.target === div) closeShortcutsOverlay(); });
   }
 
   function closeShortcutsOverlay() {
     shortcutsOverlayOpen = false;
-    const div = $("#shortcuts-overlay");
-    if (div) div.remove();
+    dismissOverlay($("#shortcuts-overlay"));
   }
 
   // Re-clamp the zoom pan against the new stage size on resize/orientation
@@ -4552,7 +4568,7 @@
 
   function tocPanelHtml() {
     return `
-      <div class="toc-panel" id="toc-panel" role="dialog" aria-label="Table of contents">
+      <div class="toc-panel drawer" id="toc-panel" role="dialog" aria-label="Table of contents">
         <div class="toc-head">
           <span class="toc-title">Contents</span>
           <button type="button" id="toc-close" class="toc-close" aria-label="Close contents">&times;</button>
@@ -4643,7 +4659,7 @@
   // ── Bookmarks (left slide-in drawer, present in both reader modes) ───────
   function bookmarkPanelHtml() {
     return `
-      <div class="bookmark-panel" id="bookmark-panel" role="dialog" aria-label="Bookmarks">
+      <div class="bookmark-panel drawer" id="bookmark-panel" role="dialog" aria-label="Bookmarks">
         <div class="bookmark-head">
           <span class="bookmark-title">Bookmarks</span>
           <button id="bookmark-close" class="bookmark-close" aria-label="Close">&times;</button>
@@ -5033,6 +5049,7 @@
           </div>
         </div>
         <div class="reader-stage" id="reader-stage" tabindex="-1">${stageInner}</div>
+        <div class="drawer-backdrop" aria-hidden="true"></div>
         <div class="reader-chrome-bottom">
           <div class="reader-toolbar">
             <button id="prev-btn">Prev</button>
@@ -5443,7 +5460,7 @@
     // Reachable only through this drawer, which is itself gated on
     // vocabularyAvailable() (the trigger button), so no separate gating.
     return `
-      <div class="vocab-panel" id="vocab-panel" role="dialog" aria-label="Saved words">
+      <div class="vocab-panel drawer" id="vocab-panel" role="dialog" aria-label="Saved words">
         <div class="vocab-head">
           <span class="vocab-title">Saved words</span>
           <a href="#/vocabulary" id="vocab-see-all" class="vocab-see-all">See all</a>
@@ -6110,7 +6127,7 @@
   }
 
   function closeHlPopover() {
-    if (hlPopoverEl) { hlPopoverEl.remove(); hlPopoverEl = null; }
+    if (hlPopoverEl) { dismissOverlay(hlPopoverEl); hlPopoverEl = null; }
     hlCaptured = null;
   }
 
@@ -6122,7 +6139,7 @@
   let defineSeq = 0;
 
   function closeDefinePopover() {
-    if (dictPopoverEl) { dictPopoverEl.remove(); dictPopoverEl = null; }
+    if (dictPopoverEl) { dismissOverlay(dictPopoverEl); dictPopoverEl = null; }
     defineSeq++; // invalidate any in-flight lookup
   }
 
@@ -6388,7 +6405,7 @@
   }
 
   function closeHlEditPopover() {
-    if (hlEditPopoverEl) { hlEditPopoverEl.remove(); hlEditPopoverEl = null; }
+    if (hlEditPopoverEl) { dismissOverlay(hlEditPopoverEl); hlEditPopoverEl = null; }
   }
 
   async function deleteHighlight(hlId) {
@@ -6494,7 +6511,7 @@
   // ── Highlights drawer (spec §4 — cloned from the bookmark panel) ──
   function hlPanelHtml() {
     return `
-      <div class="hl-panel" id="hl-panel" role="dialog" aria-label="Highlights">
+      <div class="hl-panel drawer" id="hl-panel" role="dialog" aria-label="Highlights">
         <div class="hl-head">
           <span class="hl-title">Highlights</span>
           <button id="hl-close" class="hl-close" aria-label="Close">&times;</button>
@@ -8489,8 +8506,7 @@
   }
 
   function closeKidsDialog() {
-    const div = $("#kids-overlay");
-    if (div) div.remove();
+    dismissOverlay($("#kids-overlay"));
   }
 
   // Enter runs the field's action and Esc closes the dialog. Both are

@@ -71,6 +71,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   keystrokes. With Reduce motion on they disappear at once.
 - **Web UI book page** reserves space for the cover while it loads, so the
   text below no longer jumps down by a whole cover's height.
+- **Web UI menus, popovers and drawers now animate in and out.** The Aa text
+  settings, filter dropdowns, the book page's More menu, the profile menu, the
+  highlight and Define popovers, the keyboard shortcuts help and the Kids
+  dialogs fade and settle in and out instead of popping, and the Contents,
+  Bookmarks, Highlights and Saved words drawers share one slide. A dimmed
+  backdrop now sits behind an open drawer, and tapping it closes the drawer.
+  With Reduce motion on, they fade without moving.
 
 ## [3.3.0] - 2026-11-24
 

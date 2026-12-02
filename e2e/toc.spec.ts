@@ -145,8 +145,9 @@ test.describe("web reader TOC — accessibility & dismissal", () => {
     await page.locator("#toc-panel").click({ position: { x: 10, y: 10 } });
     await expect(page.locator("#toc-panel")).toBeVisible();
     // Click well to the right of the ~320px left drawer, so the click lands
-    // outside the panel — that dismisses.
-    await page.locator("#reader-stage").click({ position: { x: 600, y: 300 } });
+    // outside the panel — that dismisses. An open drawer dims the page with a
+    // backdrop that covers the stage, so that is the element under the pointer.
+    await page.locator(".drawer-backdrop").click({ position: { x: 600, y: 300 } });
     await expect(page.locator("#toc-panel")).toBeHidden();
   });
 
@@ -154,7 +155,11 @@ test.describe("web reader TOC — accessibility & dismissal", () => {
     await openEpubReader(page);
     await page.locator("#toc-btn").click();
     await expect(page.locator("#toc-panel")).toBeVisible();
-    await page.locator("#next-btn").click();
+    // Prev/Next sit under the open 320px drawer on any viewport. This used to
+    // click through while the drawer was still sliding in; the drawer now
+    // arrives faster, so deliver the click to the button directly. What is
+    // under test is the panel's keepOpenSel handling, not hit-testing.
+    await page.locator("#next-btn").dispatchEvent("click");
     // Wait for the turn to complete, then assert the panel stayed open and the
     // current-chapter highlight advanced to index 1 (Chapter One + Section 1.1
     // both map to it).
@@ -171,8 +176,9 @@ test.describe("web reader TOC — accessibility & dismissal", () => {
     await page.locator("#toc-btn").click();
     await expect(page.locator("#toc-panel")).toBeVisible();
     await expect(page.locator("#typo-panel")).toBeHidden();
-    // And the reverse.
-    await page.locator("#typo-btn").click();
+    // And the reverse. Aa sits under the open drawer (see the Prev/Next test
+    // above for why this no longer clicks through it), so dispatch the click.
+    await page.locator("#typo-btn").dispatchEvent("click");
     await expect(page.locator("#typo-panel")).toBeVisible();
     await expect(page.locator("#toc-panel")).toBeHidden();
   });

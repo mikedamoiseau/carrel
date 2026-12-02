@@ -153,6 +153,12 @@
      (src/index.css --animate-slide-in-left/right). */
   --ease-page-turn: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-page-turn: 0.22s;
+  /* Overlay exits (M3c): the ease-in counterpart of --ease-page-turn, about
+     0.7x as long as the entrance. --overlay-scale is the size a popover or
+     dialog grows from / shrinks to; reduced motion sets it to 1 so only the
+     fade remains. */
+  --ease-exit: cubic-bezier(0.55, 0, 1, 0.45);
+  --overlay-scale: 0.97;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -537,7 +543,9 @@ body:not(:has(.header))::before {
 .reader-toolbar #page-label { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink-muted); font-size: 0.85rem; }
 .reader-toolbar input[type="range"] { flex: 1; accent-color: var(--accent); }
 
-.chrome-toggle-fab { position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); width: 40px; height: 40px; border-radius: 50%; background: var(--surface); border: 1px solid var(--warm-border); color: var(--ink-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px var(--shadow); z-index: 20; font-size: 1.2rem; }
+/* z-index 42: above the bottom chrome (41), whose toolbar box reaches under the
+   button, so the button stays tappable with or without a drawer open. */
+.chrome-toggle-fab { position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); width: 40px; height: 40px; border-radius: 50%; background: var(--surface); border: 1px solid var(--warm-border); color: var(--ink-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px var(--shadow); z-index: 42; font-size: 1.2rem; }
 .chrome-toggle-fab:hover { color: var(--accent); border-color: var(--accent); }
 
 /* Aa typography popover (web reader typography controls). Anchored above the
@@ -563,7 +571,7 @@ body:not(:has(.header))::before {
 /* The author display:flex above outranks the UA [hidden]{display:none};
    restore it explicitly (same precedent as .detail-menu[hidden]). */
 .typo-panel[hidden] { display: none; }
-.reader-chrome-bottom { position: relative; }
+.reader-chrome-bottom { position: relative; z-index: 41; } /* above .drawer-backdrop (39): the toolbar stays clickable with a drawer open */
 .typo-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .typo-row-col { flex-direction: column; align-items: stretch; gap: 8px; }
 .typo-row-label { font-size: 0.85rem; font-weight: 600; color: var(--ink-muted); }
@@ -608,18 +616,44 @@ body:not(:has(.header))::before {
   display: inline-flex; align-items: center;
   min-height: 44px; padding: 6px 12px; color: var(--ink); white-space: nowrap;
 }
-.toc-panel {
+/* ── Side drawers ─────────────────────────────── */
+/* Contents, Bookmarks, Highlights and Saved words are one component: each panel
+   keeps its own class (JS and the e2e specs select on it) and adds `.drawer`.
+   `.open` toggles the slide. The transition sits on the DESTINATION state so
+   each direction gets its own curve: 280ms ease-out-quint in, 180ms ease-in
+   out. `visibility` is transitioned too, so the closed drawer stays rendered
+   (and therefore visible) for the whole exit and is then taken out of the
+   tab order and hit-testing. `translate`, not `transform`. */
+.drawer {
   position: fixed; top: 0; left: 0; height: 100%;
   width: min(320px, 85vw);
   display: flex; flex-direction: column;
   background: var(--surface); border-right: 1px solid var(--warm-border);
   box-shadow: 2px 0 16px var(--shadow);
-  transform: translateX(-100%); visibility: hidden;
-  transition: transform 0.2s ease, visibility 0.2s;
+  translate: -100% 0; visibility: hidden;
+  transition: translate 0.18s var(--ease-exit), visibility 0.18s;
   z-index: 40;
 }
-.toc-panel.open { transform: translateX(0); visibility: visible; }
-@media (prefers-reduced-motion: reduce) { .toc-panel { transition: none; } }
+.drawer.open {
+  translate: 0 0; visibility: visible;
+  transition: translate 0.28s var(--ease-page-turn), visibility 0.28s;
+}
+/* Dim layer behind an open drawer; a tap on it closes the drawer (the reader's
+   root click handler does the closing). It lives in #reader-root, below the
+   bottom chrome (which is raised above it, see .reader-chrome-bottom), so the
+   toolbar stays usable. Inert unless a drawer is open: pointer-events is off
+   in the closed state, so it never swallows a click then, and while a drawer
+   is leaving, taps already pass through. */
+.drawer-backdrop {
+  position: fixed; inset: 0; z-index: 39;
+  background: rgba(0, 0, 0, 0.32);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 0.18s var(--ease-exit), visibility 0.18s;
+}
+#reader-root:has(.drawer.open) .drawer-backdrop {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  transition-duration: 0.28s; transition-timing-function: var(--ease-page-turn);
+}
 .toc-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 12px 16px; font-weight: 600; border-bottom: 1px solid var(--warm-border);
@@ -640,18 +674,6 @@ body:not(:has(.header))::before {
 /* ── Bookmarks drawer ──────────────────────────── */
 /* id beats `.reader-toolbar button` so the emoji trigger sizes consistently. */
 .reader-toolbar #bookmark-btn { font-size: 1rem; line-height: 1; }
-.bookmark-panel {
-  position: fixed; top: 0; left: 0; height: 100%;
-  width: min(320px, 85vw);
-  display: flex; flex-direction: column;
-  background: var(--surface); border-right: 1px solid var(--warm-border);
-  box-shadow: 2px 0 16px var(--shadow);
-  transform: translateX(-100%); visibility: hidden;
-  transition: transform 0.2s ease, visibility 0.2s;
-  z-index: 40;
-}
-.bookmark-panel.open { transform: translateX(0); visibility: visible; }
-@media (prefers-reduced-motion: reduce) { .bookmark-panel { transition: none; } }
 .bookmark-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 12px 16px; font-weight: 600; border-bottom: 1px solid var(--warm-border);
@@ -993,6 +1015,67 @@ body:not(:has(.header))::before {
   .detail-menu { left: 50%; right: auto; transform: translateX(-50%); width: min(300px, calc(100vw - 24px)); max-width: none; }
 }
 
+/* ── Overlay motion (M3c) ───────────────────────── */
+/* Popovers, menus and dialogs fade and scale in from the edge they hang from
+   and out again a little faster (ease-in, ~0.7x). Only `opacity` and the
+   individual `scale` / `translate` properties animate, never `transform`:
+   several of these are centred with `transform: translateX(-50%)`, which an
+   animated `transform` would fight. Browsers without @starting-style or
+   `allow-discrete` just skip the animation. Reduced motion zeroes
+   --overlay-scale (below), which leaves the fade.
+
+   Toggled with `hidden`: the closed state (`[hidden]`) carries the exit timing
+   and `display: none`, and `display ... allow-discrete` holds it back until the
+   exit has played. The `.x[hidden] { display: none }` rules stay where each
+   panel is defined (an author `display:flex` beats the UA rule); this adds the
+   closed-state opacity/scale next to them. pointer-events is off while
+   leaving, so a closing menu can't be clicked. */
+.typo-panel, .filter-panel, .detail-menu, .profile-panel {
+  opacity: 1; scale: 1;
+  transition: opacity 0.18s var(--ease-page-turn), scale 0.18s var(--ease-page-turn), display 0.18s allow-discrete;
+}
+.typo-panel[hidden], .filter-panel[hidden], .detail-menu[hidden], .profile-panel[hidden] {
+  display: none; opacity: 0; scale: var(--overlay-scale); pointer-events: none;
+  transition-duration: 0.13s; transition-timing-function: var(--ease-exit);
+}
+@starting-style {
+  .typo-panel, .filter-panel, .detail-menu, .profile-panel { opacity: 0; scale: var(--overlay-scale); }
+}
+/* Grow from the corner the panel hangs from. */
+.typo-panel { transform-origin: bottom right; }
+.filter-panel { transform-origin: top left; }
+.detail-menu, .profile-panel { transform-origin: top right; }
+@media (max-width: 600px) {
+  .filter-panel, .detail-menu { transform-origin: top center; }
+}
+
+/* Created and removed by JS: fixed popovers (selection / edit / Define) and the
+   two centred overlays. app.js's dismissOverlay() adds `.leaving` and removes
+   the node once the exit has played. */
+#hl-popover, #hl-edit-popover, #dict-popover {
+  transform-origin: top center;
+  transition: opacity 0.18s var(--ease-page-turn), scale 0.18s var(--ease-page-turn);
+}
+.shortcuts-overlay, .kids-overlay { transition: opacity 0.22s var(--ease-page-turn); }
+.shortcuts-panel, .kids-dialog { transition: scale 0.22s var(--ease-page-turn); }
+@starting-style {
+  #hl-popover, #hl-edit-popover, #dict-popover { opacity: 0; scale: var(--overlay-scale); }
+  .shortcuts-overlay, .kids-overlay { opacity: 0; }
+  .shortcuts-panel, .kids-dialog { scale: var(--overlay-scale); }
+}
+#hl-popover.leaving, #hl-edit-popover.leaving, #dict-popover.leaving {
+  opacity: 0; scale: var(--overlay-scale); pointer-events: none;
+  transition-duration: 0.13s; transition-timing-function: var(--ease-exit);
+}
+.shortcuts-overlay.leaving, .kids-overlay.leaving {
+  opacity: 0; pointer-events: none;
+  transition-duration: 0.15s; transition-timing-function: var(--ease-exit);
+}
+.shortcuts-overlay.leaving .shortcuts-panel, .kids-overlay.leaving .kids-dialog {
+  scale: var(--overlay-scale);
+  transition-duration: 0.15s; transition-timing-function: var(--ease-exit);
+}
+
 /* ── Reduced Motion (Item 10) ───────────────────── */
 /* Mirrors the desktop app's block in src/index.css — disables the skeleton
    shimmer and every hover/transition animation in this file. */
@@ -1000,6 +1083,20 @@ body:not(:has(.header))::before {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+  /* Overlays (M3c): keep the opacity fade, drop the movement. Popovers and
+     dialogs stop scaling; drawers stop sliding and fade instead. The fade is
+     the one transition exempted from the 0.01ms rule above (the longer
+     selector wins between two !important declarations); `visibility` /
+     `display` follow it, so nothing is left stuck shown or stuck hidden. */
+  :root { --overlay-scale: 1; }
+  .drawer { translate: none; opacity: 0; }
+  .drawer.open { opacity: 1; }
+  .drawer, .drawer.open { transition-property: opacity, visibility; }
+  .drawer, .drawer-backdrop,
+  .typo-panel, .filter-panel, .detail-menu, .profile-panel,
+  #hl-popover, #hl-edit-popover, #dict-popover, .shortcuts-overlay, .kids-overlay {
+    transition-duration: 0.12s !important;
   }
   /* Finding 10: an animation-duration of 0.01ms with `infinite` still keeps
      restarting forever — just very fast flickering, not actually stopped.
@@ -1061,20 +1158,8 @@ body:not(:has(.header))::before {
 }
 .dict-save-btn:disabled { opacity: 0.6; cursor: default; }
 
-/* Highlights drawer (cloned from the bookmark drawer). */
+/* Highlights drawer (shares the .drawer rule set above). */
 .reader-toolbar #hl-btn { font-size: 1rem; line-height: 1; }
-.hl-panel {
-  position: fixed; top: 0; left: 0; height: 100%;
-  width: min(320px, 85vw);
-  display: flex; flex-direction: column;
-  background: var(--surface); border-right: 1px solid var(--warm-border);
-  box-shadow: 2px 0 16px var(--shadow);
-  transform: translateX(-100%); visibility: hidden;
-  transition: transform 0.2s ease, visibility 0.2s;
-  z-index: 40;
-}
-.hl-panel.open { transform: translateX(0); visibility: visible; }
-@media (prefers-reduced-motion: reduce) { .hl-panel { transition: none; } }
 .hl-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 12px 16px; font-weight: 600; border-bottom: 1px solid var(--warm-border);
@@ -1127,20 +1212,8 @@ body:not(:has(.header))::before {
   border: none; border-radius: var(--radius); cursor: pointer; font-weight: 600;
 }
 
-/* Saved-words (vocabulary) drawer (M4, cloned from the highlights drawer). */
+/* Saved-words (vocabulary) drawer (M4, shares the .drawer rule set above). */
 .reader-toolbar #vocab-btn { font-size: 1rem; line-height: 1; }
-.vocab-panel {
-  position: fixed; top: 0; left: 0; height: 100%;
-  width: min(320px, 85vw);
-  display: flex; flex-direction: column;
-  background: var(--surface); border-right: 1px solid var(--warm-border);
-  box-shadow: 2px 0 16px var(--shadow);
-  transform: translateX(-100%); visibility: hidden;
-  transition: transform 0.2s ease, visibility 0.2s;
-  z-index: 40;
-}
-.vocab-panel.open { transform: translateX(0); visibility: visible; }
-@media (prefers-reduced-motion: reduce) { .vocab-panel { transition: none; } }
 .vocab-head {
   display: flex; align-items: center; gap: 8px;
   padding: 12px 16px; font-weight: 600; border-bottom: 1px solid var(--warm-border);

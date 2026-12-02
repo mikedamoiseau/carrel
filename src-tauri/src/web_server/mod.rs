@@ -4934,6 +4934,181 @@ mod tests {
         );
     }
 
+    // M3c: the four reader drawers (Contents, Bookmarks, Highlights, Saved
+    // words) were four copy-pasted rule sets. They are one `.drawer` component
+    // now; a panel keeps its own class for JS/e2e selection and adds `.drawer`.
+    // A per-panel block that re-declares position/transition would silently
+    // fork the slide again, so the panels must have no rule of their own for
+    // those, and every panel's markup must carry the shared class.
+    #[test]
+    fn reader_drawers_share_one_rule_set() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const APP_JS: &str = include_str!("static/app.js");
+
+        let drawer = css_block(APP_CSS, ".drawer {").expect("app.css must define `.drawer`");
+        for decl in [
+            "position: fixed",
+            "translate:",
+            "transition:",
+            "visibility:",
+        ] {
+            assert!(drawer.contains(decl), "`.drawer` must declare `{decl}`");
+        }
+        let open =
+            css_block(APP_CSS, ".drawer.open {").expect("app.css must define `.drawer.open`");
+        assert!(
+            open.contains("transition:") && open.contains("visibility: visible"),
+            "`.drawer.open` carries the entrance timing (destination-state transition)"
+        );
+
+        for panel in ["toc-panel", "bookmark-panel", "hl-panel", "vocab-panel"] {
+            for header in [format!(".{panel} {{"), format!(".{panel}.open {{")] {
+                assert!(
+                    css_block(APP_CSS, &header).is_none(),
+                    "`{header}` is a per-panel copy of the shared `.drawer` rules; delete it"
+                );
+            }
+            assert!(
+                APP_JS.contains(&format!(r#"<div class="{panel} drawer" id="{panel}""#)),
+                "the {panel} markup must carry the shared `drawer` class"
+            );
+        }
+    }
+
+    // M3c: overlays animate `translate` / `scale` / `opacity`, never `transform`
+    // (several are centred with `transform: translateX(-50%)`, and animating
+    // `transform` would fight it). Scoped to the overlay-motion sections so the
+    // page-turn and drag code, which legitimately animate transform, is not caught.
+    #[test]
+    fn overlay_motion_never_animates_transform() {
+        const APP_CSS: &str = include_str!("static/app.css");
+
+        let motion_start = APP_CSS
+            .find("Overlay motion (M3c)")
+            .expect("app.css must have its overlay-motion section");
+        let motion_end = APP_CSS[motion_start..]
+            .find("Reduced Motion (Item 10)")
+            .map(|i| i + motion_start)
+            .expect("overlay-motion section must precede the reduced-motion block");
+        let drawer_start = APP_CSS
+            .find("Side drawers")
+            .expect("app.css must have its drawer section");
+        let drawer_end = APP_CSS[drawer_start..]
+            .find(".toc-head {")
+            .map(|i| i + drawer_start)
+            .unwrap();
+
+        for (name, section) in [
+            ("overlay motion", &APP_CSS[motion_start..motion_end]),
+            ("drawers", &APP_CSS[drawer_start..drawer_end]),
+        ] {
+            for line in section.lines().filter(|l| l.contains("transition")) {
+                assert!(
+                    !line.contains("transform"),
+                    "{name}: a transition must animate translate/scale, not transform: {line}"
+                );
+            }
+        }
+    }
+
+    // M3c: panels toggled with `hidden` exit through CSS alone. `display` has to
+    // be a discrete transition for the exit to play before it flips to none, and
+    // the closed state has to fade and shrink. The `[hidden] { display: none }`
+    // overrides at each panel's definition stay (an author `display: flex` beats
+    // the UA rule), so those must still be there too.
+    #[test]
+    fn hidden_toggled_overlays_exit_before_display_flips() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const PANELS: [&str; 4] = [
+            ".typo-panel",
+            ".filter-panel",
+            ".detail-menu",
+            ".profile-panel",
+        ];
+
+        let open = css_block(
+            APP_CSS,
+            ".typo-panel, .filter-panel, .detail-menu, .profile-panel {",
+        )
+        .expect("the hidden-toggled overlays must share one motion rule");
+        assert!(
+            open.contains("display 0.18s allow-discrete"),
+            "display must transition discretely so the exit plays before display:none"
+        );
+        let closed = css_block(
+            APP_CSS,
+            ".typo-panel[hidden], .filter-panel[hidden], .detail-menu[hidden], .profile-panel[hidden] {",
+        )
+        .expect("the closed state of every hidden-toggled overlay must be styled together");
+        for decl in [
+            "display: none",
+            "opacity: 0",
+            "scale: var(--overlay-scale)",
+            "pointer-events: none",
+        ] {
+            assert!(
+                closed.contains(decl),
+                "closed overlays must declare `{decl}`"
+            );
+        }
+        let starting = css_block(APP_CSS, "@starting-style {\n  .typo-panel")
+            .expect("the hidden-toggled overlays need an @starting-style entrance");
+        assert!(starting.contains("opacity: 0"));
+        for panel in PANELS {
+            let own = format!("{panel}[hidden] {{ display: none; }}");
+            let standalone = APP_CSS.contains(&own);
+            // .filter-panel never set an author display, so it had no override
+            // before; the grouped rule above now gives it one.
+            assert!(
+                standalone || panel == ".filter-panel",
+                "{panel} lost its `[hidden] {{ display: none }}` override"
+            );
+        }
+    }
+
+    // M3c: JS-created overlays must leave through dismissOverlay() (which plays
+    // the CSS exit), not a bare `.remove()` that pops them off instantly.
+    #[test]
+    fn js_created_overlays_leave_through_dismiss_overlay() {
+        const APP_JS: &str = include_str!("static/app.js");
+        for bare in [
+            "hlPopoverEl.remove()",
+            "hlEditPopoverEl.remove()",
+            "dictPopoverEl.remove()",
+            r##"$("#shortcuts-overlay").remove()"##,
+            r##"$("#kids-overlay").remove()"##,
+        ] {
+            assert!(
+                !APP_JS.contains(bare),
+                "`{bare}` removes an overlay without its exit animation; use dismissOverlay()"
+            );
+        }
+        assert!(APP_JS.contains("function dismissOverlay("));
+    }
+
+    // M3c: reduced motion keeps the fade but not the movement: popovers and
+    // dialogs stop scaling (the scale token goes to 1) and drawers stop sliding.
+    #[test]
+    fn reduced_motion_drops_overlay_movement() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        let start = APP_CSS
+            .rfind("@media (prefers-reduced-motion: reduce) {\n  *, *::before")
+            .expect("app.css must keep its global reduced-motion block");
+        let rm = css_block(&APP_CSS[start..], "@media (prefers-reduced-motion: reduce)").unwrap();
+        assert!(
+            rm.contains("--overlay-scale: 1"),
+            "popovers must stop scaling"
+        );
+        let drawer = rm
+            .lines()
+            .find(|l| l.trim_start().starts_with(".drawer {"))
+            .expect("reduced motion must restyle the drawer");
+        assert!(
+            drawer.contains("translate: none"),
+            "drawers must stop sliding"
+        );
+    }
+
     // Finding 11: PUBLIC_SHELL_ASSETS is the single source of truth shared by
     // web_ui::routes() and auth::auth_middleware's carve-out — this walks the
     // list end-to-end against a live, PIN-protected server, so a path added
