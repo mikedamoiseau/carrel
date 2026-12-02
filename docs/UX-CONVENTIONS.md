@@ -60,17 +60,18 @@ stroke is in grid units, so a 2 on the 24 grid is thinner on screen than a 2 on
 the old 20 grid at the same size (1.5 px against 1.8 px at 18 px) — which also
 makes glyphs from the two grids match each other.
 
-Not migrated yet: 84 inline `<svg>`s remain in 33 files. Of those, 9 are
+Not migrated yet: 83 inline `<svg>`s remain in 32 files. Of those, 9 are
 `animate-spin` spinners (which stay inline by convention), 31 are close-X copies
 in 21 files (the 20-grid `M15 5L5 15M5 5l10 10`, its 24- and 16-grid forms, and
-a fourth `M4 4l12 12M16 4L4 16`), and 44 are one-off shapes in 20 files, all
+a fourth `M4 4l12 12M16 4L4 16`), and 43 are one-off shapes in 19 files, all
 different from each other as written, some of them redrawn copies of a glyph the
-map already has. They should become `<Icon name="x" />` and friends. Source
-guards in `uxConsistency.audit.test.ts` hold Library, `BookCard`, `TagFilter`,
-`WantToReadToggle`, `ReaderPane`, `OverflowMenu` and `PrivateModeToggle` to no
-inline `<svg>`. The one exception is Library's two 8×5 solid sort carets (the
-▲▼ in the sort header), which the guard allows by count and by their
-`viewBox="0 0 8 5"`.
+map already has. They should become `<Icon name="x" />` and friends; the backlog
+entry `docs/backlog/desktop-inline-svgs-not-yet-on-icon.md` has the counts and
+the reason. Source guards in `uxConsistency.audit.test.ts` hold Library,
+`BookCard`, `BookCardSlot`, `TagFilter`, `WantToReadToggle`, `ReaderPane`,
+`OverflowMenu` and `PrivateModeToggle` to no inline `<svg>`. The one exception is
+Library's two 8×5 solid sort carets (the ▲▼ in the sort header), which the guard
+allows by count and by their `viewBox="0 0 8 5"`.
 
 Two more guards run over all of `src/`:
 
@@ -238,6 +239,86 @@ Rules for both:
 - **Never leave a name behind.** Anything that names an element by hand clears
   it when the transition finishes or is skipped, and falls back to a plain
   update when view transitions are missing.
+
+## Library keep-alive — it is hidden while a book is open, not unmounted
+
+`App.tsx` keeps the Library mounted inside a hidden `<Activity>` while a book is
+open. Hidden, it keeps its state, scroll and loaded books, but its effects and
+event listeners are torn down, and they run again when it is shown. Anything
+that can happen while a book is open therefore has to survive that gap:
+
+- **A write made outside the Library calls `notifyLibraryChanged()`**
+  (`lib/libraryChanges.ts`) once it has succeeded, for any data the Library
+  shows: books, ratings, tags, collections, series. Reader dialogs and Settings
+  (opened from the reader too) are the usual sources: a rating at the end of a
+  book, a backup restore, a library cleanup, a scan finishing. The Library
+  reads the count through `useSyncExternalStore` and reloads when it moved while
+  it was hidden. A write that changes only reading progress needs nothing: the
+  Library refreshes that on every return.
+- **A listener for an app-wide event does not live in a Library effect.** A
+  plain event, or a `listen()` from `@tauri-apps/api/event`, is missed while the
+  Library is hidden. Keep the state in a module store that attaches its
+  listeners once, from something always mounted (`lib/scanProgress.ts`, started
+  by `ScanEventsHost` in the app shell), and read it with `useSyncExternalStore`.
+  A listener that only matters while the Library is shown (the scan auto-start)
+  can stay in an effect.
+- **A setting listener re-reads the setting when it attaches**, instead of
+  trusting that it heard every change (the shelf toggles do this).
+
+## Desktop overlays — the parent passes `open`
+
+Every desktop overlay (dialog, drawer, panel, popover, toast) plays an exit as
+well as an entrance, through `usePresence` / `withPresence` (see "Shared UI
+components"). To make that work:
+
+- **The parent always renders the overlay and passes `open`.** It never mounts
+  one conditionally (`{x && <Dialog />}`), because an overlay that is unmounted
+  has no exit to play. `OnboardingWizard` takes its `open` from
+  `useOnboardingContext().isActive` instead of a prop, with the same effect.
+- **A closing overlay holds its last content.** A parent often clears what drives
+  a dialog (the selected book) in the same update that closes it.
+  `useHeldWhileClosed(open, value)` keeps the last value seen while open;
+  `usePresenceOf(value)` does the same for an overlay driven by a nullable value.
+  `withPresence` does both for its wrapped dialog.
+- **An overlay whose body keeps local state is keyed on `useOpenSession(open)`**,
+  so a reopen, even one that interrupts the previous exit, starts fresh.
+  `withPresence` does this too; use the hook directly for an overlay that does
+  not go through `withPresence`.
+- **Entrances end on `transform: none`**, never `translateX(0)` or `scale(1)`.
+  The keyframe's last frame stays applied, and any transform makes the element
+  the containing block for `position: fixed` descendants (it once trapped the
+  Settings drawer's nested confirms). `usePresence.tokens.test.ts` checks every
+  entrance keyframe, `route-enter` included.
+- **Exit tokens stay in step with `OVERLAY_EXIT_MS`.** The exit `--animate-*`
+  tokens in `index.css` are all 0.15s, which is what the fallback timer waits
+  for; the same test fails if they drift apart.
+- **Use the shared backdrop.** `SCRIM_CLASS` for a centred dialog,
+  `DRAWER_SCRIM_CLASS` for a drawer. A hand-written `bg-black/…` scrim has no
+  exit.
+- Re-showing the Library ends an exit whose time ran out while it was hidden,
+  before the first paint (`display: none` cancels CSS animations, which would
+  otherwise replay over whatever is on screen).
+
+## Web overlays — style by class, animate `translate` and `scale`
+
+The web UI (`static/app.js`, `app.css`) has its own overlay rules:
+
+- **`dismissOverlay()` strips every `id` from an overlay that is leaving**, so a
+  copy reopened mid-exit is the only `#id` match for `document` lookups. A
+  dismissable overlay and its children are therefore styled by class, never by
+  `#id`; a source guard in `web_server/mod.rs` fails on a stylesheet selector for any
+  of the ids `app.js` gives such overlays.
+- **Animate the `translate` and `scale` properties, never `transform`.** Several
+  overlays are centred with `transform: translateX(-50%)`, and an animation on
+  `transform` would replace that.
+- **The four reader drawers share the `.drawer` rule set** (Contents, Bookmarks,
+  Highlights, Saved words): 280ms in, 180ms out, with `visibility` transitioned
+  so the closed drawer stays visible for its whole exit, and a `.drawer-backdrop`
+  you can tap to close. A new reader drawer is `class="drawer"` plus its own
+  content classes, not a new set of rules.
+- Under reduced motion the web keeps a short opacity fade and drops movement;
+  the desktop collapses to instant.
+- Every change to a served static asset bumps `CACHE_VERSION` in `sw.js`.
 
 ## Error surfaces — toast vs inline vs dialog
 

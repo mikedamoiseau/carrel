@@ -86,6 +86,10 @@ describe("OnboardingWizard", () => {
   const noop = async () => {};
   const props = { onImport: noop, onImportFolder: noop };
 
+  // The wizard now leaves through an exit animation; its own animationend (or
+  // the fallback timer, in a real browser) is what unmounts it.
+  const finishExit = () => fireEvent.animationEnd(screen.getByRole("dialog", { hidden: true }));
+
   const renderWizard = (p = props) =>
     render(
       <OnboardingProvider>
@@ -470,6 +474,7 @@ describe("OnboardingWizard", () => {
     );
 
     fireEvent.click(screen.getByText("onboarding.tips.cta"));
+    finishExit();
     expect(container.innerHTML).toBe("");
     expect(localStorage.getItem(STORAGE_KEY)).toBe("true");
   });
@@ -479,6 +484,7 @@ describe("OnboardingWizard", () => {
   it("skip on Step 1 closes wizard and sets flag", () => {
     const { container } = renderWizard();
     fireEvent.click(screen.getByText("onboarding.welcome.skip"));
+    finishExit();
     expect(container.innerHTML).toBe("");
     expect(localStorage.getItem(STORAGE_KEY)).toBe("true");
   });
@@ -488,6 +494,7 @@ describe("OnboardingWizard", () => {
     fireEvent.click(screen.getByText("onboarding.welcome.cta"));
     fireEvent.click(screen.getByText("onboarding.preferences.cta"));
     fireEvent.click(screen.getByText("onboarding.welcome.skip"));
+    finishExit();
     expect(container.innerHTML).toBe("");
     expect(localStorage.getItem(STORAGE_KEY)).toBe("true");
   });

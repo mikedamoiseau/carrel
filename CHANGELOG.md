@@ -8,7 +8,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 - **Desktop library stays smooth under the mouse.** Moving the pointer over
   the library no longer re-renders the whole screen, and the Continue
-  Reading / Want to Read rows above the grid are no longer rebuilt on every
+  reading / Want to read rows above the grid are no longer rebuilt on every
   re-render (their covers stopped reloading and their scroll position stops
   resetting). The drag preview now appears only once a book is actually
   dragged, not on a plain click.
@@ -53,10 +53,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   long.
 - **Desktop dialogs and toasts now animate out as well as in.** Confirmations,
   the book details, edit and bulk-edit dialogs, reading stats, shortcuts help,
-  the update and What's New windows and the like fade and settle away instead
-  of vanishing, and toasts fade out when they expire. All share one backdrop
-  (a soft blur of the page); while a dialog is closing it no longer takes
-  clicks or keystrokes. With Reduce motion on they disappear at once.
+  the update and What's New windows, the first-run welcome and the like fade
+  and settle away instead of vanishing, and toasts fade out when they expire.
+  All share one backdrop (a soft blur of the page); while a dialog is closing
+  it no longer takes clicks or keystrokes. With Reduce motion on they disappear at once.
 - **Desktop panels, drawers and menus now animate out as well as in.**
   Settings, Collections, the table of contents, Bookmarks and Highlights
   slide away instead of vanishing; the vocabulary list, catalog browser,
@@ -88,30 +88,30 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   stay instant. Browsers without view transitions, and Reduce motion, keep
   the plain cut.
 - **Web UI uses one icon set.** The close, back, edit, delete, bookmark,
-  highlight, saved-words, toolbar-menu and previous/next buttons, the want-to-read
-  and offline badges, the filter and contents carets, and the profile menu's
-  check and lock marks were emoji and text characters that look different on
-  every phone. They are now the same line icons as the header, and every
-  icon-only button has a screen-reader name. The reader's Prev / Next buttons
-  are chevrons, and a collection with no icon of its own shows a folder icon
-  instead of a folder emoji. The desktop app now draws its icons from one
-  module too: the book glyph that was pasted into eight files is one icon, and
-  the Library toolbar and the book card's hover buttons use a single stroke
-  weight each, where they used to mix two. The reader toolbar is on it too,
-  including its overflow menu, its private-mode button and the Keyboard
-  shortcuts item (a keyboard icon instead of a `?`), and so are the emoji and
-  text characters that stood in for icons around the desktop app: the activity
-  log's row badges, the reorder arrows and the folder-move arrow in Settings,
-  the font-size and zoom steppers, the What's new banner and changelog link,
-  the clear-rating, dismiss-suggestion and toast close buttons, and the check
-  marks and sparkles in the preset picker, the book-completion dialog and the
-  reading goals. The cancel-scan button, the select
-  toggle, the book card's scan-for-metadata button, the tag filter's chip
+  highlight, saved-words, toolbar-menu and previous/next buttons, the
+  want-to-read and offline badges, the filter and contents carets, and the
+  profile menu's check and lock marks were emoji and text characters that look
+  different on every phone. They are now the same line icons as the header, and
+  every icon-only button has a screen-reader name. The reader's Prev / Next
+  buttons are chevrons, and a collection with no icon of its own shows a folder
+  icon instead of a folder emoji. The Collections screen's series rows use the
+  same library icon as the rest of the web UI.
+- **Desktop app draws its icons from one module.** The book glyph that was
+  pasted into eight files is one icon, and the Library toolbar and the book
+  card's hover buttons use a single stroke weight each, where they used to mix
+  two. The reader toolbar is on it too, including its overflow menu, its
+  private-mode button and the Keyboard shortcuts item (a keyboard icon instead
+  of a `?`), and so are the emoji and text characters that stood in for icons
+  around the app: the activity log's row badges, the reorder arrows and the
+  folder-move arrow in Settings, the font-size and zoom steppers, the What's new
+  banner and changelog link, the clear-rating, dismiss-suggestion and toast
+  close buttons, and the check marks and sparkles in the preset picker, the
+  book-completion dialog and the reading goals. The cancel-scan button, the
+  select toggle, the book card's scan-for-metadata button, the tag filter's chip
   remove buttons, the What's new close button, the profile manager button, the
   book details' scan button and the Collections suggestion's dismiss button now
-  have screen-reader names. The web
-  Collections screen's series rows use the same library icon as the rest of
-  the web UI.
+  have screen-reader names. Two checks over the desktop source keep glyphs and
+  unlabelled icon-only buttons from coming back.
 - **Desktop book cards put the cover first.** The card box is gone: each book
   is now just its cover, a little rounded with a soft warm shadow and a fine
   inner edge, and the title, author and a thin progress line sit on the page

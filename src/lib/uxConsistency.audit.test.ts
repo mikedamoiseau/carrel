@@ -379,6 +379,7 @@ describe("findIconOnlyButtonsWithoutLabel", () => {
 const MIGRATED_ICON_SURFACES = [
   "screens/Library.tsx",
   "components/BookCard.tsx",
+  "components/BookCardSlot.tsx",
   "components/TagFilter.tsx",
   "components/WantToReadToggle.tsx",
   "components/ReaderPane.tsx",

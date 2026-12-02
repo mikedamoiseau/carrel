@@ -28,6 +28,7 @@ import KeyboardShortcutsHelp from "../components/KeyboardShortcutsHelp";
 import TagFilter from "../components/TagFilter";
 import { startDrag, endDrag, isDragging, getDraggedCoverSrc, subscribe } from "../lib/dragState";
 import { getLibraryChangeCount, subscribeLibraryChanges } from "../lib/libraryChanges";
+import { getScanSnapshot, subscribeScan, subscribeScanCancelled } from "../lib/scanProgress";
 import { friendlyError } from "../lib/errors";
 import { pickSupportedOpdsLink, getReadingStatus, providerDisplayName, hasActiveLibraryFilters, computeTagBookCounts } from "../lib/utils";
 import { FALLBACK_FORMATS, getSupportedFormats, useSupportedFormats } from "../lib/supportedFormats";
@@ -230,8 +231,10 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   const [scanToastMessage, setScanToastMessage] = useState("");
   const [showShortcuts, setShowShortcuts] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  const [scanProgress, setScanProgress] = useState<{ current: number; total: number; bookTitle: string; status: string } | null>(null);
-  const [retryInfo, setRetryInfo] = useState<{ provider: string; attempt: number; maxAttempts: number; delayMs: number } | null>(null);
+  // The scan's progress lives in a module store fed by app-level listeners
+  // (`ScanEventsHost`): this screen is hidden, with its effects torn down,
+  // while a book is open, and a scan can end meanwhile.
+  const { progress: scanProgress, retry: retryInfo } = useSyncExternalStore(subscribeScan, getScanSnapshot);
 
   // Recently read
   const [showContinueReading, setShowContinueReading] = useState(() => {
@@ -917,32 +920,22 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [showShortcuts, detailBook, closeDetail, editingBook, bulkEditing, highlightSearchOpen, collectionsOpen, activeSeries, seriesViewMode]);
 
+  // Screen-reader announcement of a cancelled scan; the toast itself is shown
+  // by `ScanEventsHost`, wherever the user is.
+  useEffect(
+    () => subscribeScanCancelled((count) => setScanToastMessage(t("library.scanCancelled", { count }))),
+    [t],
+  );
+
+  // Auto-start is deliberately kept here: it only fires while the Library is
+  // shown, as it always has. Moving it would change when scans start.
   useEffect(() => {
-    let unlistenProgress: (() => void) | undefined;
     let unlistenAutoStart: (() => void) | undefined;
-    let unlistenRetry: (() => void) | undefined;
-    listen<{ current: number; total: number; bookTitle: string; status: string }>("scan-progress", (event) => {
-      const p = event.payload;
-      setRetryInfo(null);
-      if (p.status === "done" || p.status === "cancelled") {
-        if (p.status === "cancelled" && p.current > 0) {
-          addToast(t("library.scanCancelled", { count: p.current }), "info");
-          setScanToastMessage(t("library.scanCancelled", { count: p.current }));
-        }
-        setScanProgress(null);
-        loadBooks(activeCollectionIdRef.current);
-      } else {
-        setScanProgress(p);
-      }
-    }).then((fn) => { unlistenProgress = fn; });
-    listen<{ provider: string; attempt: number; maxAttempts: number; delayMs: number }>("enrichment-retry", (event) => {
-      setRetryInfo(event.payload);
-    }).then((fn) => { unlistenRetry = fn; });
     listen<number>("scan-auto-start", () => {
       invoke("start_scan").catch(() => {});
     }).then((fn) => { unlistenAutoStart = fn; });
-    return () => { unlistenProgress?.(); unlistenAutoStart?.(); unlistenRetry?.(); };
-  }, [loadBooks]);
+    return () => { unlistenAutoStart?.(); };
+  }, []);
 
   // Reload the grid whenever a background import finishes so freshly imported
   // books appear without a manual refresh.

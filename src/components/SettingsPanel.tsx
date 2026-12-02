@@ -1316,6 +1316,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
       const result = await invoke<{ removedCount: number; removedBooks: { id: string; title: string; author: string }[]; backupPath: string }>(
         "cleanup_library"
       );
+      if (result.removedCount > 0) notifyLibraryChanged();
       setCleanupResult({ removedCount: result.removedCount, backupPath: result.backupPath });
       setCleanupState("done");
     } catch (err) {

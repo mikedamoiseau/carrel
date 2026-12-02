@@ -10,6 +10,7 @@ import { useToast } from "./Toast";
 import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
 import { withPresence, type PresenceProps } from "./withPresence";
 import { Icon } from "./Icon";
+import { notifyLibraryChanged } from "../lib/libraryChanges";
 
 interface BookCompletionModalProps {
   bookId: string;
@@ -77,6 +78,9 @@ function BookCompletionContent({
           publishYear: null,
           rating: r,
         });
+        // The reader sits over a hidden Library whose stars, rating filter
+        // and sort would otherwise show the old rating.
+        notifyLibraryChanged();
         setRatingSubmitted(true);
         addToast(t("celebration.ratingSubmitted"), "success");
       } catch {

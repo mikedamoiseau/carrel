@@ -40,6 +40,7 @@ vi.mock("../../lib/useFocusTrap", () => ({
 import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
 import { invoke } from "@tauri-apps/api/core";
 import BookCompletionModal from "../BookCompletionModal";
+import { getLibraryChangeCount } from "../../lib/libraryChanges";
 
 afterEach(() => cleanup());
 
@@ -151,5 +152,26 @@ describe("BookCompletionModal", () => {
       fireEvent.click(screen.getByLabelText("3 stars"));
     });
     expect(addToast).toHaveBeenCalledWith("Failed to save rating", "error");
+  });
+
+  it("tells the hidden Library its books changed once the rating is saved", async () => {
+    render(<BookCompletionModal {...defaultProps} />);
+    act(() => { vi.advanceTimersByTime(1500); });
+    const before = getLibraryChangeCount();
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("4 stars"));
+    });
+    expect(getLibraryChangeCount()).toBe(before + 1);
+  });
+
+  it("does not notify when saving the rating fails", async () => {
+    vi.mocked(invoke).mockRejectedValueOnce(new Error("boom"));
+    render(<BookCompletionModal {...defaultProps} />);
+    act(() => { vi.advanceTimersByTime(1500); });
+    const before = getLibraryChangeCount();
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("3 stars"));
+    });
+    expect(getLibraryChangeCount()).toBe(before);
   });
 });

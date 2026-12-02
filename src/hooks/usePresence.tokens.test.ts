@@ -17,7 +17,7 @@ describe("overlay exit duration", () => {
   // With fill-mode `both` the last frame of an entrance stays applied; any
   // transform but `none` would make the open drawer or popover the containing
   // block for its fixed-position descendants.
-  it.each(["slide-in-left", "slide-in-right", "pop-in", "modal-in"])(
+  it.each(["slide-in-left", "slide-in-right", "pop-in", "modal-in", "route-enter"])(
     "@keyframes %s ends on transform: none",
     (name) => {
       const m = css.match(new RegExp(`@keyframes ${name}\\s*\\{[\\s\\S]*?\\bto\\s*\\{([^}]*)\\}`));
