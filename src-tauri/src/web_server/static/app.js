@@ -1404,23 +1404,91 @@
     return `<div class="skeleton-grid">${html}</div>`;
   }
 
-  function detailSkeletonHtml() {
+  // M5b: the header is part of the skeletons, so it does not flash out while a
+  // book loads and back in when it arrives. The title comes from the shell
+  // cache when the library list has shown this book.
+  function skeletonHeaderHtml(title) {
     return `
+      <div class="header">
+        <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
+        <h1 class="nav-book-title">${esc(title)}</h1>
+        ${navIconsHtml("")}
+      </div>`;
+  }
+
+  function bindSkeletonHeader(onBack) {
+    $("#back-btn").addEventListener("click", onBack);
+    bindNavIcons();
+  }
+
+  // Books the library list has shown, id -> what a detail view's first frame
+  // needs (the cover thumb it already holds, title, author, format). Filled by
+  // the card builders, so the detail can render a real first frame before its
+  // own fetch answers, and the cover morph has something to land on. `kids`
+  // records whether the entry came from a Kids session: a parent's list names
+  // books Kids mode hides, and those must not surface there.
+  const bookShellCache = new Map();
+
+  function rememberBook(b) {
+    bookShellCache.set(b.id, { title: b.title || "", author: b.author || "", format: b.format || "", kids: kidsMode });
+  }
+
+  function shellEntry(id) {
+    const entry = bookShellCache.get(id);
+    return entry && entry.kids === kidsMode ? entry : null;
+  }
+
+  function detailSkeletonHtml(id) {
+    const entry = shellEntry(id);
+    const skeletonLines = `
+            <div class="skeleton-line" style="width:90%;margin-top:16px"></div>
+            <div class="skeleton-line" style="width:80%"></div>`;
+    if (!entry) {
+      return `${skeletonHeaderHtml("")}
       <div class="detail">
         <div class="meta">
           <div class="cover"><div class="skeleton-cover" style="border-radius:var(--radius)"></div></div>
           <div class="info" style="flex:1">
             <div class="skeleton-line" style="width:70%;height:22px;margin-bottom:14px"></div>
-            <div class="skeleton-line" style="width:40%"></div>
-            <div class="skeleton-line" style="width:90%;margin-top:16px"></div>
-            <div class="skeleton-line" style="width:80%"></div>
+            <div class="skeleton-line" style="width:40%"></div>${skeletonLines}
+          </div>
+        </div>
+      </div>`;
+    }
+    return `${skeletonHeaderHtml(entry.title)}
+      <div class="detail" data-shell-id="${esc(id)}">
+        <div class="meta">
+          <div class="cover">
+            <img src="/api/books/${id}/cover?size=thumb" alt="" data-cover-title="${esc(entry.title)}">
+          </div>
+          <div class="info" style="flex:1">
+            <h2>${esc(entry.title)}</h2>
+            <p class="detail-author">${esc(entry.author)}</p>
+            ${entry.format ? `<div class="detail-badges"><span class="format-badge">${esc(entry.format.toUpperCase())}</span></div>` : ""}${skeletonLines}
           </div>
         </div>
       </div>`;
   }
 
-  function readerSkeletonHtml() {
-    return `<div class="reader-skeleton"><div class="skeleton-cover"></div></div>`;
+  // Binds a freshly set detail skeleton: the header's controls, and for a shell
+  // the cover, which starts on the thumb the grid already decoded and moves to
+  // the full cover once that has decoded too (never a blank box in between).
+  function bindDetailSkeleton(id) {
+    bindSkeletonHeader(goHome);
+    const img = $(".detail[data-shell-id] .cover img");
+    if (!img) return;
+    bindCoverFallback(img);
+    const full = new Image();
+    full.src = `/api/books/${id}/cover`;
+    full.decode().then(() => { if (img.isConnected) img.src = full.src; }, () => { /* keep the thumb */ });
+  }
+
+  function readerSkeletonHtml(id) {
+    const entry = shellEntry(id);
+    return `<div class="reader-skeleton">
+      <div class="reader-chrome-top">${skeletonHeaderHtml(entry ? entry.title : "")}</div>
+      <div class="reader-skeleton-stage"><div class="skeleton-cover"></div></div>
+    </div>`;
   }
 
   // ── Router ────────────────────────────────────
@@ -1564,7 +1632,125 @@
     showLibrary(parseLibraryParams(hash));
   }
 
-  window.addEventListener("hashchange", route);
+  // ── View transitions (M5b) ────────────────────────
+  // A change between the library, a book's detail and the reader runs inside
+  // `document.startViewTransition`, so the page cross-fades (120ms) instead of
+  // cutting. Library -> detail also flies the tapped cover from its card to the
+  // detail's cover (260ms). The choice per navigation:
+  //   library -> detail   cover morph (plain fade when no card was tapped)
+  //   detail  -> library  fade. The library re-renders from a skeleton, so no
+  //                       card exists yet for a cover to land on.
+  //   detail <-> reader, library <-> reader   fade
+  //   anything else       none: tab switches (library/stats/collections/words)
+  //                       are peer destinations that arrive from a skeleton and
+  //                       would only fade skeleton in; a filter, search or sort
+  //                       change, a chapter or page turn, a series prev/next and
+  //                       every drawer or overlay stay inside one view.
+  // The update callback is `() => { route(); }` on purpose: route() is async
+  // (it awaits the book/library fetch), and a callback that returned its
+  // promise would hold rendering on the OLD frame until the fetch settled. The
+  // sync part of route() renders the skeleton/shell, which is all the new state
+  // the browser needs.
+  const TRANSITION_VIEWS = new Set(["library", "detail", "reader"]);
+
+  function viewOfHash(hash) {
+    if (hash === "#" || hash === "#/" || hash.startsWith("#/library")) return "library";
+    if (hash.startsWith("#/book/")) return hash.includes("/read") ? "reader" : "detail";
+    return null;
+  }
+
+  function canViewTransition() {
+    return typeof document.startViewTransition === "function" && !reducedMotionEnabled();
+  }
+
+  // The one name the flying cover carries. Put on, by hand, on one element per
+  // state and only for the transition's length: a book can be on screen twice,
+  // and two elements with one name abort the whole transition.
+  const COVER_MORPH_NAME = "book-cover";
+  // Set on <html> while a cover flies, so app.css can scope its rules.
+  const COVER_MORPH_ATTR = "data-cover-morph";
+  // Elements carrying the name right now, shared by every transition so one
+  // finishing late cannot strip the name a newer one has just put on.
+  const morphNamed = new Set();
+  let routeTransitionGen = 0;
+  // The card cover a tap picked to fly, until the hashchange it causes.
+  let pendingMorph = null;
+
+  function nameForMorph(el) {
+    el.style.viewTransitionName = COVER_MORPH_NAME;
+    morphNamed.add(el);
+  }
+
+  function clearMorphNames() {
+    for (const el of morphNamed) el.style.viewTransitionName = "";
+    morphNamed.clear();
+    document.documentElement.removeAttribute(COVER_MORPH_ATTR);
+  }
+
+  // What flies off a card: its cover image alone (not the hover chrome), or the
+  // placeholder a cover with no image shows.
+  function setPendingMorph(id, card) {
+    const el = card && card.querySelector(".cover-obj img, .cover-obj .cover-placeholder");
+    pendingMorph = el ? { id, el } : null;
+  }
+
+  // The tapped cover, if this hashchange is the tap's own (the hash can have
+  // moved on, or never changed, since). Always consumed.
+  function takePendingMorph() {
+    const p = pendingMorph;
+    pendingMorph = null;
+    return p && p.el.isConnected && hashTargetsDetail(p.id) ? p.el : null;
+  }
+
+  function findDetailCover() {
+    return $(".detail .cover img, .detail .cover .cover-placeholder");
+  }
+
+  function routeInTransition(from) {
+    const mine = ++routeTransitionGen;
+    clearMorphNames();
+    if (from) {
+      nameForMorph(from);
+      document.documentElement.setAttribute(COVER_MORPH_ATTR, "");
+    }
+    let transition;
+    try {
+      transition = document.startViewTransition(() => {
+        // A browser runs the callback of a transition a newer one has skipped
+        // as well. Its state must still render, but naming anything now would
+        // put a second name into the newer transition's capture.
+        if (mine !== routeTransitionGen) { route(); return; }
+        // The new state must not carry the name on the old cover as well.
+        if (from) { from.style.viewTransitionName = ""; morphNamed.delete(from); }
+        route();
+        if (from) {
+          const to = findDetailCover();
+          if (to) nameForMorph(to);
+        }
+      });
+    } catch (e) {
+      clearMorphNames();
+      route();
+      return;
+    }
+    const finish = () => { if (mine === routeTransitionGen) clearMorphNames(); };
+    // A skipped transition rejects `ready` (AbortError); that is expected.
+    transition.ready.catch(() => {});
+    transition.finished.then(finish, finish);
+  }
+
+  function onHashChange() {
+    const tapped = takePendingMorph();
+    const leaving = currentView;
+    const arriving = viewOfHash(rawHash());
+    if (!canViewTransition() || !TRANSITION_VIEWS.has(leaving) || !arriving || arriving === leaving) {
+      route();
+      return;
+    }
+    routeInTransition(leaving === "library" && arriving === "detail" ? tapped : null);
+  }
+
+  window.addEventListener("hashchange", onHashChange);
 
   // ── Suppress native page pinch-zoom ───────────────────────────────────
   // The reader implements its own pinch-zoom (page mode); the browser's
@@ -2700,6 +2886,7 @@
   // exclusion, so a book whose chapter count isn't known yet never shows the
   // otherwise-always-0% bar `progressPercent` would produce for it.
   function bookCardHtml(b) {
+    rememberBook(b);
     const chapterIndex = progressByBook.get(b.id);
     const bar = progressBarHtml(chapterIndex, b.total_chapters);
     // Mirrors progressByBook: offlineBookIds is refreshed by showLibrary and
@@ -2737,12 +2924,15 @@
       const div = document.createElement("div");
       div.className = "cover-placeholder";
       div.innerHTML = `<span>${esc(img.dataset.coverTitle || "")}</span>`;
+      // A cover that fails mid-morph must keep flying as its placeholder.
+      if (morphNamed.delete(img)) nameForMorph(div);
       img.replaceWith(div);
     }, { once: true });
   }
 
-  function openBookFromCard(id) {
+  function openBookFromCard(id, card) {
     saveLibraryScrollPosition();
+    setPendingMorph(id, card);
     navigate("#/book/" + id);
   }
 
@@ -2752,9 +2942,9 @@
   // would attach a second set of listeners to every already-bound card.
   function bindCardHandlersOn(cards) {
     cards.forEach(c => {
-      c.addEventListener("click", () => openBookFromCard(c.dataset.id));
+      c.addEventListener("click", () => openBookFromCard(c.dataset.id, c));
       c.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openBookFromCard(c.dataset.id); }
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openBookFromCard(c.dataset.id, c); }
       });
       const img = c.querySelector("img");
       if (img) bindCoverFallback(img);
@@ -2792,6 +2982,7 @@
   // position; `mode: "detail"` (Recently Added) cards behave like a normal
   // grid card and open the detail page.
   function shelfCardHtml(b, mode) {
+    rememberBook(b);
     // Fix 4: consult the same canonical progressByBook map the grid uses —
     // only fall back to this shelf fetch's own (potentially stale, or from
     // before an F8 update) `b.chapter_index` when the book isn't in the map
@@ -2844,6 +3035,7 @@
       readerEntryIntent = { id, action: "continue", scrollPosition };
       navigate(`#/book/${id}/${chapterIndex}/read`);
     } else {
+      setPendingMorph(id, c);
       navigate("#/book/" + id);
     }
   }
@@ -3021,7 +3213,8 @@
     flushProgressSave();
     readerState = null;
     resumePromptActive = false;
-    app().innerHTML = detailSkeletonHtml();
+    app().innerHTML = detailSkeletonHtml(id);
+    bindDetailSkeleton(id);
 
     // Finding 1: the book fetch is the one thing this page can't render
     // without — unlike the best-effort progress/series fetches below, its
@@ -3167,6 +3360,11 @@
     const factsHtml = facts.length ? `<p class="detail-facts">${esc(facts.join(" · "))}</p>` : "";
 
     document.title = `${book.title} — Carrel`;
+    // The shell's cover node survives the final render: a cover flying in is
+    // the element named for the transition, and a replacement would leave the
+    // browser nothing to land on (and show a blank frame between thumb and full).
+    const shell = $(".detail[data-shell-id]");
+    const shellCover = shell && shell.dataset.shellId === id ? shell.querySelector(".cover") : null;
     app().innerHTML = `
       <div class="header">
         <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
@@ -3175,9 +3373,9 @@
       </div>
       <div class="detail">
         <div class="meta">
-          <div class="cover">
+          <div class="cover">${shellCover ? "" : `
             <img src="/api/books/${id}/cover" alt="" data-cover-title="${esc(book.title)}">
-          </div>
+          `}</div>
           <div class="info">
             <h2>${esc(book.title)}</h2>
             <p class="detail-author">${esc(book.author)}</p>
@@ -3201,8 +3399,14 @@
     $("#back-btn").addEventListener("click", goHome);
     bindNavIcons();
     ensureDictionaryStatus().then(applyVocabNavVisibility);
-    const coverImg = $(".detail .cover img");
-    if (coverImg) bindCoverFallback(coverImg);
+    if (shellCover) {
+      $(".detail .cover").replaceWith(shellCover);
+      const shellImg = shellCover.querySelector("img");
+      if (shellImg) shellImg.dataset.coverTitle = book.title;
+    } else {
+      const coverImg = $(".detail .cover img");
+      if (coverImg) bindCoverFallback(coverImg);
+    }
     // "More" overflow menu. Toggle open/closed; outside-click and Esc dismiss
     // it via the module-scope listeners (see closeDetailMenu). stopPropagation
     // keeps this click from reaching the outside-click listener.
@@ -3421,7 +3625,8 @@
       flushProgressSave();
       readerState = null;
       resumePromptActive = false;
-      app().innerHTML = readerSkeletonHtml();
+      app().innerHTML = readerSkeletonHtml(id);
+      bindSkeletonHeader(() => navigate("#/book/" + id));
 
       // Finding 1: the book fetch is required to render anything at all —
       // unlike the resume-position check below, its failure (network error,

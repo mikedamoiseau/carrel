@@ -66,7 +66,7 @@ all duration rules.
 ## View transitions — React for screens, a named cover for the morph
 
 Two things use the browser's view transitions on the desktop, built differently
-on purpose (and the web UI does its own in `static/app.js`):
+on purpose (the web UI does its own in `static/app.js`, below):
 
 - **Screen changes (Library ⇄ Reader)** use React's `<ViewTransition>` in
   `App.tsx`. `BrowserRouter` already wraps a location change in
@@ -99,6 +99,27 @@ on purpose (and the web UI does its own in `static/app.js`):
   the literal). A dialog a cover flies into fades in (`MODAL_MORPH_CLASS`)
   instead of scaling in: the cover lands where the panel will have settled, and
   a panel still at `scale(0.97)` when that is measured leaves it short.
+
+**Web UI** (`static/app.js`, "View transitions (M5b)"): a hashchange between the
+library, a book's detail and the reader runs `route()` inside
+`document.startViewTransition(() => { route(); })`. The callback has a block body
+and returns nothing: `route()` is async, and returning its promise would hold
+rendering on the old frame through the fetch. Tab switches, filters, sort,
+chapter turns and series prev/next are not wrapped. Library -> detail flies the
+tapped card's cover `<img>` (named `book-cover` by JS, just before the call, and
+again on `.detail .cover img` inside the callback; a shelf card and a grid card
+for one book are never both named). Detail -> library is a plain fade: the
+library re-renders from a skeleton, so no card exists yet to land on. The detail
+is built synchronously from `bookShellCache` (filled by the card builders; an
+entry from a parent session is never used in Kids mode) and its cover node is
+kept by the final render. Timing tokens `--dur-view-group` (260ms) and
+`--dur-view-root` (120ms) live in `:root` of `app.css`; reduced motion is
+skipped in JS (`canViewTransition`) and in CSS (`::view-transition-group(*)`).
+The snapshot overlay takes every pointer event for the transition's length
+(`pointer-events: none` on the `::view-transition-*` pseudos does not change
+that in Chromium), so an e2e that clicks at raw coordinates (`page.mouse`)
+right after a route change waits for `:active-view-transition` to clear;
+`locator.click()` already waits for the page to receive the click.
 
 Rules for both:
 

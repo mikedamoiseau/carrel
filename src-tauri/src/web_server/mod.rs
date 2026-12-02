@@ -5418,6 +5418,109 @@ mod tests {
         );
     }
 
+    // M5b: a route change runs inside a view transition, but the transition's
+    // update callback must not hand `route()`'s promise back. `route()` is async
+    // (it awaits the book/library fetch), and a callback that returns it keeps
+    // the page frozen on the OLD frame until the fetch settles: the opposite of
+    // a transition. So the callback has a block body and returns nothing.
+    #[test]
+    fn route_transition_never_returns_the_route_promise() {
+        const APP_JS: &str = include_str!("static/app.js");
+        let calls: Vec<_> = APP_JS
+            .match_indices("document.startViewTransition(")
+            .collect();
+        assert_eq!(
+            calls.len(),
+            1,
+            "route changes must go through exactly one document.startViewTransition call"
+        );
+        let after = &APP_JS[calls[0].0 + "document.startViewTransition(".len()..];
+        let callback = &after[..after.find("});").expect("the callback must end with `});`")];
+        assert!(
+            callback.trim_start().starts_with("() => {"),
+            "the update callback needs a block body, never `() => route()` or a bare `route`: {callback}"
+        );
+        assert!(
+            callback.contains("route();"),
+            "the update callback must run route(): {callback}"
+        );
+        assert!(
+            !callback.contains("await ")
+                && callback.matches("return").count() == callback.matches("return;").count(),
+            "the update callback must not await or return a value (a returned promise \
+             freezes rendering through the fetch): {callback}"
+        );
+        assert!(
+            !APP_JS.contains("return document.startViewTransition"),
+            "never hand the ViewTransition object back to the hashchange listener"
+        );
+    }
+
+    // M5b: the CSS clamp for reduced motion uses `*`, which does not match
+    // `::view-transition-*`, so the group movement is dropped explicitly, and the
+    // JS skips the transition (and the cover morph with it) outright.
+    #[test]
+    fn view_transitions_respect_reduced_motion() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const APP_JS: &str = include_str!("static/app.js");
+        let start = APP_CSS
+            .rfind("@media (prefers-reduced-motion: reduce) {\n  *, *::before")
+            .expect("app.css must keep its global reduced-motion block");
+        let rm = css_block(&APP_CSS[start..], "@media (prefers-reduced-motion: reduce)").unwrap();
+        let group = css_rules(rm)
+            .into_iter()
+            .find(|(sels, _)| sels.iter().any(|s| s == "::view-transition-group(*)"))
+            .expect("reduced motion must restyle ::view-transition-group(*)");
+        assert!(
+            group.1.contains("animation: none"),
+            "reduced motion must stop the groups from moving: {}",
+            group.1
+        );
+
+        let guard = APP_JS
+            .find("function canViewTransition")
+            .expect("app.js must gate transitions in canViewTransition");
+        let body = &APP_JS[guard..guard + APP_JS[guard..].find("\n  }\n").unwrap()];
+        assert!(
+            body.contains("typeof document.startViewTransition")
+                && body.contains("reducedMotionEnabled()"),
+            "canViewTransition must feature-check the API and skip under reduced motion: {body}"
+        );
+    }
+
+    // M5b: the morph name is put on one element just before a transition and
+    // taken off after it, from JS. The same book can sit on screen twice (shelf
+    // plus grid), and two elements with one name abort the whole transition, so
+    // a name in markup or in a stylesheet rule would be a latent abort.
+    #[test]
+    fn cover_morph_name_is_never_static() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const APP_JS: &str = include_str!("static/app.js");
+        assert!(
+            !APP_CSS.contains("view-transition-name"),
+            "app.css must not declare a view-transition-name; app.js sets it just in time"
+        );
+        assert!(
+            !APP_JS.contains("view-transition-name"),
+            "app.js must not write a view-transition-name into markup or a style string; \
+             it sets `style.viewTransitionName` on one element, and clears it afterwards"
+        );
+        assert!(
+            APP_JS.contains(r#".style.viewTransitionName = """#),
+            "app.js must clear the name again once the transition is over"
+        );
+        for pseudo in [
+            "::view-transition-group(book-cover)",
+            "::view-transition-old(root)",
+            "::view-transition-new(root)",
+        ] {
+            assert!(
+                APP_CSS.contains(pseudo),
+                "app.css must style {pseudo} (260ms groups, 120ms root fade)"
+            );
+        }
+    }
+
     // Finding 11: PUBLIC_SHELL_ASSETS is the single source of truth shared by
     // web_ui::routes() and auth::auth_middleware's carve-out — this walks the
     // list end-to-end against a live, PIN-protected server, so a path added

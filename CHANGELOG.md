@@ -77,6 +77,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   this (older web views) the reader keeps its slide-up and the dialog its
   scale-in as before. With Reduce motion on, the cover does not fly: the
   dialog opens and closes as it did, and the screens still fade.
+- **Web UI screens fade, and a tapped cover flies into the book's details.**
+  Opening a book from the library, going back, and moving between a book's
+  details and the reader now cross-fade instead of cutting. Tapping a card
+  (or a Recently Added / Want to read card) lifts its cover and carries it to
+  the cover on the details page. The details page appears at once with the
+  title, author, format and the cover you tapped, and its header stays put
+  while the rest loads; the sharper full-size cover replaces the thumbnail
+  when it is ready. Tab switches, filters, search, chapter and page turns
+  stay instant. Browsers without view transitions, and Reduce motion, keep
+  the plain cut.
 - **Desktop book cards put the cover first.** The card box is gone: each book
   is now just its cover, a little rounded with a soft warm shadow and a fine
   inner edge, and the title, author and a thin progress line sit on the page

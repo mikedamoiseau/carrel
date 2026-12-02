@@ -172,6 +172,10 @@
      (src/index.css --animate-slide-in-left/right). */
   --ease-page-turn: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-page-turn: 0.22s;
+  /* View transitions (M5b): a group (the flying cover) takes 260ms on the same
+     ease-out-quint; the page behind cross-fades on a shorter beat. */
+  --dur-view-group: 0.26s;
+  --dur-view-root: 0.12s;
   /* Overlay exits (M3c): the ease-in counterpart of --ease-page-turn, about
      0.7x as long as the entrance. --overlay-scale is the size a popover or
      dialog grows from / shrinks to; reduced motion sets it to 1 so only the
@@ -818,7 +822,9 @@ body:not(:has(.header))::before {
    card's text; the detail skeleton (not a card) keeps the inset above. */
 .skeleton-card .skeleton-line { margin: 10px 0 0; }
 .skeleton-card .skeleton-line.short { margin-bottom: 10px; }
-.reader-skeleton { display: flex; align-items: center; justify-content: center; height: 100vh; height: 100dvh; padding: var(--gap); }
+/* The header stays (M5b), so the stage is what is left of the viewport. */
+.reader-skeleton { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+.reader-skeleton-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: var(--gap); }
 .reader-skeleton .skeleton-cover { width: 60%; max-width: 420px; aspect-ratio: 3/4; border-radius: 8px; }
 
 /* ── Toast (Item 10) ────────────────────────────── */
@@ -1208,6 +1214,11 @@ body:not(:has(.header))::before {
   .reader-chapter .content.slide-in-right {
     animation: none;
   }
+  /* View transitions (M5b): `*` above does not match ::view-transition-*, so
+     the groups' movement is dropped here. app.js also skips the transition
+     under reduced motion; this covers one already running when the preference
+     flips. The opacity-only root fade may stay. */
+  ::view-transition-group(*) { animation: none; }
 }
 
 /* ── Highlights (spec 2026-07-23) ─────────────────────────────────────────
@@ -1405,3 +1416,33 @@ body:not(:has(.header))::before {
 .kids-mark-opt { background: none; border: 1px solid var(--warm-border); border-radius: 14px; padding: 4px 10px; font-size: 0.8rem; color: var(--ink); cursor: pointer; }
 .kids-mark-opt[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .kids-mark-status { font-size: 0.8rem; color: inherit; }
+
+/* ── View transitions (M5b) ─────────────────────────────────────────────── */
+/* Route changes between the library, a book's detail and the reader run inside
+   document.startViewTransition (app.js). The page cross-fades in the root group;
+   a tapped cover is named `book-cover` by app.js just for the transition and
+   flies from its card to the detail's cover. The name is never written here or
+   in markup: the same book can be on screen twice (shelf + grid), and two
+   elements with one name abort the whole transition. */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-view-root);
+}
+
+::view-transition-group(book-cover) {
+  animation-duration: var(--dur-view-group);
+  animation-timing-function: var(--ease-page-turn);
+}
+
+/* The two snapshots fill the flying box whatever their own shape. */
+::view-transition-old(book-cover),
+::view-transition-new(book-cover) {
+  animation-duration: var(--dur-view-group);
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The flying snapshot is the cover image alone, which sits square-cornered
+   inside the card's rounded, clipping frame: round it as the frame does. */
+html[data-cover-morph] .cover-obj img { border-radius: inherit; }

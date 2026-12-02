@@ -18,6 +18,13 @@ async function openCbzReader(page: Page) {
   await expect(page).toHaveURL(new RegExp(`#/book/${READER_BOOK_ID}/0/read`));
   const pageImg = page.locator("#page-img");
   await expect(pageImg).toBeVisible();
+  // Opening the reader runs inside a view transition (UI-fluidity M5b), and its
+  // snapshot overlay takes every pointer event for its ~120ms. The tests below
+  // click at raw coordinates (page.mouse), which, unlike locator.click(), does
+  // not wait for the page to receive the click, so let the transition end first.
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.matches(":active-view-transition")))
+    .toBe(false);
   await expect
     .poll(async () => pageImg.evaluate((img) => (img as HTMLImageElement).naturalWidth), { timeout: 15_000 })
     .toBeGreaterThan(0);
