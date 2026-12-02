@@ -1,4 +1,4 @@
-import { useState, useCallback, lazy, Suspense, useEffect, useRef } from "react";
+import { useState, useCallback, lazy, Suspense, useEffect, useRef, Activity } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate } from "react-router-dom";
 import { listen } from "@tauri-apps/api/event";
@@ -292,24 +292,33 @@ function AppShell() {
         </nav>
       )}
 
-      <main
-        key={inReader ? "reader" : "library"}
-        className="flex-1 overflow-auto min-h-0"
-        style={{ animation: "route-enter 0.25s ease both" }}
-      >
+      <main className="flex-1 overflow-auto min-h-0">
+        {/* The Library stays mounted while a book is open: hidden, it keeps its
+            state, scroll position and loaded books, so coming back is instant.
+            Its effects are torn down while hidden (no Library shortcuts or
+            drag-drop import in the reader) and re-run on return. The key still
+            remounts it on a profile switch, which must reload from scratch. */}
+        <Activity mode={inReader ? "hidden" : "visible"}>
+          <Library key={profileKey} catalogImportedBookIds={catalogImportedBookIds} />
+        </Activity>
         <Routes>
-          <Route path="/" element={<Library key={profileKey} catalogImportedBookIds={catalogImportedBookIds} />} />
+          {/* The Library is rendered above; this route only tells the router
+              that "/" is a known path (an unmatched path logs a warning on
+              every render in development builds). */}
+          <Route path="/" element={null} />
           <Route
             path="/reader/:bookId"
             element={
-              <ReaderErrorBoundary>
-                <Suspense fallback={<ReaderSkeleton />}>
-                  <Reader
-                    onOpenSettings={adminHidden ? undefined : () => setSettingsOpen(true)}
-                    settingsOpen={settingsOpen}
-                  />
-                </Suspense>
-              </ReaderErrorBoundary>
+              <div className="h-full" style={{ animation: "route-enter 0.25s ease both" }}>
+                <ReaderErrorBoundary>
+                  <Suspense fallback={<ReaderSkeleton />}>
+                    <Reader
+                      onOpenSettings={adminHidden ? undefined : () => setSettingsOpen(true)}
+                      settingsOpen={settingsOpen}
+                    />
+                  </Suspense>
+                </ReaderErrorBoundary>
+              </div>
             }
           />
         </Routes>

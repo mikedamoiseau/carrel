@@ -38,6 +38,15 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   - The web UI's dropdowns, sliders and scrollbars follow the dark theme.
   - Desktop book cards show their focus ring for keyboard focus only, not on
     a mouse click.
+- **Returning from a book no longer reloads the desktop library.** The
+  library now stays in memory while you read, so going back is instant and
+  lands where you left it: same scroll position, search, filters and
+  collection. It refreshes quietly in the background to pick up your new
+  reading progress, without the loading skeleton.
+- **Desktop library opens faster.** The grid appears as soon as your books
+  are loaded instead of waiting for progress, tags and series, which now load
+  alongside it. The loading skeleton only shows if loading takes noticeably
+  long.
 - **Web UI book page** reserves space for the cover while it loads, so the
   text below no longer jumps down by a whole cover's height.
 

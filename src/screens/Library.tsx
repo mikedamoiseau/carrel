@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from "react";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
@@ -37,6 +37,9 @@ import WhatsNewBanner from "../components/WhatsNewBanner";
 import WhatsNewModal from "../components/WhatsNewModal";
 import { useWhatsNew } from "../hooks/useWhatsNew";
 import type { Book, BookGridItem } from "../types";
+
+/** How long the initial load may run before the loading skeleton is drawn. */
+const SKELETON_DELAY_MS = 150;
 
 interface ReadingProgress {
   book_id: string;
@@ -151,6 +154,14 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // A load that finishes quickly should go straight to the grid; the skeleton
+  // only earns its place once the wait is long enough to notice.
+  const [skeletonDue, setSkeletonDue] = useState(false);
+  useEffect(() => {
+    if (loaded) return;
+    const timer = setTimeout(() => setSkeletonDue(true), SKELETON_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [loaded]);
   const [editingBook, setEditingBook] = useState<Book | null>(null);
   const [detailBook, setDetailBook] = useState<Book | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -175,9 +186,28 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   // of a mount-only effect because the content div is absent during the initial
   // loading skeleton — an effect would capture null and never re-run.
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
+  // A null call is ignored: once loaded, the content div exists for as long as
+  // this Library does, and the only time React detaches the ref is when the
+  // Library is hidden behind the reader. Clearing it then would hand the grid
+  // a null scroll parent for the duration, only to set it back on return.
   const setContentNode = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
     contentRef.current = node;
     setScrollEl(node);
+  }, []);
+  // Scroll position of the content area, kept across the Library being hidden
+  // behind the reader: browsers drop an element's scroll offset when it goes
+  // display:none, so it is put back explicitly when the Library is shown. The
+  // scroll handler keeps it current; the cleanup also reads it directly (when
+  // the box is still laid out) in case no scroll event preceded the hide.
+  const savedScrollTopRef = useRef(0);
+  useLayoutEffect(() => {
+    const el = contentRef.current;
+    if (el && savedScrollTopRef.current > 0) el.scrollTop = savedScrollTopRef.current;
+    return () => {
+      const top = contentRef.current?.scrollTop ?? 0;
+      if (top > 0) savedScrollTopRef.current = top;
+    };
   }, []);
   const scrollBeforeDrillRef = useRef<{ collectionId: string | null; scrollTop: number } | null>(null);
   useEffect(() => { localStorage.setItem("carrel-series-view-mode", seriesViewMode); }, [seriesViewMode]);
@@ -278,56 +308,68 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
         library = await invoke<BookGridItem[]>("get_library_grid");
       }
       setBooks(library);
+      // First paint needs only the books; the rest fills in as it arrives.
+      setLoaded(true);
 
-      // Batch-load all reading progress in a single IPC call
       const chaptersMap = Object.fromEntries(library.map((b) => [b.id, b.total_chapters]));
-      try {
-        const allProgress = await invoke<ReadingProgress[]>("get_all_reading_progress");
-        const pMap: Record<string, number> = {};
-        const lrMap: Record<string, number> = {};
-        for (const prog of allProgress) {
-          const total = chaptersMap[prog.book_id] ?? 0;
-          pMap[prog.book_id] = total > 0 ? Math.round(((prog.chapter_index + 1) / total) * 100) : 0;
-          lrMap[prog.book_id] = prog.last_read_at;
-        }
-        setProgressMap(pMap);
-        setLastReadMap(lrMap);
-      } catch {
-        addToast(t("library.progressLoadError", { defaultValue: "Could not load reading progress" }), "error");
-      }
 
-      // Load tags for filtering
-      try {
-        const [tags, assocs] = await Promise.all([
-          invoke<Tag[]>("get_all_tags"),
-          invoke<BookTagAssoc[]>("get_all_book_tags"),
-        ]);
-        setAllTags(tags);
-        // Prune persisted filterTagIds to only IDs that still exist
-        const validIds = new Set(tags.map((tg) => tg.id));
-        setFilterTagIds((prev) => {
-          const pruned = prev.filter((id) => validIds.has(id));
-          return pruned.length === prev.length ? prev : pruned;
-        });
-        const map = new Map<string, Set<string>>();
-        for (const { book_id, tag_id } of assocs) {
-          if (!map.has(book_id)) map.set(book_id, new Set());
-          map.get(book_id)!.add(tag_id);
-        }
-        setBookTagMap(map);
-      } catch {
-        // tag load failure is non-fatal — clear active tag filter to prevent
-        // empty-library lockout when persisted filterTagIds can't be resolved
-        setFilterTagIds([]);
-      }
-
-      // Refresh series sidebar so it reflects any metadata mutations
-      try {
-        const list = await invoke<Array<{ name: string; count: number }>>("get_series");
-        setSeriesList(list);
-      } catch {
-        // non-fatal
-      }
+      // Progress, tags and series are independent, so they run side by side and
+      // each lands as soon as it resolves. None of them can reject (each
+      // handles its own failure), so the Promise.all only joins them.
+      await Promise.all([
+        // Batch-load all reading progress in a single IPC call
+        (async () => {
+          try {
+            const allProgress = await invoke<ReadingProgress[]>("get_all_reading_progress");
+            const pMap: Record<string, number> = {};
+            const lrMap: Record<string, number> = {};
+            for (const prog of allProgress) {
+              const total = chaptersMap[prog.book_id] ?? 0;
+              pMap[prog.book_id] = total > 0 ? Math.round(((prog.chapter_index + 1) / total) * 100) : 0;
+              lrMap[prog.book_id] = prog.last_read_at;
+            }
+            setProgressMap(pMap);
+            setLastReadMap(lrMap);
+          } catch {
+            addToast(t("library.progressLoadError", { defaultValue: "Could not load reading progress" }), "error");
+          }
+        })(),
+        // Load tags for filtering
+        (async () => {
+          try {
+            const [tags, assocs] = await Promise.all([
+              invoke<Tag[]>("get_all_tags"),
+              invoke<BookTagAssoc[]>("get_all_book_tags"),
+            ]);
+            setAllTags(tags);
+            // Prune persisted filterTagIds to only IDs that still exist
+            const validIds = new Set(tags.map((tg) => tg.id));
+            setFilterTagIds((prev) => {
+              const pruned = prev.filter((id) => validIds.has(id));
+              return pruned.length === prev.length ? prev : pruned;
+            });
+            const map = new Map<string, Set<string>>();
+            for (const { book_id, tag_id } of assocs) {
+              if (!map.has(book_id)) map.set(book_id, new Set());
+              map.get(book_id)!.add(tag_id);
+            }
+            setBookTagMap(map);
+          } catch {
+            // tag load failure is non-fatal — clear active tag filter to prevent
+            // empty-library lockout when persisted filterTagIds can't be resolved
+            setFilterTagIds([]);
+          }
+        })(),
+        // Refresh series sidebar so it reflects any metadata mutations
+        (async () => {
+          try {
+            const list = await invoke<Array<{ name: string; count: number }>>("get_series");
+            setSeriesList(list);
+          } catch {
+            // non-fatal
+          }
+        })(),
+      ]);
     } catch (err) {
       setError(friendlyError(err, t));
     } finally {
@@ -362,9 +404,15 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
     }
   }, []);
 
+  // Runs on mount and again each time the Library is shown after being hidden
+  // behind the reader (effects re-run when an <Activity> becomes visible), so
+  // it doubles as the background refresh for what reading changed. It reads
+  // the active collection from the ref: on first mount that is null (all
+  // books), and on a re-show it keeps the collection the user was in. `loaded`
+  // is already true then, so nothing flips back to the skeleton.
   useEffect(() => {
     loadCollections();
-    loadBooks(null);
+    loadBooks(activeCollectionIdRef.current);
     loadRecentlyRead();
     loadSeries();
   }, [loadCollections, loadBooks, loadRecentlyRead, loadSeries]);
@@ -400,8 +448,14 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
     return () => { cancelled = true; };
   }, [loaded, showDiscover]);
 
-  // Reload books when active collection changes
+  // Reload books when active collection changes. Compared against the last
+  // collection seen, because this effect also re-runs (with the same value)
+  // when the Library is shown again after the reader — and the show already
+  // refreshes through the mount effect above.
+  const seenCollectionIdRef = useRef(activeCollectionId);
   useEffect(() => {
+    if (seenCollectionIdRef.current === activeCollectionId) return;
+    seenCollectionIdRef.current = activeCollectionId;
     if (loaded) {
       loadBooks(activeCollectionId);
     }
@@ -822,8 +876,13 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
 
   // Reload the grid whenever a background import finishes so freshly imported
   // books appear without a manual refresh.
+  // Remembers which completion was already handled: the effect re-runs on
+  // every re-show from the reader, and an old completion must not reload again.
+  const handledImportAtRef = useRef<number | null>(null);
   useEffect(() => {
     if (importCtx.lastCompletedAt === null) return;
+    if (handledImportAtRef.current === importCtx.lastCompletedAt) return;
+    handledImportAtRef.current = importCtx.lastCompletedAt;
     const snapshot = preImportIdsRef.current;
     if (snapshot) {
       invoke<BookGridItem[]>("get_library_grid").then((allBooks) => {
@@ -874,6 +933,10 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   // Determine if we're in a manual collection view (enables remove-from-collection)
   const activeCollection = collections.find((c) => c.id === activeCollectionId) ?? null;
   const isManualCollectionView = activeCollection?.type === "manual";
+
+  if (!loaded && !skeletonDue) {
+    return <div className="flex flex-col h-full bg-paper" />;
+  }
 
   if (!loaded) {
     return (
@@ -1218,7 +1281,11 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
       {!kidsMode && <OnboardingWizard onImport={handleImport} onImportFolder={handleImportFolder} />}
 
       {/* Content area */}
-      <div ref={setContentNode} className="flex-1 overflow-y-auto p-6">
+      <div
+        ref={setContentNode}
+        onScroll={(e) => { savedScrollTopRef.current = e.currentTarget.scrollTop; }}
+        className="flex-1 overflow-y-auto p-6"
+      >
         {!hasBooks && activeCollectionId ? (
           <div className="flex flex-col items-center justify-center h-full text-center">
             <p className="text-base font-medium text-ink">{t("library.collectionEmpty")}</p>
