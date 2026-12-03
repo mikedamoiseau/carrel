@@ -152,7 +152,7 @@ When you import a book, Carrel copies the file into its own managed library fold
 
 ### Viewing your books
 
-Books are shown as a cover grid. Each card displays the cover image, title, author, star rating (if set), a reading-status badge, and a format badge for non-EPUB books.
+Books are shown as a cover grid; the columns widen to fill the window. Each card is just the cover, with the title, author and a thin progress line underneath. The cover carries the reading-status badge and a format badge for non-EPUB books. Hover a cover, or tab to it, to see its star rating and metadata (language, year, series) over the bottom of the cover, along with the quick-action buttons.
 
 The status badge (top-right of the cover) reflects where you are with a book:
 
@@ -161,7 +161,7 @@ The status badge (top-right of the cover) reflects where you are with a book:
 - **Finished** (a checkmark) — read to the end
 - **Unread** books show no badge
 
-In the full library view, a **"Continue Reading"** row at the top shows your most recently read books, and a **"Discover"** row shows popular titles from your configured OPDS catalogs. An optional **"Want to Read"** row (enabled in Settings → General) lists the books you've flagged as want-to-read. These sections are hidden when viewing a collection or series, so you see only the relevant books.
+In the full library view, a **"Continue reading"** row at the top shows your most recently read books, and a **"Discover"** row shows popular titles from your configured OPDS catalogs. An optional **"Want to read"** row (enabled in Settings → General) lists the books you've flagged as want-to-read. These sections are hidden when viewing a collection or series, so you see only the relevant books.
 
 Mark a book as **want to read** from the bookmark button on its detail modal, or hover its cover and click the bookmark quick-action. It's a manual flag, independent of a book's reading progress, and it's preserved when you back up and restore your library.
 
@@ -277,6 +277,8 @@ Series data comes from book file metadata (EPUB/CBZ). You can also set or edit s
 
 Click any book card to open it. If you've read it before, Carrel picks up where you left off — same chapter (or page), same scroll position.
 
+Going back to the library is instant and returns you to where you were: the same scroll position, search, filters and collection. Your reading progress updates as you arrive.
+
 ![Reader view](../screenshots/10-reader-epub.png)
 
 ### EPUB reading
@@ -337,7 +339,7 @@ Open the toggle in the header (the eye icon, next to the language switcher) to p
 
 - Reading progress — your place in books
 - Reading-time stats and streaks
-- The recently-read / "Continue Reading" list
+- The recently-read / "Continue reading" list
 - Reading entries in the activity log (deliberate library actions, like importing or deleting a book, are still logged)
 - Cached comic pages and the local copy of a network-mounted book — a comic you open is read straight from its file instead of being extracted into the page cache, and a PDF or comic on a network share is not copied to this computer (pages already cached or copied earlier are still used). Comic pages may therefore load a little slower
 
@@ -429,10 +431,10 @@ is disabled until a word's next review date comes around.
 > dictionary or the source book. Turning the setting back off stops saving new
 > words but keeps everything you've already collected.
 
-**Web reader:** tap the 📚 button in the reader toolbar (next to Highlights) to
+**Web reader:** tap the open-book button in the reader toolbar (next to Highlights) to
 open a drawer of the words you've saved from the book you're currently
 reading — each row shows the word, its part of speech, definition, chapter,
-and save date. Tap a row to jump back to where you looked it up, or ✕ to
+and save date. Tap a row to jump back to where you looked it up, or the X to
 delete it. Deleting removes the word from your vocabulary everywhere, along
 with its review progress — not just from this book's list. Like highlights,
 the drawer reads from your Carrel server, so it needs a connection — an
@@ -487,7 +489,7 @@ clipboard (paste it into Messages, Slack, etc.) or **Save as PNG…** to write i
 to a file. Long quotes are trimmed to fit; books without a cover or author just
 omit those bits.
 
-**Web reader:** the phone/web reader supports highlighting too (EPUB and MOBI). Select text while reading to get the same five-color popup — tap a color to highlight, or the ✎ to highlight and start a note in one go. Tap an existing highlight in the text to recolor it, edit its note, or delete it. The 🖍 button in the reader toolbar opens a highlights drawer listing every highlight in the book with its color, note, and chapter — tap one to jump straight to it, ✎ to edit its note, ✕ to delete it. Highlights are shared with the desktop app: anything you highlight on either side shows up on both. They need a connection to your Carrel server, so they're not available while reading an offline-saved book — the drawer says so, and your highlights reappear once you're back online.
+**Web reader:** the phone/web reader supports highlighting too (EPUB and MOBI). Select text while reading to get the same five-color popup — tap a color to highlight, or the pencil to highlight and start a note in one go. Tap an existing highlight in the text to recolor it, edit its note, or delete it. The pen button in the reader toolbar opens a highlights drawer listing every highlight in the book with its color, note, and chapter — tap one to jump straight to it, the pencil to edit its note, the X to delete it. Highlights are shared with the desktop app: anything you highlight on either side shows up on both. They need a connection to your Carrel server, so they're not available while reading an offline-saved book — the drawer says so, and your highlights reappear once you're back online.
 
 ### Cross-Book Highlight Search
 
@@ -504,7 +506,7 @@ Press `B` in the reader to bookmark the current position. Bookmarks are listed a
 
 ![Bookmarks panel](../screenshots/13-reader-bookmarks.png)
 
-**Web reader:** the phone/web reader has a bookmark button (🔖) in the reader toolbar, in every format. Tap it to open a slide-in panel, then **Add bookmark here** to save your current spot; each bookmark shows its chapter (or page) and how far through it is. Tap a bookmark to jump straight back to it, use the ✏️ to give it a name (adding a bookmark drops you straight into naming it), or use the ✕ to delete one. Bookmarks sync with the desktop app and your other devices.
+**Web reader:** the phone/web reader has a bookmark button (the bookmark icon) in the reader toolbar, in every format. Tap it to open a slide-in panel, then **Add bookmark here** to save your current spot; each bookmark shows its chapter (or page) and how far through it is. Tap a bookmark to jump straight back to it, use the pencil to give it a name (adding a bookmark drops you straight into naming it), or the X to delete one. Bookmarks sync with the desktop app and your other devices.
 
 ---
 
@@ -536,7 +538,7 @@ Carrel can look up metadata from multiple sources. Providers are tried in order 
 | **Comic Vine** | Comics, BD, manga — the most comprehensive free comics database | Free key from comicvine.gamespot.com/api | Disabled (needs key) |
 | **BnF** | French national library — excellent for French editions | None | Enabled |
 
-Providers are tried in the order shown. Use the ▲/▼ buttons next to each provider to change the priority — the first provider to return a match wins.
+Providers are tried in the order shown. Use the up and down chevron buttons next to each provider (labelled "Move *provider* up" and "Move *provider* down" for screen readers) to change the priority — the first provider to return a match wins.
 
 Click "Search" in the edit dialog to look up your book by title and author. From the results you can pull in description, genres, and ratings.
 
@@ -985,9 +987,9 @@ The server runs on port 7788 by default. The port input is editable while the se
 When **Web UI** is enabled, open the URL in a browser. It looks and behaves like the desktop app — same warm color palette, light/dark/system theme, and typography — not a stripped-down mobile page. You'll see:
 
 - **Login screen** — enter the PIN you set in the desktop app
-- **Home** — "Continue Reading", "Want to read", and "Recently Added" shelves for quick access to what you're currently in the middle of (the "Want to read" shelf appears once you've flagged at least one book)
-- **Library** — a grid of book covers with search, series/collection filters, and a sort dropdown (date added, title, author, last read, rating). The grid loads more books automatically as you scroll, so it stays fast even on large libraries. Books you've started show a small progress badge on the cover, and books you've flagged as want-to-read show a 🔖 badge. An always-visible **"Want to read"** toggle in the filter bar narrows the grid to just your flagged books. Tap any book to see its details. Long titles wrap onto as many lines as they need, both on the grid and on the home shelves, so issues of the same magazine that differ only at the end of the title can still be told apart.
-- **Book detail** — shows cover, title, author, format, and a progress bar. On a phone, a long title at the top of this page (and of the reader) wraps by word; if there isn't room for it beside the back button and the header icons, the icons drop to a second row. A single always-visible button starts reading: **Continue** to pick up where you left off, or **Read** to start from the beginning. The **⋯ More** menu next to it holds the other actions — **Start Over** (shown once you have progress), **Save offline**, and **Download** (which saves the original file to your device) — each as an icon-and-label row. A separate **🔖 Want to read** button marks or unmarks the book (the change is saved instantly and shared with the desktop app).
+- **Home** — "Continue reading", "Want to read", and "Recently added" shelves for quick access to what you're currently in the middle of (the "Want to read" shelf appears once you've flagged at least one book). Each shelf scrolls sideways; it starts level with its heading and fades at its edges instead of showing a scrollbar.
+- **Library** — a grid of book covers (just the cover, with the title and author underneath; on a computer, hovering or tabbing to a cover lifts it) with search, series/collection filters, and a sort dropdown (date added, title, author, last read, rating). The grid loads more books automatically as you scroll, so it stays fast even on large libraries. Books you've started show a thin progress line under the title, and books you've flagged as want-to-read show a small bookmark badge. An always-visible **"Want to read"** toggle in the filter bar narrows the grid to just your flagged books. Tap any book to see its details. Long titles wrap onto as many lines as they need, both on the grid and on the home shelves, so issues of the same magazine that differ only at the end of the title can still be told apart.
+- **Book detail** — shows cover, title, author, format, and a progress bar. On a phone, a long title at the top of this page (and of the reader) wraps by word; if there isn't room for it beside the back button and the header icons, the icons drop to a second row. A single always-visible button starts reading: **Continue** to pick up where you left off, or **Read** to start from the beginning. The **⋯ More** menu next to it holds the other actions — **Start Over** (shown once you have progress), **Save offline**, and **Download** (which saves the original file to your device) — each as an icon-and-label row. A separate **Want to read** button (with a bookmark icon) marks or unmarks the book (the change is saved instantly and shared with the desktop app).
 - **Reader** — EPUBs show chapter content with prev/next navigation; Carrel prefetches the neighbouring chapters in the background, so turning to the next chapter is instant even over the network. PDFs and comics show page images with prev/next buttons, and swiping left/right on a touch screen turns the page with a short animation. You can zoom into a page up to 5× with Ctrl+scroll (or a Mac trackpad pinch) and pan around it by scrolling — on a touch screen, pinch with two fingers to zoom and drag with one finger to pan, or double-tap to jump to 2.5× and double-tap again to zoom back out; zoom resets when you turn the page or switch fit mode. (Tap-to-turn waits a fraction of a second to distinguish a double-tap.) Your reading position is saved as you go, so opening the same book later — on this device or another — resumes where you stopped. Note: "Don't track this session" is a single app-wide switch shared with the desktop app, so if it's on there, reading here pauses tracking too, even though the web UI has no toggle or indicator of its own for it.
 - **Jump to a chapter (web)** — while reading an EPUB or MOBI, tap the **Contents** button in the reader toolbar (where a page-image book shows its page slider) to open a slide-in table of contents. Tap any chapter to jump straight to it; the chapter you're in is highlighted. If a book has only one chapter or no readable table of contents, the toolbar shows a plain chapter label instead of the button.
 - **Adjust reading text (web)** — while reading an EPUB or MOBI, tap the **Aa** button in the reader toolbar to open a text-settings popover with four controls: **font size**, **line spacing**, **reading font** (Lora, Literata, DM Sans, or the dyslexia-friendly **OpenDyslexic**), and **column width** (Narrow / Medium / Wide). Changes apply immediately, and your place in the chapter is kept when the text reflows. The settings are remembered in your browser and apply across all books. All four fonts are built into Carrel and served by it — no external font downloads — so when a book is saved for offline reading over a secure (HTTPS/localhost) connection it still renders in your chosen font offline; over a plain-HTTP LAN address the fonts load the first time you use them. (Page-image formats — PDF, CBZ, CBR — have no Aa control, since their text is part of the page image.)
@@ -1037,7 +1039,7 @@ You can download individual books to a device so they open and read without a co
 
 **Requirements.** Offline saving needs the web UI to be served over a **secure context**: `https` (for example through a Tailscale or reverse-proxy certificate — see the remote-access notes) or `localhost`. Over a plain-HTTP LAN address the browser won't allow the offline machinery, so the **Save offline** button doesn't appear there.
 
-**Saving a book.** Open a book's detail page and, from the **⋯ More** menu, tap **Save offline**. Carrel downloads its chapters (or comic/PDF pages, stored at a reduced width to save space) with a progress counter; you can **Cancel** mid-save. When it finishes, the same menu shows **Saved · <size>** with a **Remove offline copy** button and your total offline storage use, and the book gets a small ⤓ badge on the library grid. (This is separate from the **Download** button, which exports the original full-size book file to your device.)
+**Saving a book.** Open a book's detail page and, from the **⋯ More** menu, tap **Save offline**. Carrel downloads its chapters (or comic/PDF pages, stored at a reduced width to save space) with a progress counter; you can **Cancel** mid-save. When it finishes, the same menu shows **Saved · <size>** with a **Remove offline copy** button and your total offline storage use, and the book gets a small download-arrow badge on the library grid. (This is separate from the **Download** button, which exports the original full-size book file to your device.)
 
 **Profiles.** Downloads belong to the profile they were made under. Switch profiles and you see only that profile's downloaded books — the others are kept, not deleted, and come back when you switch back. If the web UI loads while the server is reachable but can't confirm which profile is active (for example, the connection drops at that moment), Carrel stops using offline copies until it can — so going offline in that state won't open another profile's downloads. Reload the page once the connection is stable and offline copies work again.
 

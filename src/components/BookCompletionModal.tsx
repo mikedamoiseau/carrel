@@ -7,6 +7,10 @@ import { useFocusTrap } from "../lib/useFocusTrap";
 import { formatDuration } from "../lib/utils";
 import StarRating from "./StarRating";
 import { useToast } from "./Toast";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
+import { Icon } from "./Icon";
+import { notifyLibraryChanged } from "../lib/libraryChanges";
 
 interface BookCompletionModalProps {
   bookId: string;
@@ -17,17 +21,19 @@ interface BookCompletionModalProps {
   onClose: () => void;
 }
 
-export default function BookCompletionModal({
+function BookCompletionContent({
   bookId,
   title,
   author,
   coverPath,
   readingTimeSecs,
   onClose,
-}: BookCompletionModalProps) {
+  state,
+  onAnimationEnd,
+}: BookCompletionModalProps & PresenceProps) {
   const { t } = useTranslation();
   const { addToast } = useToast();
-  const dialogRef = useFocusTrap(onClose);
+  const dialogRef = useFocusTrap(onClose, state === "open");
   const [rating, setRating] = useState(0);
   const [ratingSubmitted, setRatingSubmitted] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -72,6 +78,9 @@ export default function BookCompletionModal({
           publishYear: null,
           rating: r,
         });
+        // The reader sits over a hidden Library whose stars, rating filter
+        // and sort would otherwise show the old rating.
+        notifyLibraryChanged();
         setRatingSubmitted(true);
         addToast(t("celebration.ratingSubmitted"), "success");
       } catch {
@@ -85,16 +94,19 @@ export default function BookCompletionModal({
   return (
     <>
       <div
-        className="absolute inset-0 bg-ink/40 backdrop-blur-sm z-[60] animate-fade-in"
+        {...presenceAttrs(state)}
+        className={`absolute inset-0 z-[60] ${SCRIM_CLASS}`}
         onClick={onClose}
       />
-      <div className="absolute inset-0 z-[60] flex items-center justify-center p-4 pointer-events-none">
+      <div {...presenceAttrs(state)} className="absolute inset-0 z-[60] flex items-center justify-center p-4 pointer-events-none">
         <div
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={t("celebration.title")}
-          className="bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-sm pointer-events-auto animate-slide-in-up overflow-hidden"
+          data-state={state}
+          className={`bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-sm pointer-events-auto ${MODAL_CLASS} overflow-hidden`}
+          onAnimationEnd={onAnimationEnd}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="relative bg-warm-subtle px-6 pt-8 pb-6 flex flex-col items-center">
@@ -104,7 +116,7 @@ export default function BookCompletionModal({
               </div>
             ) : (
               <div className="w-24 aspect-[2/3] rounded-lg mb-4 bg-warm-border/30 flex items-center justify-center">
-                <span className="text-3xl" aria-hidden="true">📖</span>
+                <Icon name="book" size={32} className="text-ink-muted/30" />
               </div>
             )}
             <h2 className="font-serif text-lg font-semibold text-ink text-center leading-snug">
@@ -142,8 +154,9 @@ export default function BookCompletionModal({
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-accent text-center font-medium">
-                ✓ {t("celebration.ratingThanks")}
+              <p className="flex items-center justify-center gap-1 text-center text-xs text-accent font-medium">
+                <Icon name="check" size={12} />
+                {t("celebration.ratingThanks")}
               </p>
             )}
           </div>
@@ -162,3 +175,5 @@ export default function BookCompletionModal({
     </>
   );
 }
+
+export default withPresence<BookCompletionModalProps>(BookCompletionContent);

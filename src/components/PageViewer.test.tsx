@@ -316,3 +316,58 @@ describe("PageViewer — zoom-settle loading spinner suppression", () => {
     expect(screen.queryByText("reader.loadingPage")).toBeNull();
   });
 });
+
+describe("PageViewer — page-turn slide and reduced motion", () => {
+  // The slide is a Web Animations call, which the global reduced-motion CSS
+  // rule cannot reach, so PageViewer must check the preference itself.
+  beforeEach(() => {
+    // Undo the deferred harness above (clearAllMocks keeps implementations):
+    // pages must resolve immediately so the turn completes and slides.
+    invokeMock.mockImplementation((cmd: string) =>
+      cmd === "get_pdf_page_bytes" || cmd === "get_comic_page_bytes"
+        ? Promise.resolve(pageBytes())
+        : Promise.resolve([]),
+    );
+  });
+
+  async function turnPageAndGetKeyframes(reduce: boolean) {
+    window.matchMedia = vi.fn((query: string) => ({
+      matches: reduce && query.includes("prefers-reduced-motion"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    const raf = vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((cb) => {
+      cb(0);
+      return 0;
+    });
+    const animate = vi.mocked(Element.prototype.animate);
+
+    render(<PageViewer bookId="b1" format="pdf" totalPages={10} />);
+    await flush();
+    animate.mockClear(); // the initial load never slides; only the turn counts
+
+    act(() => {
+      fireEvent.keyDown(window, { key: "ArrowRight" });
+    });
+    for (let i = 0; i < 5; i++) await flush();
+    const rafCalls = raf.mock.calls.length;
+    raf.mockRestore();
+    expect(rafCalls).toBeGreaterThan(0);
+
+    expect(animate).toHaveBeenCalledTimes(1);
+    return animate.mock.calls[0][0] as Keyframe[];
+  }
+
+  it("slides the new page in from the side by default", async () => {
+    const [from] = await turnPageAndGetKeyframes(false);
+    expect(from.transform).toMatch(/-50% \+ -?\d+(\.\d+)?px/);
+  });
+
+  it("fades in place, with no slide, when the user prefers reduced motion", async () => {
+    const [from, to] = await turnPageAndGetKeyframes(true);
+    expect(from.transform).toBe("translate(calc(-50%), calc(-50%))");
+    expect(from.opacity).toBeLessThan(1);
+    expect(to.opacity).toBe(1);
+  });
+});

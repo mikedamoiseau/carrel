@@ -1,8 +1,22 @@
 import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useFocusTrap } from "../lib/useFocusTrap";
+import {
+  MODAL_CLASS,
+  OVERLAY_EXIT_MS,
+  SCRIM_CLASS,
+  presenceAttrs,
+  useHeldWhileClosed,
+  usePresence,
+} from "../hooks/usePresence";
 
 interface ConfirmDialogProps {
+  /**
+   * Whether the dialog is open. Defaults to `true` for callers that mount it
+   * only while a confirmation is pending; pass it instead so the dialog can
+   * play its exit animation before unmounting.
+   */
+  open?: boolean;
   /** Heading / question. */
   title: string;
   /** Optional body copy explaining the consequence. */
@@ -34,36 +48,59 @@ interface ConfirmDialogProps {
  * docs/UX-CONVENTIONS.md, decisions belong in a dialog — reversible actions
  * use an undo toast instead (see `useUndoableRemoval`).
  *
- * Controlled: the caller mounts it only while a confirmation is pending.
+ * Controlled: the caller either mounts it only while a confirmation is
+ * pending, or keeps it mounted and drives `open` so the exit can play.
  */
 export default function ConfirmDialog({
-  title,
-  message,
-  confirmLabel,
-  cancelLabel,
-  destructive = true,
-  confirmDisabled = false,
-  children,
+  open = true,
+  title: liveTitle,
+  message: liveMessage,
+  confirmLabel: liveConfirmLabel,
+  cancelLabel: liveCancelLabel,
+  destructive: liveDestructive = true,
+  confirmDisabled: liveConfirmDisabled = false,
+  children: liveChildren,
   autoFocus = "cancel",
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   const { t } = useTranslation();
-  const dialogRef = useFocusTrap(onCancel, true, autoFocus === "dialog");
+  const { mounted, state, onAnimationEnd } = usePresence(open, OVERLAY_EXIT_MS);
+  const dialogRef = useFocusTrap(onCancel, state === "open", autoFocus === "dialog");
+  // The parent may change these in the same update that closes the dialog
+  // (e.g. a selection count dropping to 0); show what was on screen.
+  const { title, message, confirmLabel, cancelLabel, destructive, confirmDisabled, children } =
+    useHeldWhileClosed(open, {
+      title: liveTitle,
+      message: liveMessage,
+      confirmLabel: liveConfirmLabel,
+      cancelLabel: liveCancelLabel,
+      destructive: liveDestructive,
+      confirmDisabled: liveConfirmDisabled,
+      children: liveChildren,
+    });
+
+  if (!mounted) return null;
 
   return (
     <>
       <div
-        className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[90] animate-fade-in"
+        {...presenceAttrs(state)}
+        className={`fixed inset-0 z-[90] ${SCRIM_CLASS}`}
         onClick={onCancel}
       />
-      <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 pointer-events-none">
+      <div
+        {...presenceAttrs(state)}
+        className="fixed inset-0 z-[90] flex items-center justify-center p-4 pointer-events-none"
+      >
         <div
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={title}
-          className="bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-sm pointer-events-auto animate-slide-in-up overflow-hidden focus:outline-none"
+          data-state={state}
+          className={`bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-sm pointer-events-auto ${MODAL_CLASS} overflow-hidden focus:outline-none`}
+          onAnimationEnd={onAnimationEnd}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="px-6 py-5 space-y-3">

@@ -1,14 +1,21 @@
 import { describe, it, expect } from "vitest";
-import { resolve } from "node:path";
+import { relative, resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import {
+  collectSourceFiles,
   findButtonOpensModal,
+  findGlyphIcons,
+  findIconOnlyButtonsWithoutLabel,
+  findInlineSvg,
   findMissingDarkVariants,
   findOffClusterDuration,
   findOffGridSpacing,
   findOffNormStrokeWidth,
   findSettingsSections,
+  jsxTextNodes,
+  scanTreeForGlyphIcons,
   scanTreeForMissingDarkVariants,
+  scanTreeForRawBookGlyph,
   scanTreeForOffClusterDuration,
   scanTreeForOffGridSpacing,
   scanTreeForOffNormStrokeWidth,
@@ -305,5 +312,212 @@ describe("repo dark-mode coverage", () => {
       );
     }
     expect(findings).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Desktop icons (M6b) — `components/Icon.tsx` is the single source of glyphs.
+// ---------------------------------------------------------------------------
+describe("findInlineSvg", () => {
+  it("reports each <svg tag with its line", () => {
+    const src = `a\n<svg width="1">\n</svg>\n<svg/>`;
+    expect(findInlineSvg(src, "x.tsx").map((f) => f.line)).toEqual([2, 4]);
+  });
+
+  it("does not match an <Icon element", () => {
+    expect(findInlineSvg(`<Icon name="x" />`, "x.tsx")).toEqual([]);
+  });
+});
+
+describe("findIconOnlyButtonsWithoutLabel", () => {
+  it("flags an icon-only button with no aria-label", () => {
+    const src = `<button type="button" onClick={() => go()} title="Go"><Icon name="x" /></button>`;
+    expect(findIconOnlyButtonsWithoutLabel(src, "x.tsx")).toHaveLength(1);
+  });
+
+  it("flags an icon-only button whose icon is still an inline svg", () => {
+    const src = `<button onClick={() => go()}><svg viewBox="0 0 24 24"><path d="M0 0"/></svg></button>`;
+    expect(findIconOnlyButtonsWithoutLabel(src, "x.tsx")).toHaveLength(1);
+  });
+
+  it("accepts an icon-only button that carries an aria-label", () => {
+    const src = `<button onClick={() => go()} aria-label={t("a.b")}><Icon name="x" /></button>`;
+    expect(findIconOnlyButtonsWithoutLabel(src, "x.tsx")).toEqual([]);
+  });
+
+  it("accepts a button whose icon sits beside a visible label", () => {
+    const src = `<button onClick={() => go()}><Icon name="x" />{t("common.close")}</button>`;
+    expect(findIconOnlyButtonsWithoutLabel(src, "x.tsx")).toEqual([]);
+  });
+
+  it("accepts a button whose expression can render text in any branch", () => {
+    const busy = `<button onClick={go}>{busy ? <Spinner size={14} /> : label}</button>`;
+    expect(findIconOnlyButtonsWithoutLabel(busy, "x.tsx")).toEqual([]);
+    const str = `<button onClick={go}>{busy ? <Spinner /> : "Import"}</button>`;
+    expect(findIconOnlyButtonsWithoutLabel(str, "x.tsx")).toEqual([]);
+    const tcall = `<button onClick={go}>{busy ? <Spinner /> : t("a.b")}</button>`;
+    expect(findIconOnlyButtonsWithoutLabel(tcall, "x.tsx")).toEqual([]);
+  });
+
+  it("still flags a conditional that only chooses between icons", () => {
+    const src = `<button onClick={go}>{open ? <Icon name="x" /> : <Icon name="menu" />}</button>`;
+    expect(findIconOnlyButtonsWithoutLabel(src, "x.tsx")).toHaveLength(1);
+  });
+
+  it("accepts a button with literal text beside the icon", () => {
+    const src = `<button><Icon name="x" /> Close</button>`;
+    expect(findIconOnlyButtonsWithoutLabel(src, "x.tsx")).toEqual([]);
+  });
+
+  it("reads past => and > inside attribute expressions", () => {
+    const src = `<button onClick={() => a > b && go()} aria-label="x"><Icon name="x" /></button>\n<button onClick={() => a > b && go()}><Icon name="x" /></button>`;
+    const out = findIconOnlyButtonsWithoutLabel(src, "x.tsx");
+    expect(out.map((f) => f.line)).toEqual([2]);
+  });
+});
+
+const MIGRATED_ICON_SURFACES = [
+  "screens/Library.tsx",
+  "components/BookCard.tsx",
+  "components/BookCardSlot.tsx",
+  "components/TagFilter.tsx",
+  "components/WantToReadToggle.tsx",
+  "components/ReaderPane.tsx",
+  "components/OverflowMenu.tsx",
+  "components/PrivateModeToggle.tsx",
+];
+describe("repo icons", () => {
+  it.each(MIGRATED_ICON_SURFACES)("%s draws every icon through <Icon>, with no inline svg", (rel) => {
+    const source = readFileSync(resolve(SRC, rel), "utf8");
+    // The one deliberate keep: the Library sort header's stacked ▲▼ carets, two
+    // 8x5 filled triangles that are a typographic marker, not a glyph.
+    const sortCarets = rel === "screens/Library.tsx" ? 2 : 0;
+    expect(findInlineSvg(source, rel)).toHaveLength(sortCarets);
+    if (sortCarets) expect(source.match(/viewBox="0 0 8 5"/g)).toHaveLength(sortCarets);
+  });
+
+  it.each(MIGRATED_ICON_SURFACES)("%s gives every icon-only button an aria-label", (rel) => {
+    const source = readFileSync(resolve(SRC, rel), "utf8");
+    expect(findIconOnlyButtonsWithoutLabel(source, rel)).toEqual([]);
+  });
+
+  it("gives every icon-only button in the app an aria-label, not just a title", () => {
+    const files = collectSourceFiles(SRC).filter((f) => f.endsWith(".tsx"));
+    // Not vacuous: the walk reached the whole component tree.
+    expect(files.length).toBeGreaterThan(60);
+    const unlabelled = files.flatMap((f) =>
+      findIconOnlyButtonsWithoutLabel(readFileSync(f, "utf8"), relative(SRC, f)).map((x) => `${x.file}:${x.line}`),
+    );
+    expect(unlabelled).toEqual([]);
+  });
+
+  it("keeps the book glyph in Icon.tsx only", () => {
+    const findings = scanTreeForRawBookGlyph(SRC);
+    expect(findings).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Glyph icons (M6c) — no emoji or glyph character stands in for an icon.
+// ---------------------------------------------------------------------------
+describe("findGlyphIcons", () => {
+  const scan = (src: string, keeps: Parameters<typeof findGlyphIcons>[2] = [], file = "x.tsx") =>
+    findGlyphIcons(src, file, keeps).map((f) => [f.line, f.match]);
+
+  it("flags a dingbat, an arrow, a geometric shape and an emoji as JSX text", () => {
+    expect(scan(`<b>✕</b>`)).toEqual([[1, "✕"]]);
+    expect(scan(`<b>{t("a")} →</b>`)).toEqual([[1, "→"]]);
+    expect(scan(`\n<b>\n  ▲\n</b>`)).toEqual([[3, "▲"]]);
+    expect(scan(`<span>📖</span>`)).toEqual([[1, "📖"]]);
+  });
+
+  it("flags a glyph-only string, such as a map value rendered as an icon", () => {
+    expect(scan(`const ICONS = { a: "✎" };`)).toEqual([[1, "✎"]]);
+    expect(scan("const ICONS = { a: ' ⇄ ' };")).toEqual([[1, "⇄"]]);
+  });
+
+  it("flags a glyph that is a string child of a JSX expression", () => {
+    expect(scan(`<b>{"×"}</b>`)).toEqual([[1, "×"]]);
+    expect(scan(`<b>{"Next →"}</b>`)).toEqual([[1, "→"]]);
+    expect(scan(`<b>{open ? "▲" : "▼"}</b>`)).toEqual([
+      [1, "▲"],
+      [1, "▼"],
+    ]);
+  });
+
+  it("flags a glyph written as an entity or an escape", () => {
+    expect(scan(`<b>&rarr;</b>`)).toEqual([[1, "&rarr;"]]);
+    expect(scan(`<b>&crarr;</b>`)).toEqual([[1, "&crarr;"]]);
+    expect(scan(`<b>&#x2715;</b>`)).toEqual([[1, "&#x2715;"]]);
+    expect(scan(`<b>{"\\u2713"}</b>`)).toEqual([[1, "\\u2713"]]);
+    expect(scan(`const f = "\\uD83D\\uDCD6";`)).toEqual([[1, "\\uD83D\\uDCD6"]]);
+    expect(scan(`const f = "\\u{1F4D6}";`)).toEqual([[1, "\\u{1F4D6}"]]);
+  });
+
+  it("does not scan strings that are not icons: log messages, labels, regexes, prose", () => {
+    expect(scan(`console.warn("a → b");`)).toEqual([]);
+    expect(scan(`<button aria-label="Next →" />`)).toEqual([]);
+    expect(scan(`const r = /[←-⇿]/;`)).toEqual([]);
+    expect(scan(`const keys = { keys: "← / →" };`)).toEqual([]);
+    expect(scan(`const r = new RegExp("[←-⇿]");`)).toEqual([]);
+  });
+
+  it("flags × and − only when each is the whole text of a node, so 1200×800 and A− pass", () => {
+    expect(scan(`<button>×</button>`)).toEqual([[1, "×"]]);
+    expect(scan(`<button>&times;</button>`)).toEqual([[1, "&times;"]]);
+    expect(scan(`<button>\n  −\n</button>`)).toEqual([[2, "−"]]);
+    expect(scan(`<button>{"−"}</button>`)).toEqual([[1, "−"]]);
+    expect(scan(`<p>1200×800</p><b>A−</b><b>A+</b>`)).toEqual([]);
+  });
+
+  it("ignores punctuation and typographic text: dashes, bullets, ellipses", () => {
+    expect(scan(`<p>a — b · c • d … e – f</p>`)).toEqual([]);
+  });
+
+  it("ignores comments, but not a // that sits inside a string", () => {
+    expect(scan(`// → next\n/* ✕ close */\n{/* ✓ done */}`)).toEqual([]);
+    expect(scan(`<b>{" // ✕"}</b>`)).toEqual([[1, "✕"]]);
+    expect(scan(`<a href="https://x.test">go</a> // ✕ after`)).toEqual([]);
+  });
+
+  it("excuses a glyph only in its own file, on a line carrying its marker", () => {
+    const keeps = [{ file: "x.tsx", marker: "key-hint", glyphs: "↵" }];
+    expect(scan(`<span data-key-hint>↵</span>`, keeps)).toEqual([]);
+    // The marker is on another line: moving it off the glyph makes the guard fail.
+    expect(scan(`<span\n  data-key-hint\n>↵</span>`, keeps)).toEqual([[3, "↵"]]);
+    expect(scan(`<span data-key-hint>→</span>`, keeps)).toEqual([[1, "→"]]);
+    expect(scan(`<span>↵</span>`, keeps)).toEqual([[1, "↵"]]);
+    // The same marker and glyph in a different file are not excused.
+    expect(scan(`<span data-key-hint>↵</span>`, keeps, "y.tsx")).toEqual([[1, "↵"]]);
+  });
+});
+
+describe("jsxTextNodes", () => {
+  it("returns the text between a tag and the next tag, without markup or expressions", () => {
+    expect(jsxTextNodes(`<a><b>Hi</b> there <i/>{x}</a>`)).toEqual(["Hi", " there "]);
+  });
+
+  it("reads text after an expression child", () => {
+    expect(jsxTextNodes(`<b>{t("a")} more</b>`)).toEqual([" more"]);
+  });
+
+  it("does not read a comparison or a generic as a tag", () => {
+    expect(jsxTextNodes(`const ok = a > b && c < d;`)).toEqual([]);
+    expect(jsxTextNodes(`const [x] = useState<string>("a b");`)).toEqual([]);
+    expect(jsxTextNodes(`const el = ok > 1 && <b>real</b>;`)).toEqual(["real"]);
+  });
+
+  it("reads past => and > inside a tag's attributes", () => {
+    expect(jsxTextNodes(`<button onClick={() => a > b && go()}>Go</button>`)).toEqual(["Go"]);
+  });
+});
+
+describe("repo glyph icons", () => {
+  it("has no emoji or glyph character standing in for an icon in any component", () => {
+    const { findings, files, textNodes } = scanTreeForGlyphIcons(SRC);
+    expect(findings.map((f) => `${f.file}:${f.line} ${f.match}`)).toEqual([]);
+    // Not vacuous: the scan really walked the tree and saw its JSX text.
+    expect(files).toBeGreaterThan(60);
+    expect(textNodes).toBeGreaterThan(50);
   });
 });

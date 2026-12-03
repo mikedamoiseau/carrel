@@ -5,6 +5,153 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **Desktop library stays smooth under the mouse.** Moving the pointer over
+  the library no longer re-renders the whole screen, and the Continue
+  reading / Want to read rows above the grid are no longer rebuilt on every
+  re-render (their covers stopped reloading and their scroll position stops
+  resetting). The drag preview now appears only once a book is actually
+  dragged, not on a plain click.
+- **Dialogs opened from inside Settings are centred on the window again.**
+  Confirmations and similar dialogs opened from the Settings panel were
+  centred inside the panel; the panel's slide-in left a transform behind that
+  made it their containing block. The slide-in now ends with no transform.
+- **Desktop toasts pause on hover.** Hovering a toast now holds it open; it
+  finishes its remaining time when the pointer leaves. Before, the pause was
+  never wired up and an Undo toast could expire under the cursor.
+- **Web UI uses its own fonts.** The web UI now renders in DM Sans and reads
+  chapters in Lora, as intended. A font-name mismatch made phones fall back
+  to the system font.
+- **Web UI Kids-mode pills have their border back** (they used colour names
+  that were never defined).
+
+### Changed
+- **Smoother motion on both apps.**
+  - Desktop transitions that don't set their own easing now share one
+    ease-out curve.
+  - Hover buttons on book covers fade in instead of popping.
+  - Web UI toasts slide in and out.
+  - On phones, tapping a card or button gives a slight press instead of the
+    grey tap box.
+- **Reduce motion is respected more fully on desktop.** With the system
+  setting on, spinners and pulsing placeholders rest instead of flickering,
+  delayed entrances show at once, and comic and PDF page turns fade
+  instead of sliding.
+- **Dark mode polish.**
+  - Desktop focus rings no longer draw a white halo.
+  - The web UI's dropdowns, sliders and scrollbars follow the dark theme.
+  - Desktop book cards show their focus ring for keyboard focus only, not on
+    a mouse click.
+- **Returning from a book no longer reloads the desktop library.** The
+  library now stays in memory while you read, so going back is instant and
+  lands where you left it: same scroll position, search, filters and
+  collection. It refreshes quietly in the background to pick up your new
+  reading progress, without the loading skeleton.
+- **Desktop library opens faster.** The grid appears as soon as your books
+  are loaded instead of waiting for progress, tags and series, which now load
+  alongside it. The loading skeleton only shows if loading takes noticeably
+  long.
+- **Desktop dialogs and toasts now animate out as well as in.** Confirmations,
+  the book details, edit and bulk-edit dialogs, reading stats, shortcuts help,
+  the update and What's New windows, the first-run welcome and the like fade
+  and settle away instead of vanishing, and toasts fade out when they expire.
+  All share one backdrop (a soft blur of the page); while a dialog is closing
+  it no longer takes clicks or keystrokes. With Reduce motion on they disappear at once.
+- **Desktop panels, drawers and menus now animate out as well as in.**
+  Settings, Collections, the table of contents, Bookmarks and Highlights
+  slide away instead of vanishing; the vocabulary list, catalog browser,
+  activity log and the confirmation windows inside Settings and the catalog
+  browser fade away like the other dialogs; and the tag filter, language
+  switcher, the reader's more-actions menu, the Add books menu, the profile
+  menu, the private-mode popover, a collection's share menu and the Discover
+  summary pop out instead of blinking off, and the Add books by URL dialog
+  fades like the other dialogs. The backdrop behind a side panel is now a
+  light tint with no blur, so opening Settings from the reader no longer blurs
+  the page you are styling. While a panel is closing it takes no clicks or
+  keystrokes. With Reduce motion on they disappear at once.
+- **Desktop screens crossfade, and a cover flies into its details.** Opening a
+  book fades the reader in over the library (and going back does the reverse)
+  instead of the reader sliding up on its own. Opening a book's details from
+  its card now lifts the cover off the grid and carries it into the dialog,
+  and closing the dialog flies it back to its card. Where the window can't do
+  this (older web views) the reader keeps its slide-up and the dialog its
+  scale-in as before. With Reduce motion on, the cover does not fly: the
+  dialog opens and closes as it did, and the screens still fade.
+- **Web UI screens fade, and a tapped cover flies into the book's details.**
+  Opening a book from the library, going back, and moving between a book's
+  details and the reader now cross-fade instead of cutting. Tapping a card
+  (or a Recently Added / Want to read card) lifts its cover and carries it to
+  the cover on the details page. The details page appears at once with the
+  title, author, format and the cover you tapped, and its header stays put
+  while the rest loads; the sharper full-size cover replaces the thumbnail
+  when it is ready. Tab switches, filters, search, chapter and page turns
+  stay instant. Browsers without view transitions, and Reduce motion, keep
+  the plain cut.
+- **Web UI uses one icon set.** The close, back, edit, delete, bookmark,
+  highlight, saved-words, toolbar-menu and previous/next buttons, the
+  want-to-read and offline badges, the filter and contents carets, and the
+  profile menu's check and lock marks were emoji and text characters that look
+  different on every phone. They are now the same line icons as the header, and
+  every icon-only button has a screen-reader name. The reader's Prev / Next
+  buttons are chevrons, and a collection with no icon of its own shows a folder
+  icon instead of a folder emoji. The Collections screen's series rows use the
+  same library icon as the rest of the web UI.
+- **Desktop app draws its icons from one module.** The book glyph that was
+  pasted into eight files is one icon, and the Library toolbar and the book
+  card's hover buttons use a single stroke weight each, where they used to mix
+  two. The reader toolbar is on it too, including its overflow menu, its
+  private-mode button and the Keyboard shortcuts item (a keyboard icon instead
+  of a `?`), and so are the emoji and text characters that stood in for icons
+  around the app: the activity log's row badges, the reorder arrows and the
+  folder-move arrow in Settings, the font-size and zoom steppers, the What's new
+  banner and changelog link, the clear-rating, dismiss-suggestion and toast
+  close buttons, and the check marks and sparkles in the preset picker, the
+  book-completion dialog and the reading goals. The cancel-scan button, the
+  select toggle, the book card's scan-for-metadata button, the tag filter's chip
+  remove buttons, the What's new close button, the profile manager button, the
+  book details' scan button and the Collections suggestion's dismiss button now
+  have screen-reader names. Two checks over the desktop source keep glyphs and
+  unlabelled icon-only buttons from coming back.
+- **Desktop book cards put the cover first.** The card box is gone: each book
+  is now just its cover, a little rounded with a soft warm shadow and a fine
+  inner edge, and the title, author and a thin progress line sit on the page
+  beneath it. The star rating and the language/year/series tags moved onto the
+  cover, where they appear when you hover it or tab to it. On hover the cover
+  lifts and its shadow deepens (with Reduce motion on, the shadow still fades
+  but the cover stays put). The grid's columns now stretch to fill the window
+  instead of leaving a gap at the right edge, and the Continue reading, Want to
+  read and Discover rows use the same covers (with the author under the title)
+  under serif, sentence-case headings. The series and collection headers
+  ("Other books", a series name) and the stacked-series cards follow the same
+  style. Card text is never smaller than 12px, the quick-action buttons and
+  details now also appear when you tab to a card, and the green and amber
+  Active/Paused badge colours adapt to dark mode.
+- **Web UI book cards put the cover first, and its headings are serif.** The
+  card box is gone here too: on the library grid and the home shelves each book
+  is just its cover, a little rounded with a soft warm shadow (denser in dark
+  mode) and a fine inner edge, with the title, author and a thin progress line
+  on the page beneath it. The format label came off the grid card (the book
+  page still shows it), and shelf cards gained the author line. On hover, or
+  when you tab to a card, the cover lifts and its shadow deepens; the card
+  itself never moves, so the click target stays put. With Reduce motion on, the
+  cover stays put and its deeper shadow simply appears, without movement. The
+  home shelves' headings are now sentence case ("Continue reading", "Recently added", "All books") in Playfair
+  Display, which the web UI now ships (no external font download). Each shelf
+  row starts on the same left edge as its heading, fades out toward its right
+  edge (a cue that it scrolls, since its scrollbar is now hidden), and leaves
+  room above and below so a lifted cover is not clipped. The "All Books" filter
+  button is now "All books" to match. The grid's columns are a little narrower
+  to match the desktop (more columns on wide windows; phones still get two).
+- **Web UI book page** reserves space for the cover while it loads, so the
+  text below no longer jumps down by a whole cover's height.
+- **Web UI menus, popovers and drawers now animate in and out.** The Aa text
+  settings, filter dropdowns, the book page's More menu, the profile menu, the
+  highlight and Define popovers, the keyboard shortcuts help and the Kids
+  dialogs fade and settle in and out instead of popping, and the Contents,
+  Bookmarks, Highlights and Saved words drawers share one slide. A dimmed
+  backdrop now sits behind an open drawer, and tapping it closes the drawer.
+  With Reduce motion on, they fade without moving.
+
 ## [3.3.0] - 2026-11-24
 
 ### Security

@@ -1,4 +1,4 @@
-import { useState, useCallback, lazy, Suspense, useEffect, useRef } from "react";
+import { useState, useCallback, lazy, Suspense, useEffect, useRef, Activity, ViewTransition } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate } from "react-router-dom";
 import { listen } from "@tauri-apps/api/event";
@@ -21,9 +21,15 @@ import { useKidsMode } from "./hooks/useKidsMode";
 import ImportStatusBar from "./components/ImportStatusBar";
 import AnalyticsConsentDialog from "./components/AnalyticsConsentDialog";
 import UpdateCheckHost from "./components/UpdateCheckHost";
+import ScanEventsHost from "./components/ScanEventsHost";
 import Library from "./screens/Library";
 import ReaderSkeleton from "./components/ReaderSkeleton";
 import ReaderErrorBoundary from "./components/ReaderErrorBoundary";
+import { Icon } from "./components/Icon";
+
+// Library and Reader: the arriving screen fades in over the leaving one
+// (classes styled in index.css), and nothing else inside them animates.
+const ROUTE_TRANSITION = { default: "none", enter: "vt-route-in", exit: "vt-route-out" } as const;
 
 interface ProfileSummary {
   name: string;
@@ -241,9 +247,7 @@ function AppShell() {
             aria-label="Browse catalogs"
             title="Browse book catalogs"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-              <path d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <Icon name="book-open" size={18} />
           </button>
           )}
           {!adminHidden && <PrivateModeToggle />}
@@ -292,37 +296,49 @@ function AppShell() {
         </nav>
       )}
 
-      <main
-        key={inReader ? "reader" : "library"}
-        className="flex-1 overflow-auto min-h-0"
-        style={{ animation: "route-enter 0.25s ease both" }}
-      >
+      <main className="flex-1 overflow-auto min-h-0">
+        {/* The Library stays mounted while a book is open: hidden, it keeps its
+            state, scroll position and loaded books, so coming back is instant.
+            Its effects are torn down while hidden (no Library shortcuts or
+            drag-drop import in the reader) and re-run on return. The key still
+            remounts it on a profile switch, which must reload from scratch. */}
+        <Activity mode={inReader ? "hidden" : "visible"}>
+          <ViewTransition {...ROUTE_TRANSITION}>
+            <Library key={profileKey} catalogImportedBookIds={catalogImportedBookIds} />
+          </ViewTransition>
+        </Activity>
         <Routes>
-          <Route path="/" element={<Library key={profileKey} catalogImportedBookIds={catalogImportedBookIds} />} />
+          {/* The Library is rendered above; this route only tells the router
+              that "/" is a known path (an unmatched path logs a warning on
+              every render in development builds). */}
+          <Route path="/" element={null} />
           <Route
             path="/reader/:bookId"
             element={
-              <ReaderErrorBoundary>
-                <Suspense fallback={<ReaderSkeleton />}>
-                  <Reader
-                    onOpenSettings={adminHidden ? undefined : () => setSettingsOpen(true)}
-                    settingsOpen={settingsOpen}
-                  />
-                </Suspense>
-              </ReaderErrorBoundary>
+              <ViewTransition {...ROUTE_TRANSITION}>
+                <div className="h-full route-enter">
+                  <ReaderErrorBoundary>
+                    <Suspense fallback={<ReaderSkeleton />}>
+                      <Reader
+                        onOpenSettings={adminHidden ? undefined : () => setSettingsOpen(true)}
+                        settingsOpen={settingsOpen}
+                      />
+                    </Suspense>
+                  </ReaderErrorBoundary>
+                </div>
+              </ViewTransition>
             }
           />
         </Routes>
       </main>
 
-      {statsOpen && <ReadingStats onClose={() => setStatsOpen(false)} />}
-      {vocabularyOpen && <VocabularyPanel onClose={() => setVocabularyOpen(false)} />}
-      {catalogOpen && (
-        <CatalogBrowser
-          onClose={() => { setCatalogOpen(false); setCatalogImportedBookIds([]); }}
-          onBookImported={(bookId) => { if (bookId) setCatalogImportedBookIds(prev => [...prev, bookId]); setProfileKey((k) => k + 1); }}
-        />
-      )}
+      <ReadingStats open={statsOpen} onClose={() => setStatsOpen(false)} />
+      <VocabularyPanel open={vocabularyOpen} onClose={() => setVocabularyOpen(false)} />
+      <CatalogBrowser
+        open={catalogOpen}
+        onClose={() => { setCatalogOpen(false); setCatalogImportedBookIds([]); }}
+        onBookImported={(bookId) => { if (bookId) setCatalogImportedBookIds(prev => [...prev, bookId]); setProfileKey((k) => k + 1); }}
+      />
 
       <SettingsPanel
         open={settingsOpen}
@@ -330,6 +346,7 @@ function AppShell() {
       />
 
       <AnalyticsConsentDialog />
+      <ScanEventsHost />
       <UpdateCheckHost deferWhilePresent={settingsOpen || statsOpen || vocabularyOpen || catalogOpen} />
 
       <ImportStatusBar />

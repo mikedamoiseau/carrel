@@ -40,3 +40,16 @@ Object.defineProperty(globalThis, "sessionStorage", {
   writable: true,
   configurable: true,
 });
+
+// jsdom has no AnimationEvent. React decides at import time which event name
+// to listen on for `onAnimationEnd` by checking `'AnimationEvent' in window`,
+// and without it falls back to the vendor-prefixed `webkitAnimationEnd` — so a
+// test's `fireEvent.animationEnd` would never reach the handler. A bare stub
+// makes React listen on the standard name, as every real browser does.
+if (typeof window !== "undefined" && !("AnimationEvent" in window)) {
+  Object.defineProperty(window, "AnimationEvent", {
+    value: class AnimationEvent extends Event {},
+    configurable: true,
+    writable: true,
+  });
+}

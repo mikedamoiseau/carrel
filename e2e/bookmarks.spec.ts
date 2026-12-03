@@ -193,7 +193,8 @@ test.describe("web reader bookmarks — dismissal", () => {
     await page.locator("#bookmark-btn").click();
     await page.locator("#bookmark-panel").click({ position: { x: 10, y: 10 } });
     await expect(page.locator("#bookmark-panel")).toBeVisible();
-    await page.locator("#reader-stage").click({ position: { x: 600, y: 300 } });
+    // The open drawer's backdrop covers the stage, so it is what gets clicked.
+    await page.locator(".drawer-backdrop").click({ position: { x: 600, y: 300 } });
     await expect(page.locator("#bookmark-panel")).toBeHidden();
   });
 

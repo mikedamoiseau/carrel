@@ -204,13 +204,12 @@ export default function Reader({ onOpenSettings, settingsOpen = false }: ReaderP
           />
         </div>
       </div>
-      {pickerOpen && (
-        <BookPickerModal
-          excludeBookId={bookId}
-          onSelect={handleSelectCompanion}
-          onClose={closePicker}
-        />
-      )}
+      <BookPickerModal
+        open={pickerOpen}
+        excludeBookId={bookId}
+        onSelect={handleSelectCompanion}
+        onClose={closePicker}
+      />
     </>
   );
 }

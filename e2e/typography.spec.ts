@@ -134,6 +134,11 @@ async function openLongChapterMidScroll(page: Page) {
   await page.locator("#reader-stage").focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#reader-content")).toContainText("chapter one", { timeout: 10_000 });
+  // Let the reader finish its own chapter-open scroll restore (a rAF that sets
+  // scrollTop) before scrolling. A web font still loading (Playfair, for the
+  // chapter heading) can push that frame past our scroll, which it then resets
+  // to 0 — observed as ~1 in 2 runs under load once Playfair shipped.
+  await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
   await page.locator("#reader-stage").evaluate((s) => {
     s.scrollTop = Math.round((s.scrollHeight - s.clientHeight) / 2);
   });
@@ -391,6 +396,11 @@ test.describe("Web reader typography — Aa control", () => {
   test("all popover controls meet the 44px minimum tap target", async ({ page }) => {
     await openEpubChapter(page);
     await page.locator("#typo-btn").click();
+    // The panel scales up from 0.97 as it opens; a bounding box taken mid-entrance
+    // is 3% small. Measure the resting size.
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.querySelector("#typo-panel")!).scale))
+      .toBe("1");
     const controls = page.locator("#typo-panel button, #typo-panel [role=radio]");
     const n = await controls.count();
     expect(n).toBeGreaterThan(0);

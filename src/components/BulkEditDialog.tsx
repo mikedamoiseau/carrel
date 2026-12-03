@@ -3,6 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { friendlyError } from "../lib/errors";
 import type { BookGridItem } from "../types";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 
 interface BulkEditDialogProps {
   bookIds: string[];
@@ -28,12 +30,14 @@ function computeField(
   return { value: allSame ? first : "", mixed: !allSame, enabled: false };
 }
 
-export default function BulkEditDialog({
+function BulkEditContent({
   bookIds,
   books,
   onClose,
   onSave,
-}: BulkEditDialogProps) {
+  state,
+  onAnimationEnd,
+}: BulkEditDialogProps & PresenceProps) {
   const { t } = useTranslation();
   const selected = books.filter((b) => bookIds.includes(b.id));
 
@@ -61,12 +65,14 @@ export default function BulkEditDialog({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // Suspended while closing: Escape stops during the exit.
+    if (state !== "open") return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
-  }, [onClose]);
+  }, [onClose, state]);
 
   const anyMixed = author.mixed || series.mixed || year.mixed || language.mixed;
 
@@ -146,14 +152,17 @@ export default function BulkEditDialog({
   return (
     <>
       <div
-        className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[80]"
+        {...presenceAttrs(state)}
+        className={`fixed inset-0 z-[80] ${SCRIM_CLASS}`}
         onClick={onClose}
       />
-      <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+      <div {...presenceAttrs(state)} className="fixed inset-0 z-[90] flex items-center justify-center p-4">
         <div
           role="dialog"
           aria-modal="true"
-          className="bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-4"
+          data-state={state}
+          className={`bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-4 ${MODAL_CLASS}`}
+          onAnimationEnd={onAnimationEnd}
           onClick={(e) => e.stopPropagation()}
         >
           <h3 className="font-serif text-base font-semibold text-ink">
@@ -195,3 +204,5 @@ export default function BulkEditDialog({
     </>
   );
 }
+
+export default withPresence<BulkEditDialogProps>(BulkEditContent);

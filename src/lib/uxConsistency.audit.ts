@@ -7,6 +7,11 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
+/** 1-based line of the character at `index`. */
+function lineAt(source: string, index: number): number {
+  return source.slice(0, index).split("\n").length;
+}
+
 export interface Finding {
   file: string;
   line: number;
@@ -122,7 +127,7 @@ export function findOffNormStrokeWidth(source: string, file: string): Finding[] 
     const value = (m[1] ?? m[2]).trim();
     if (ALLOWED_STROKES.has(value)) continue;
     if (SPINNER_STROKES.has(value) && enclosingSvgIsSpinner(source, m.index)) continue;
-    const line = source.slice(0, m.index).split("\n").length;
+    const line = lineAt(source, m.index);
     out.push({ file, line, match: m[0] });
   }
   return out;
@@ -151,6 +156,403 @@ export function scanTreeForOffNormStrokeWidth(root: string): Finding[] {
     );
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// Desktop icons — `components/Icon.tsx` is the single source of glyphs. Its
+// stroke weights are typed `1.5 | 2`, so `pnpm run type-check` rejects a third
+// weight; the `strokeWidth=` scanner above still covers inline svgs and the
+// Spinner. The guards below keep migrated files on <Icon>.
+// ---------------------------------------------------------------------------
+
+/** Every `<svg` tag — a surface migrated to <Icon> has none. */
+export function findInlineSvg(source: string, file: string): Finding[] {
+  const out: Finding[] = [];
+  const re = /<svg\b/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(source)) !== null) {
+    out.push({ file, line: lineAt(source, m.index), match: "<svg" });
+  }
+  return out;
+}
+
+// Path prefixes of the three book glyphs that were pasted across the app
+// before `Icon` existed.
+const RAW_BOOK_GLYPHS = ["M4 19.5v-15A2.5", "M6.5 2H20v20H6.5A2.5", "M12 6.042A8.967"];
+
+export function scanTreeForRawBookGlyph(root: string): Finding[] {
+  const out: Finding[] = [];
+  for (const file of collectSourceFiles(root)) {
+    const rel = relative(root, file);
+    if (rel === join("components", "Icon.tsx")) continue;
+    const source = readFileSync(file, "utf8");
+    for (const glyph of RAW_BOOK_GLYPHS) {
+      let at = source.indexOf(glyph);
+      while (at >= 0) {
+        out.push({ file: rel, line: lineAt(source, at), match: glyph });
+        at = source.indexOf(glyph, at + 1);
+      }
+    }
+  }
+  return out;
+}
+
+/** Index just past the `>` that closes the JSX opening tag starting at `start`. */
+function endOfOpeningTag(source: string, start: number): number {
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = start; i < source.length; i++) {
+    const c = source[i];
+    if (quote) {
+      if (c === quote) quote = null;
+      continue;
+    }
+    if (c === '"' || c === "'" || (c === "`" && depth > 0)) quote = c;
+    else if (c === "{") depth += 1;
+    else if (c === "}") depth -= 1;
+    else if (c === ">" && depth === 0) return i + 1;
+  }
+  return source.length;
+}
+
+// Stands in for an icon element while a button's content is inspected.
+const ICON_MARK = "\u0000";
+
+/** True when a `{…}` group holding an icon can also render text in some branch. */
+function groupRendersText(group: string): boolean {
+  const inner = group.slice(1, -1);
+  const ternary = inner.search(/\?(?![.?])/);
+  const and = inner.indexOf("&&");
+  // The condition is not content; only what it chooses between is.
+  const branches = ternary >= 0 ? inner.slice(ternary + 1) : and >= 0 ? inner.slice(and + 2) : inner;
+  return /[A-Za-z0-9"'`]/.test(
+    branches
+      .split(ICON_MARK).join("")
+      .replace(/<[^>]*>/g, "")
+      .replace(/\b(?:null|undefined|true|false)\b/g, ""),
+  );
+}
+
+/**
+ * Removes the balanced `{…}` groups that only choose between icons. A group
+ * with no icon (`{title}`) is text and stays, and so does an icon group whose
+ * branches can render text (`{busy ? <Spinner/> : label}`).
+ */
+function dropIconExpressions(s: string): string {
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] !== "{") {
+      out += s[i];
+      continue;
+    }
+    let depth = 0;
+    let j = i;
+    for (; j < s.length; j++) {
+      if (s[j] === "{") depth += 1;
+      else if (s[j] === "}" && --depth === 0) break;
+    }
+    const body = s.slice(i, j + 1);
+    if (!body.includes(ICON_MARK) || groupRendersText(body)) out += body;
+    i = j;
+  }
+  return out;
+}
+
+/**
+ * Buttons whose only content is an icon (<Icon/>, <Spinner/> or an inline
+ * <svg>) and that carry no `aria-label` / `aria-labelledby`. A `title` alone
+ * is not enough: assistive tech reads it inconsistently.
+ */
+export function findIconOnlyButtonsWithoutLabel(source: string, file: string): Finding[] {
+  const out: Finding[] = [];
+  const re = /<button\b/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(source)) !== null) {
+    const openEnd = endOfOpeningTag(source, m.index);
+    const openTag = source.slice(m.index, openEnd);
+    const close = source.indexOf("</button>", openEnd);
+    if (close < 0) continue;
+    const inner = source.slice(openEnd, close);
+    const withoutIcons = inner
+      .replace(/<svg\b[\s\S]*?<\/svg>/g, ICON_MARK)
+      .replace(/<(?:Icon|Spinner)\b[^>]*?\/>/g, ICON_MARK);
+    if (!withoutIcons.includes(ICON_MARK)) continue;
+    const text = dropIconExpressions(withoutIcons.replace(/\{\/\*[\s\S]*?\*\/\}/g, ""))
+      .replace(/<[^>]*>/g, "")
+      .split(ICON_MARK).join("")
+      .trim();
+    if (text !== "") continue;
+    if (/\baria-label(?:ledby)?=/.test(openTag)) continue;
+    out.push({ file, line: lineAt(source, m.index), match: "<button" });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Glyph icons — chrome draws its icons through <Icon>, never as an emoji or a
+// pictograph / arrow / geometric character in JSX text or a rendered string.
+// ---------------------------------------------------------------------------
+
+export interface GlyphKeep {
+  /** The file the keep belongs to, relative to `src/`, with `/` separators. */
+  file: string;
+  /** Text that must sit on the same source line as the glyph. */
+  marker: string;
+  /** The glyphs excused on a line of that file carrying the marker. */
+  glyphs: string;
+}
+
+// The ranges the web UI's guard (web_server/mod.rs) uses: pictographs and
+// emoji, dingbats, arrows, math operators, technical and geometric symbols,
+// and the single guillemets. Punctuation (dashes, bullets, ellipses) is text.
+const GLYPH_RANGES: Array<[number, number]> = [
+  [0x1f000, 0x1faff],
+  [0x2600, 0x27bf],
+  [0x2190, 0x21ff],
+  [0x2200, 0x22ff],
+  [0x2300, 0x23ff],
+  [0x25a0, 0x25ff],
+  [0x27f0, 0x27ff],
+  [0x2900, 0x297f],
+  [0x2b00, 0x2bff],
+  [0x2039, 0x203a],
+];
+const TIMES = 0xd7;
+const MINUS = 0x2212;
+// `×` and `−` are also text ("1200×800", "A−"), so they are icons only when
+// they are all there is: a close button, or the minus half of a stepper.
+const TEXT_LIKE = new Set([TIMES, MINUS]);
+
+const NAMED_ENTITIES: Record<string, number> = {
+  times: TIMES, minus: MINUS,
+  larr: 0x2190, uarr: 0x2191, rarr: 0x2192, darr: 0x2193, harr: 0x2194, crarr: 0x21b5,
+  lArr: 0x21d0, uArr: 0x21d1, rArr: 0x21d2, dArr: 0x21d3, hArr: 0x21d4,
+  lsaquo: 0x2039, rsaquo: 0x203a, check: 0x2713, cross: 0x2717, star: 0x2606, starf: 0x2605,
+  hearts: 0x2665, equiv: 0x2261,
+};
+
+// One token of source text: an entity, a JS \u escape (a surrogate pair is one
+// token), or a single code point.
+const TOKEN_RE =
+  /&#[xX][0-9a-fA-F]+;|&#\d+;|&[a-zA-Z][a-zA-Z0-9]*;|\\u\{[0-9a-fA-F]+\}|\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|\\u[0-9a-fA-F]{4}|[\s\S]/gu;
+
+function tokenCodePoint(tok: string): number | undefined {
+  if (tok.startsWith("&#")) {
+    const body = tok.slice(2, -1);
+    return /^[xX]/.test(body) ? parseInt(body.slice(1), 16) : parseInt(body, 10);
+  }
+  if (tok.length > 1 && tok.startsWith("&")) return NAMED_ENTITIES[tok.slice(1, -1)];
+  if (tok.startsWith("\\u{")) return parseInt(tok.slice(3, -1), 16);
+  if (tok.startsWith("\\u")) {
+    if (tok.length === 12) {
+      const hi = parseInt(tok.slice(2, 6), 16);
+      const lo = parseInt(tok.slice(8, 12), 16);
+      return 0x10000 + ((hi - 0xd800) << 10) + (lo - 0xdc00);
+    }
+    return parseInt(tok.slice(2), 16);
+  }
+  return tok.codePointAt(0);
+}
+
+const inGlyphRanges = (cp: number) => GLYPH_RANGES.some(([lo, hi]) => cp >= lo && cp <= hi);
+/** An icon wherever it appears: in the ranges, and not text-like. */
+const isIconGlyph = (cp: number) => inGlyphRanges(cp) && !TEXT_LIKE.has(cp);
+// Variation selector and zero-width joiner ride along with an emoji.
+const isInvisible = (tok: string) => tok.trim() === "" || tok === "\ufe0f" || tok === "\u200d";
+
+/**
+ * End of the quoted string starting at `i` (index just past its closing quote),
+ * or `i + 1` when it is not one: an apostrophe in JSX text has no partner on
+ * its line, and `'` and `"` strings never span lines.
+ */
+function endOfString(s: string, i: number): number {
+  const q = s[i];
+  for (let j = i + 1; j < s.length; j++) {
+    const c = s[j];
+    if (c === "\\") j += 1;
+    else if (c === q) return j + 1;
+    else if (c === "\n" && q !== "`") break;
+  }
+  return i + 1;
+}
+
+/** Replaces every comment with spaces, keeping newlines and offsets. A `//` inside a string is not one. */
+function blankComments(source: string): string {
+  const blank = (t: string) => t.replace(/[^\n]/g, " ");
+  let out = "";
+  let i = 0;
+  while (i < source.length) {
+    const c = source[i];
+    const d = source[i + 1];
+    if (c === "/" && d === "*") {
+      const end = source.indexOf("*/", i + 2);
+      const stop = end < 0 ? source.length : end + 2;
+      out += blank(source.slice(i, stop));
+      i = stop;
+    } else if (c === "/" && d === "/" && source[i - 1] !== ":") {
+      const nl = source.indexOf("\n", i);
+      const stop = nl < 0 ? source.length : nl;
+      out += blank(source.slice(i, stop));
+      i = stop;
+    } else if (c === '"' || c === "'" || c === "`") {
+      const stop = endOfString(source, i);
+      out += source.slice(i, stop);
+      i = stop;
+    } else {
+      out += c;
+      i += 1;
+    }
+  }
+  return out;
+}
+
+/** Index just past the `{…}` group opening at `i`. */
+function endOfGroup(code: string, i: number): number {
+  let depth = 0;
+  for (let j = i; j < code.length; j++) {
+    const c = code[j];
+    if (c === '"' || c === "'" || c === "`") {
+      const stop = endOfString(code, j);
+      if (stop > j + 1) j = stop - 1;
+    } else if (c === "{") depth += 1;
+    else if (c === "}" && --depth === 0) return j + 1;
+  }
+  return code.length;
+}
+
+interface TextRun {
+  text: string;
+  index: number;
+  /** A string that is the whole of a `{…}` child, not text between tags. */
+  expression: boolean;
+}
+
+const WHOLE_STRING_RE = /^(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`$\\]*`)$/;
+
+/**
+ * What a JSX element renders as text: the runs between a tag's `>` and the
+ * next `<`, `{` or `}`, and past each `{…}` child, plus a `{"…"}` child that is
+ * a lone string. A `<` counts as a tag only when it is not glued to a word,
+ * `)` or `]` (so `a < b` and `useState<string>` are not tags), and a tag's
+ * end is read with the same quote- and brace-aware helper the button scanner uses.
+ */
+function jsxTextRuns(code: string): TextRun[] {
+  const out: TextRun[] = [];
+  const tagRe = /<(\/?)(?=[A-Za-z>])/g;
+  const textRe = /[^<>{}]+/y;
+  let depth = 0;
+  let m: RegExpExecArray | null;
+  while ((m = tagRe.exec(code)) !== null) {
+    if (m[1] === "" && /[\w)\]]/.test(code[m.index - 1] ?? "")) continue;
+    let p = endOfOpeningTag(code, m.index);
+    // Text after the outermost closing tag is code (`</b>;`), not a child.
+    if (m[1] === "/") depth = Math.max(0, depth - 1);
+    else if (code[p - 2] !== "/") depth += 1;
+    if (depth === 0) continue;
+    for (;;) {
+      textRe.lastIndex = p;
+      const t = textRe.exec(code);
+      if (t) {
+        out.push({ text: t[0], index: p, expression: false });
+        p += t[0].length;
+      }
+      if (code[p] !== "{") break;
+      const end = endOfGroup(code, p);
+      const inner = code.slice(p + 1, end - 1);
+      if (WHOLE_STRING_RE.test(inner.trim())) {
+        const start = p + 1 + (inner.length - inner.trimStart().length) + 1;
+        out.push({ text: inner.trim().slice(1, -1), index: start, expression: true });
+      }
+      p = end;
+    }
+  }
+  return out;
+}
+
+/** The text nodes of JSX in `source` (a `{"…"}` child is an expression, not a text node). */
+export function jsxTextNodes(source: string): string[] {
+  return jsxTextRuns(blankComments(source))
+    .filter((r) => !r.expression)
+    .map((r) => r.text);
+}
+
+/**
+ * Glyph characters standing in for icons. Scanned: JSX text, a `{"…"}` string
+ * child, and a string literal made of nothing but glyphs and whitespace (an
+ * `{ edit: "✎" }` map value). Not scanned: other strings (log messages, labels,
+ * a shortcut's `"← / →"`), regexes, comments and `.ts` files. A glyph counts in
+ * any form: a character, an entity (`&rarr;`) or a `\u` escape. `×` and `−`
+ * count only as the whole text of a node or string, so "1200×800" and "A−"
+ * pass. `keeps` excuse a glyph in their file, on a line carrying their marker.
+ */
+export function findGlyphIcons(source: string, file: string, keeps: GlyphKeep[] = []): Finding[] {
+  const code = blankComments(source);
+  const lines = code.split("\n");
+  const hits = new Map<number, { tok: string; cp: number }>();
+  const flagTokens = (text: string, at: number, whole: boolean) => {
+    const toks = [...text.matchAll(TOKEN_RE)];
+    const visible = toks.filter((t) => !isInvisible(t[0]));
+    for (const t of toks) {
+      const cp = tokenCodePoint(t[0]);
+      if (cp === undefined || !inGlyphRanges(cp) && cp !== TIMES) continue;
+      const lone = visible.length === 1;
+      if (isIconGlyph(cp) || (whole && lone)) hits.set(at + t.index, { tok: t[0], cp });
+    }
+  };
+  for (const run of jsxTextRuns(code)) flagTokens(run.text, run.index, true);
+  // Strings that are nothing but glyphs and whitespace.
+  for (let i = 0; i < code.length; i += 1) {
+    const c = code[i];
+    if (c !== '"' && c !== "'" && c !== "`") continue;
+    const stop = endOfString(code, i);
+    if (stop === i + 1) continue;
+    const body = code.slice(i + 1, stop - 1);
+    const visible = [...body.matchAll(TOKEN_RE)].filter((t) => !isInvisible(t[0]));
+    const allGlyphs = visible.length > 0 && visible.every((t) => {
+      const cp = tokenCodePoint(t[0]);
+      return cp !== undefined && (inGlyphRanges(cp) || cp === TIMES);
+    });
+    if (allGlyphs) flagTokens(body, i + 1, true);
+    i = stop - 1;
+  }
+  const normalised = file.split("\\").join("/");
+  const excused = (line: string, cp: number) =>
+    keeps.some(
+      (k) =>
+        k.file === normalised &&
+        line.includes(k.marker) &&
+        [...k.glyphs].some((g) => g.codePointAt(0) === cp),
+    );
+  const out: Finding[] = [];
+  for (const [offset, { tok, cp }] of [...hits].sort((x, y) => x[0] - y[0])) {
+    const line = lineAt(code, offset);
+    if (!excused(lines[line - 1], cp)) out.push({ file, line, match: tok });
+  }
+  return out;
+}
+
+// Deliberate survivors. A keep names its file, a marker that must be on the
+// glyph's own line, and the glyphs it excuses, so it cannot leak to another
+// file or another glyph. Move the marker off the glyph's line and the guard
+// fails, which is the point: a keep is visible where it is made.
+export const GLYPH_KEEPS: GlyphKeep[] = [
+  // User-chosen collection emoji are the user's content, not chrome.
+  { file: "components/CollectionsSidebar.tsx", marker: "PRESET_ICONS", glyphs: "📚⭐❤🔖🎯💡🌟📖🏆✨" },
+  // A key hint beside a toast action: the Enter key's own legend.
+  { file: "components/BookmarkToast.tsx", marker: "data-key-hint", glyphs: "↵" },
+];
+
+export function scanTreeForGlyphIcons(root: string): { findings: Finding[]; files: number; textNodes: number } {
+  const findings: Finding[] = [];
+  let textNodes = 0;
+  const files = collectSourceFiles(root).filter((f) => f.endsWith(".tsx"));
+  for (const file of files) {
+    const source = readFileSync(file, "utf8");
+    const rel = relative(root, file);
+    findings.push(...findGlyphIcons(source, rel, GLYPH_KEEPS));
+    textNodes += jsxTextNodes(source).filter((t) => /[A-Za-z]/.test(t)).length;
+  }
+  return { findings, files: files.length, textNodes };
 }
 
 // ---------------------------------------------------------------------------
@@ -280,7 +682,7 @@ export function findMissingDarkVariants(source: string, file: string): Finding[]
     const hits = riskClasses(classes);
     for (const hit of hits) {
       if (!hasDarkCompanion(classes, hit)) {
-        const line = source.slice(0, m.index).split("\n").length;
+        const line = lineAt(source, m.index);
         out.push({ file, line, match: hit.full });
       }
     }

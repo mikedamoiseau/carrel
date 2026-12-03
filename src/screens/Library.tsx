@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from "react";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
@@ -7,9 +8,13 @@ import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import BookCard, { type BookCardData } from "../components/BookCard";
 import VirtualizedBookGrid from "../components/VirtualizedBookGrid";
+import { BOOK_GRID_CLASS, skeletonCardCount } from "../lib/bookGrid";
+import { SECTION_HEADING_CLASS, SHELF_RAIL_CLASS } from "../lib/sectionStyles";
+import BookCardSlot from "../components/BookCardSlot";
 import BulkEditDialog from "../components/BulkEditDialog";
 import EmptyState from "../components/EmptyState";
 import ImportButton from "../components/ImportButton";
+import DiscoverPopover from "../components/DiscoverPopover";
 import KidsSeriesToggle from "../components/KidsSeriesToggle";
 import { useKidsMode } from "../hooks/useKidsMode";
 import CollectionsSidebar, {
@@ -18,14 +23,19 @@ import CollectionsSidebar, {
 } from "../components/CollectionsSidebar";
 import EditBookDialog from "../components/EditBookDialog";
 import BookDetailModal from "../components/BookDetailModal";
+import { findCardCover, findDetailCover, runCoverMorph } from "../lib/viewTransition";
 import KeyboardShortcutsHelp from "../components/KeyboardShortcutsHelp";
 import TagFilter from "../components/TagFilter";
 import { startDrag, endDrag, isDragging, getDraggedCoverSrc, subscribe } from "../lib/dragState";
+import { getLibraryChangeCount, subscribeLibraryChanges } from "../lib/libraryChanges";
+import { getScanSnapshot, subscribeScan, subscribeScanCancelled } from "../lib/scanProgress";
 import { friendlyError } from "../lib/errors";
 import { pickSupportedOpdsLink, getReadingStatus, providerDisplayName, hasActiveLibraryFilters, computeTagBookCounts } from "../lib/utils";
 import { FALLBACK_FORMATS, getSupportedFormats, useSupportedFormats } from "../lib/supportedFormats";
 import HighlightSearchModal from "../components/HighlightSearchModal";
 import SeriesStackCard from "../components/SeriesStackCard";
+import ShelfBookCard from "../components/ShelfBookCard";
+import CoverFrame, { COVER_REVEAL_CLASS } from "../components/CoverFrame";
 import { LiveRegion } from "../components/LiveRegion";
 import OnboardingWizard from "../components/OnboardingWizard";
 import { useToast } from "../components/Toast";
@@ -36,7 +46,12 @@ import { useImport } from "../context/ImportContext";
 import WhatsNewBanner from "../components/WhatsNewBanner";
 import WhatsNewModal from "../components/WhatsNewModal";
 import { useWhatsNew } from "../hooks/useWhatsNew";
+import { useHeldWhileClosed } from "../hooks/usePresence";
 import type { Book, BookGridItem } from "../types";
+import { Icon, Spinner } from "../components/Icon";
+
+/** How long the initial load may run before the loading skeleton is drawn. */
+const SKELETON_DELAY_MS = 150;
 
 interface ReadingProgress {
   book_id: string;
@@ -57,6 +72,36 @@ interface BookTagAssoc {
 
 interface LibraryProps {
   catalogImportedBookIds?: string[];
+}
+
+/**
+ * Follows the pointer while a book is dragged to a collection. It owns its
+ * mousemove listener (mounted only during a drag) and moves itself through a
+ * ref with a compositor-only transform, so pointer motion re-renders nothing.
+ * Hidden until the first move, so a plain click on a card shows no ghost.
+ */
+function DragGhost({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      const el = ref.current;
+      if (!el) return;
+      el.style.transform = `translate3d(${e.clientX - 40}px, ${e.clientY - 55}px, 0)`;
+      el.style.visibility = "visible";
+    };
+    window.addEventListener("mousemove", onMove);
+    return () => window.removeEventListener("mousemove", onMove);
+  }, []);
+  return (
+    <div
+      ref={ref}
+      data-drag-ghost
+      className="fixed left-0 top-0 z-50 pointer-events-none opacity-75"
+      style={{ visibility: "hidden" }}
+    >
+      {children}
+    </div>
+  );
 }
 
 export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
@@ -121,7 +166,18 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // A load that finishes quickly should go straight to the grid; the skeleton
+  // only earns its place once the wait is long enough to notice.
+  const [skeletonDue, setSkeletonDue] = useState(false);
+  useEffect(() => {
+    if (loaded) return;
+    const timer = setTimeout(() => setSkeletonDue(true), SKELETON_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [loaded]);
   const [editingBook, setEditingBook] = useState<Book | null>(null);
+  // Closing clears `editingBook`; keep the last one so the dialog's content
+  // stays put while it plays its exit.
+  const shownEditingBook = useHeldWhileClosed(editingBook != null, editingBook);
   const [detailBook, setDetailBook] = useState<Book | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const latestDetailRequestRef = useRef<string | null>(null);
@@ -145,9 +201,28 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   // of a mount-only effect because the content div is absent during the initial
   // loading skeleton — an effect would capture null and never re-run.
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
+  // A null call is ignored: once loaded, the content div exists for as long as
+  // this Library does, and the only time React detaches the ref is when the
+  // Library is hidden behind the reader. Clearing it then would hand the grid
+  // a null scroll parent for the duration, only to set it back on return.
   const setContentNode = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
     contentRef.current = node;
     setScrollEl(node);
+  }, []);
+  // Scroll position of the content area, kept across the Library being hidden
+  // behind the reader: browsers drop an element's scroll offset when it goes
+  // display:none, so it is put back explicitly when the Library is shown. The
+  // scroll handler keeps it current; the cleanup also reads it directly (when
+  // the box is still laid out) in case no scroll event preceded the hide.
+  const savedScrollTopRef = useRef(0);
+  useLayoutEffect(() => {
+    const el = contentRef.current;
+    if (el && savedScrollTopRef.current > 0) el.scrollTop = savedScrollTopRef.current;
+    return () => {
+      const top = contentRef.current?.scrollTop ?? 0;
+      if (top > 0) savedScrollTopRef.current = top;
+    };
   }, []);
   const scrollBeforeDrillRef = useRef<{ collectionId: string | null; scrollTop: number } | null>(null);
   useEffect(() => { localStorage.setItem("carrel-series-view-mode", seriesViewMode); }, [seriesViewMode]);
@@ -156,8 +231,10 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   const [scanToastMessage, setScanToastMessage] = useState("");
   const [showShortcuts, setShowShortcuts] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  const [scanProgress, setScanProgress] = useState<{ current: number; total: number; bookTitle: string; status: string } | null>(null);
-  const [retryInfo, setRetryInfo] = useState<{ provider: string; attempt: number; maxAttempts: number; delayMs: number } | null>(null);
+  // The scan's progress lives in a module store fed by app-level listeners
+  // (`ScanEventsHost`): this screen is hidden, with its effects torn down,
+  // while a book is open, and a scan can end meanwhile.
+  const { progress: scanProgress, retry: retryInfo } = useSyncExternalStore(subscribeScan, getScanSnapshot);
 
   // Recently read
   const [showContinueReading, setShowContinueReading] = useState(() => {
@@ -176,12 +253,16 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   // Entry ids currently downloading+importing, for per-book "Adding…" feedback.
   const [discoverAddingIds, setDiscoverAddingIds] = useState<Set<string>>(new Set());
 
-  // Sync showContinueReading when changed from SettingsPanel
+  // Sync showContinueReading when changed from SettingsPanel. Each of these
+  // three also re-reads the setting when it attaches: Settings can be opened
+  // from the reader, while the Library is hidden and its listeners are gone,
+  // so a change made then is picked up when the Library is shown again.
   useEffect(() => {
     const handler = () => {
       const stored = localStorage.getItem("carrel-show-continue-reading");
       setShowContinueReading(stored === null ? true : stored === "true");
     };
+    handler();
     window.addEventListener("carrel-show-continue-reading-changed", handler);
     return () => window.removeEventListener("carrel-show-continue-reading-changed", handler);
   }, []);
@@ -189,6 +270,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   // Sync showDiscover when changed from SettingsPanel
   useEffect(() => {
     const handler = () => setShowDiscover(localStorage.getItem("carrel-show-discover") === "true");
+    handler();
     window.addEventListener("carrel-show-discover-changed", handler);
     return () => window.removeEventListener("carrel-show-discover-changed", handler);
   }, []);
@@ -196,6 +278,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   // Sync showWantToRead when changed from SettingsPanel
   useEffect(() => {
     const handler = () => setShowWantToRead(localStorage.getItem("carrel-show-want-to-read") === "true");
+    handler();
     window.addEventListener("carrel-show-want-to-read-changed", handler);
     return () => window.removeEventListener("carrel-show-want-to-read-changed", handler);
   }, []);
@@ -238,6 +321,31 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   // Keep a stable ref to activeCollectionId for use in callbacks
   const activeCollectionIdRef = useRef(activeCollectionId);
   activeCollectionIdRef.current = activeCollectionId;
+  // Latest books and load state, for the refresh when the Library is shown
+  // again after the reader (an effect that must not re-run when they change).
+  const booksRef = useRef(books);
+  booksRef.current = books;
+  const loadedRef = useRef(loaded);
+  loadedRef.current = loaded;
+
+  // Batch-load all reading progress in a single IPC call
+  const loadProgress = useCallback(async (library: BookGridItem[]) => {
+    const chaptersMap = Object.fromEntries(library.map((b) => [b.id, b.total_chapters]));
+    try {
+      const allProgress = await invoke<ReadingProgress[]>("get_all_reading_progress");
+      const pMap: Record<string, number> = {};
+      const lrMap: Record<string, number> = {};
+      for (const prog of allProgress) {
+        const total = chaptersMap[prog.book_id] ?? 0;
+        pMap[prog.book_id] = total > 0 ? Math.round(((prog.chapter_index + 1) / total) * 100) : 0;
+        lrMap[prog.book_id] = prog.last_read_at;
+      }
+      setProgressMap(pMap);
+      setLastReadMap(lrMap);
+    } catch {
+      addToast(t("library.progressLoadError", { defaultValue: "Could not load reading progress" }), "error");
+    }
+  }, []);
 
   const loadBooks = useCallback(async (collectionId: string | null = activeCollectionIdRef.current) => {
     try {
@@ -248,56 +356,50 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
         library = await invoke<BookGridItem[]>("get_library_grid");
       }
       setBooks(library);
+      // First paint needs only the books; the rest fills in as it arrives.
+      setLoaded(true);
 
-      // Batch-load all reading progress in a single IPC call
-      const chaptersMap = Object.fromEntries(library.map((b) => [b.id, b.total_chapters]));
-      try {
-        const allProgress = await invoke<ReadingProgress[]>("get_all_reading_progress");
-        const pMap: Record<string, number> = {};
-        const lrMap: Record<string, number> = {};
-        for (const prog of allProgress) {
-          const total = chaptersMap[prog.book_id] ?? 0;
-          pMap[prog.book_id] = total > 0 ? Math.round(((prog.chapter_index + 1) / total) * 100) : 0;
-          lrMap[prog.book_id] = prog.last_read_at;
-        }
-        setProgressMap(pMap);
-        setLastReadMap(lrMap);
-      } catch {
-        addToast(t("library.progressLoadError", { defaultValue: "Could not load reading progress" }), "error");
-      }
-
-      // Load tags for filtering
-      try {
-        const [tags, assocs] = await Promise.all([
-          invoke<Tag[]>("get_all_tags"),
-          invoke<BookTagAssoc[]>("get_all_book_tags"),
-        ]);
-        setAllTags(tags);
-        // Prune persisted filterTagIds to only IDs that still exist
-        const validIds = new Set(tags.map((tg) => tg.id));
-        setFilterTagIds((prev) => {
-          const pruned = prev.filter((id) => validIds.has(id));
-          return pruned.length === prev.length ? prev : pruned;
-        });
-        const map = new Map<string, Set<string>>();
-        for (const { book_id, tag_id } of assocs) {
-          if (!map.has(book_id)) map.set(book_id, new Set());
-          map.get(book_id)!.add(tag_id);
-        }
-        setBookTagMap(map);
-      } catch {
-        // tag load failure is non-fatal — clear active tag filter to prevent
-        // empty-library lockout when persisted filterTagIds can't be resolved
-        setFilterTagIds([]);
-      }
-
-      // Refresh series sidebar so it reflects any metadata mutations
-      try {
-        const list = await invoke<Array<{ name: string; count: number }>>("get_series");
-        setSeriesList(list);
-      } catch {
-        // non-fatal
-      }
+      // Progress, tags and series are independent, so they run side by side and
+      // each lands as soon as it resolves. None of them can reject (each
+      // handles its own failure), so the Promise.all only joins them.
+      await Promise.all([
+        loadProgress(library),
+        // Load tags for filtering
+        (async () => {
+          try {
+            const [tags, assocs] = await Promise.all([
+              invoke<Tag[]>("get_all_tags"),
+              invoke<BookTagAssoc[]>("get_all_book_tags"),
+            ]);
+            setAllTags(tags);
+            // Prune persisted filterTagIds to only IDs that still exist
+            const validIds = new Set(tags.map((tg) => tg.id));
+            setFilterTagIds((prev) => {
+              const pruned = prev.filter((id) => validIds.has(id));
+              return pruned.length === prev.length ? prev : pruned;
+            });
+            const map = new Map<string, Set<string>>();
+            for (const { book_id, tag_id } of assocs) {
+              if (!map.has(book_id)) map.set(book_id, new Set());
+              map.get(book_id)!.add(tag_id);
+            }
+            setBookTagMap(map);
+          } catch {
+            // tag load failure is non-fatal — clear active tag filter to prevent
+            // empty-library lockout when persisted filterTagIds can't be resolved
+            setFilterTagIds([]);
+          }
+        })(),
+        // Refresh series sidebar so it reflects any metadata mutations
+        (async () => {
+          try {
+            const list = await invoke<Array<{ name: string; count: number }>>("get_series");
+            setSeriesList(list);
+          } catch {
+            // non-fatal
+          }
+        })(),
+      ]);
     } catch (err) {
       setError(friendlyError(err, t));
     } finally {
@@ -332,26 +434,47 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
     }
   }, []);
 
+  // Runs on mount, and again each time the Library is shown after being hidden
+  // behind the reader (effects re-run when an <Activity> becomes visible;
+  // StrictMode also re-runs it once on mount in development). Only the first
+  // run loads everything. A return refreshes only what reading changes:
+  // progress and last-read times, plus the active collection's books, since a
+  // smart collection can match on reading progress. Re-fetching every book
+  // would hand the grid a new array and re-render each card just as the
+  // Library reappears. Recently read refreshes through its own effect below,
+  // which re-runs on show too; writes made elsewhere arrive through
+  // `libraryChanges`.
+  const initialLoadStartedRef = useRef(false);
   useEffect(() => {
+    if (initialLoadStartedRef.current) {
+      if (!loadedRef.current) return; // the initial load fetches progress itself
+      const collectionId = activeCollectionIdRef.current;
+      if (collectionId) loadBooks(collectionId);
+      else loadProgress(booksRef.current);
+      return;
+    }
+    initialLoadStartedRef.current = true;
     loadCollections();
     loadBooks(null);
     loadRecentlyRead();
     loadSeries();
-  }, [loadCollections, loadBooks, loadRecentlyRead, loadSeries]);
+  }, [loadCollections, loadBooks, loadProgress, loadRecentlyRead, loadSeries]);
 
-  // Reload the library when a backup is restored from SettingsPanel — it
-  // writes books, collections, and tags straight to the DB, so the grid
-  // must re-fetch to reflect them.
+  // Reload everything when the library was changed behind this screen's back:
+  // a backup restore from Settings writes books, collections and tags straight
+  // to the DB, and the reader can remove a book whose file is missing. Both
+  // can happen while the Library is hidden behind the reader; the count is
+  // read again when it is shown, so such a change still reloads it, once.
+  const libraryChanges = useSyncExternalStore(subscribeLibraryChanges, getLibraryChangeCount);
+  const seenLibraryChangesRef = useRef(libraryChanges);
   useEffect(() => {
-    const handler = () => {
-      loadCollections();
-      loadBooks(activeCollectionIdRef.current);
-      loadRecentlyRead();
-      loadSeries();
-    };
-    window.addEventListener("carrel-library-changed", handler);
-    return () => window.removeEventListener("carrel-library-changed", handler);
-  }, [loadCollections, loadBooks, loadRecentlyRead, loadSeries]);
+    if (seenLibraryChangesRef.current === libraryChanges) return;
+    seenLibraryChangesRef.current = libraryChanges;
+    loadCollections();
+    loadBooks(activeCollectionIdRef.current);
+    loadRecentlyRead();
+    loadSeries();
+  }, [libraryChanges, loadCollections, loadBooks, loadRecentlyRead, loadSeries]);
 
   // Re-fetch recently read when toggled on
   useEffect(() => {
@@ -370,8 +493,14 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
     return () => { cancelled = true; };
   }, [loaded, showDiscover]);
 
-  // Reload books when active collection changes
+  // Reload books when active collection changes. Compared against the last
+  // collection seen, because this effect also re-runs (with the same value)
+  // when the Library is shown again after the reader — and the show already
+  // refreshes through the mount effect above.
+  const seenCollectionIdRef = useRef(activeCollectionId);
   useEffect(() => {
+    if (seenCollectionIdRef.current === activeCollectionId) return;
+    seenCollectionIdRef.current = activeCollectionId;
     if (loaded) {
       loadBooks(activeCollectionId);
     }
@@ -652,15 +781,43 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   const handleShowBookDetail = useCallback(async (id: string) => {
     latestDetailRequestRef.current = id;
     setDetailLoading(true);
+    // True while the open waits for the browser's next frame: the spinner then
+    // stays up until the dialog replaces it, in that same render.
+    let deferred = false;
     try {
       const found = await invoke<Book>("get_book", { bookId: id });
-      if (found && latestDetailRequestRef.current === id) setDetailBook(found);
+      if (found && latestDetailRequestRef.current === id) {
+        // The cover flies from its card into the dialog (if the card is on screen).
+        deferred = runCoverMorph({
+          from: findCardCover(id),
+          to: findDetailCover,
+          update: () => flushSync(() => {
+            // A newer Info press may have taken over while this waited for its frame.
+            if (latestDetailRequestRef.current !== id) return;
+            setDetailBook(found);
+            setDetailLoading(false);
+          }),
+        });
+      }
     } catch (err) {
       addToast(friendlyError(err, t), "error");
     } finally {
-      if (latestDetailRequestRef.current === id) setDetailLoading(false);
+      if (!deferred && latestDetailRequestRef.current === id) setDetailLoading(false);
     }
   }, [t, addToast]);
+
+  // Closing flies the cover back to its card, if that card is still on screen
+  // (the grid is virtualised, so it may have scrolled away).
+  const closeDetail = useCallback(() => {
+    latestDetailRequestRef.current = null;
+    setDetailLoading(false);
+    const card = detailBook ? findCardCover(detailBook.id) : null;
+    runCoverMorph({
+      from: card && findDetailCover(),
+      to: () => card,
+      update: () => flushSync(() => setDetailBook(null)),
+    });
+  }, [detailBook]);
 
   const handleEditBook = useCallback(async (id: string) => {
     latestEditRequestRef.current = id;
@@ -714,19 +871,14 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
     addToast(t("library.wantToReadFailed"), "error");
   }, [addToast, t]);
 
-  // Drag ghost: track mouse position and drag state
+  // Drag state. The ghost tracks the pointer itself (see DragGhost), so
+  // pointer motion never re-renders the Library.
   const bookDragging = useSyncExternalStore(subscribe, isDragging);
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
     const handleGlobalMouseUp = () => endDrag();
-    const handleMouseMove = (e: MouseEvent) => setMousePos({ x: e.clientX, y: e.clientY });
     window.addEventListener("mouseup", handleGlobalMouseUp);
-    window.addEventListener("mousemove", handleMouseMove);
-    return () => {
-      window.removeEventListener("mouseup", handleGlobalMouseUp);
-      window.removeEventListener("mousemove", handleMouseMove);
-    };
+    return () => window.removeEventListener("mouseup", handleGlobalMouseUp);
   }, []);
 
   // Keyboard shortcuts
@@ -756,7 +908,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
         setShowShortcuts((prev) => !prev);
       } else if (e.key === "Escape") {
         if (showShortcuts) setShowShortcuts(false);
-        else if (detailBook) setDetailBook(null);
+        else if (detailBook) closeDetail();
         else if (editingBook) setEditingBook(null);
         else if (bulkEditing) setBulkEditing(false);
         else if (highlightSearchOpen) setHighlightSearchOpen(false);
@@ -766,39 +918,34 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showShortcuts, detailBook, editingBook, bulkEditing, highlightSearchOpen, collectionsOpen, activeSeries, seriesViewMode]);
+  }, [showShortcuts, detailBook, closeDetail, editingBook, bulkEditing, highlightSearchOpen, collectionsOpen, activeSeries, seriesViewMode]);
 
+  // Screen-reader announcement of a cancelled scan; the toast itself is shown
+  // by `ScanEventsHost`, wherever the user is.
+  useEffect(
+    () => subscribeScanCancelled((count) => setScanToastMessage(t("library.scanCancelled", { count }))),
+    [t],
+  );
+
+  // Auto-start is deliberately kept here: it only fires while the Library is
+  // shown, as it always has. Moving it would change when scans start.
   useEffect(() => {
-    let unlistenProgress: (() => void) | undefined;
     let unlistenAutoStart: (() => void) | undefined;
-    let unlistenRetry: (() => void) | undefined;
-    listen<{ current: number; total: number; bookTitle: string; status: string }>("scan-progress", (event) => {
-      const p = event.payload;
-      setRetryInfo(null);
-      if (p.status === "done" || p.status === "cancelled") {
-        if (p.status === "cancelled" && p.current > 0) {
-          addToast(t("library.scanCancelled", { count: p.current }), "info");
-          setScanToastMessage(t("library.scanCancelled", { count: p.current }));
-        }
-        setScanProgress(null);
-        loadBooks(activeCollectionIdRef.current);
-      } else {
-        setScanProgress(p);
-      }
-    }).then((fn) => { unlistenProgress = fn; });
-    listen<{ provider: string; attempt: number; maxAttempts: number; delayMs: number }>("enrichment-retry", (event) => {
-      setRetryInfo(event.payload);
-    }).then((fn) => { unlistenRetry = fn; });
     listen<number>("scan-auto-start", () => {
       invoke("start_scan").catch(() => {});
     }).then((fn) => { unlistenAutoStart = fn; });
-    return () => { unlistenProgress?.(); unlistenAutoStart?.(); unlistenRetry?.(); };
-  }, [loadBooks]);
+    return () => { unlistenAutoStart?.(); };
+  }, []);
 
   // Reload the grid whenever a background import finishes so freshly imported
   // books appear without a manual refresh.
+  // Remembers which completion was already handled: the effect re-runs on
+  // every re-show from the reader, and an old completion must not reload again.
+  const handledImportAtRef = useRef<number | null>(null);
   useEffect(() => {
     if (importCtx.lastCompletedAt === null) return;
+    if (handledImportAtRef.current === importCtx.lastCompletedAt) return;
+    handledImportAtRef.current = importCtx.lastCompletedAt;
     const snapshot = preImportIdsRef.current;
     if (snapshot) {
       invoke<BookGridItem[]>("get_library_grid").then((allBooks) => {
@@ -850,6 +997,10 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
   const activeCollection = collections.find((c) => c.id === activeCollectionId) ?? null;
   const isManualCollectionView = activeCollection?.type === "manual";
 
+  if (!loaded && !skeletonDue) {
+    return <div className="flex flex-col h-full bg-paper" />;
+  }
+
   if (!loaded) {
     return (
       <div className="flex flex-col h-full bg-paper">
@@ -861,11 +1012,11 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
         </div>
         {/* Skeleton book grid */}
         <div className="flex-1 overflow-y-auto px-8 py-6">
-          <div className="grid grid-cols-[repeat(auto-fill,160px)] justify-start gap-5">
-            {Array.from({ length: Math.min(24, Math.max(4, Math.floor(((window.innerWidth - 64) / 180)) * Math.ceil(((window.innerHeight - 120) / 300)))) }, (_, i) => (
-              <div key={i} className="w-full rounded-xl bg-surface border border-warm-border overflow-hidden">
-                <div className="aspect-[2/3] bg-warm-subtle animate-shimmer" />
-                <div className="p-2.5 space-y-2">
+          <div className={BOOK_GRID_CLASS}>
+            {Array.from({ length: skeletonCardCount(window.innerWidth, window.innerHeight) }, (_, i) => (
+              <div key={i} className="w-full">
+                <div className="aspect-[2/3] rounded-cover bg-warm-subtle animate-shimmer" />
+                <div className="pt-2.5 space-y-2">
                   <div className="h-3.5 w-4/5 rounded bg-warm-subtle animate-shimmer" />
                   <div className="h-3 w-3/5 rounded bg-warm-subtle animate-shimmer" />
                 </div>
@@ -894,26 +1045,12 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
             }`}
             aria-label={t("collections.openLabel")}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M2 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <Icon name="folder" />
           </button>
 
           {/* Search input */}
           <div className="flex-1 relative">
-            <svg
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted pointer-events-none"
-              viewBox="0 0 24 24"
-              fill="none"
-            >
-              <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
-              <path d="M21 21l-4.35-4.35" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none" />
             <label htmlFor="library-search" className="sr-only">{t("library.searchPlaceholder")}</label>
             <input
               id="library-search"
@@ -992,9 +1129,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                 : "text-ink-muted bg-warm-subtle hover:text-ink"
             }`}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill={filterWantToRead ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5">
-              <path d="M6 3h12a1 1 0 011 1v17l-7-4-7 4V4a1 1 0 011-1z" strokeLinejoin="round" />
-            </svg>
+            <Icon name="bookmark" filled={filterWantToRead} />
           </button>
 
           {/* Filter: tags */}
@@ -1008,10 +1143,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
           {/* Enrichment edits metadata and names every book it scans. */}
           {kidsMode ? null : scanProgress ? (
             <div className="flex items-center gap-2 text-xs text-ink-muted">
-              <svg className="animate-spin w-3.5 h-3.5 text-accent" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-25" />
-                <path d="M4 12a8 8 0 018-8" stroke="currentColor" strokeWidth="3" strokeLinecap="round" className="opacity-75" />
-              </svg>
+              <Spinner size={14} className="text-accent" />
               <span className="truncate max-w-[200px]">
                 {t("library.enrichingProgress", { current: scanProgress.current, total: scanProgress.total, bookTitle: scanProgress.bookTitle })}
               </span>
@@ -1020,18 +1152,14 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                   {t("library.retryingProvider", { provider: providerDisplayName(retryInfo.provider), attempt: retryInfo.attempt, max: retryInfo.maxAttempts })}
                 </span>
               )}
-              <button onClick={handleCancelScan} className="shrink-0 text-ink-muted hover:text-ink transition-colors" title={t("library.cancelScan")}>
-                <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-                  <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
+              <button onClick={handleCancelScan} className="shrink-0 text-ink-muted hover:text-ink transition-colors" title={t("library.cancelScan")} aria-label={t("library.cancelScan")}>
+                <Icon name="x" size={14} />
               </button>
             </div>
           ) : (
             <button type="button" onClick={handleStartScan} title={t("library.scanLibrary")}
               className="shrink-0 p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-warm-subtle transition-colors" aria-label={t("library.scanLibrary")}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <path d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <Icon name="sparkles" />
             </button>
           )}
           {/* Highlight search */}
@@ -1043,13 +1171,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
               className="p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-warm-subtle transition-colors"
               aria-label={t("highlightSearch.buttonLabel")}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <rect x="5" y="3" width="9" height="15" rx="1" stroke="currentColor" strokeWidth="1.5" fill="currentColor" opacity="0.15" />
-                <line x1="7.5" y1="7" x2="11.5" y2="7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <line x1="7.5" y1="10" x2="11.5" y2="10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <circle cx="17" cy="17" r="4" stroke="currentColor" strokeWidth="1.5" fill="none" />
-                <path d="M20 20l2.5 2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
+              <Icon name="document-search" />
             </button>
           )}
           {/* Bulk select toggle (#60) */}
@@ -1066,13 +1188,9 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
               }}
               className={`p-1.5 rounded-lg transition-colors ${selectMode ? "bg-accent/20 text-accent" : "text-ink-muted hover:text-ink hover:bg-warm-subtle"}`}
               title={selectMode ? t("library.exitSelect") : t("library.selectBooks")}
+              aria-label={selectMode ? t("library.exitSelect") : t("library.selectBooks")}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="3" width="7" height="7" rx="1" />
-                <rect x="14" y="3" width="7" height="7" rx="1" />
-                <rect x="3" y="14" width="7" height="7" rx="1" />
-                <path d="M17 14v7m-3.5-3.5h7" />
-              </svg>
+              <Icon name="grid-plus" />
             </button>
           )}
           {!kidsMode && <ImportButton
@@ -1183,9 +1301,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
             className="text-red-400 hover:text-red-600 dark:text-red-500 dark:hover:text-red-300 p-1 rounded transition-colors"
             aria-label={t("reader.dismiss")}
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-              <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={14} />
           </button>
         </div>
       )}
@@ -1193,7 +1309,11 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
       {!kidsMode && <OnboardingWizard onImport={handleImport} onImportFolder={handleImportFolder} />}
 
       {/* Content area */}
-      <div ref={setContentNode} className="flex-1 overflow-y-auto p-6">
+      <div
+        ref={setContentNode}
+        onScroll={(e) => { savedScrollTopRef.current = e.currentTarget.scrollTop; }}
+        className="flex-1 overflow-y-auto p-6"
+      >
         {!hasBooks && activeCollectionId ? (
           <div className="flex flex-col items-center justify-center h-full text-center">
             <p className="text-base font-medium text-ink">{t("library.collectionEmpty")}</p>
@@ -1223,38 +1343,15 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
           {/* Continue Reading — recently opened books */}
           {showContinueReading && !search && !activeCollectionId && !activeSeries && recentlyRead.length > 0 && (
             <div className="mb-1 col-[1/-1]">
-              <h2 className="text-sm font-semibold text-ink-muted uppercase tracking-wide mb-3">{t("library.continueReading")}</h2>
-              <div className="flex gap-4 overflow-x-auto pb-2">
+              <h2 className={`${SECTION_HEADING_CLASS} mb-3`}>{t("library.continueReading")}</h2>
+              <div className={SHELF_RAIL_CLASS}>
                 {recentlyRead.map((book) => (
-                  <button
+                  <ShelfBookCard
                     key={book.id}
-                    onClick={() => openBook(book.id)}
-                    className="shrink-0 w-28 group text-left rounded-lg overflow-hidden bg-surface border border-warm-border hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
-                  >
-                    <div className="aspect-[2/3] bg-warm-subtle overflow-hidden">
-                      {book.cover_path ? (
-                        <img
-                          src={convertFileSrc(book.cover_path)}
-                          alt={book.title}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex items-center justify-center w-full h-full">
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-ink-muted opacity-40">
-                            <path d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                        </div>
-                      )}
-                    </div>
-                    <div className="px-2 py-1.5">
-                      <p className="text-xs font-medium text-ink truncate">{book.title}</p>
-                      {progressMap[book.id] > 0 && (
-                        <div className="mt-1 h-0.5 rounded-full bg-warm-subtle">
-                          <div className="h-full rounded-full bg-accent" style={{ width: `${progressMap[book.id]}%` }} />
-                        </div>
-                      )}
-                    </div>
-                  </button>
+                    book={book}
+                    progress={progressMap[book.id]}
+                    onOpen={() => openBook(book.id)}
+                  />
                 ))}
               </div>
             </div>
@@ -1262,38 +1359,15 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
           {/* Want to Read — books manually flagged to read next */}
           {showWantToRead && !search && !activeCollectionId && !activeSeries && !hasActiveFilters && wantToReadBooks.length > 0 && (
             <div className="mb-1 col-[1/-1]" data-testid="want-to-read-section">
-              <h2 className="text-sm font-semibold text-ink-muted uppercase tracking-wide mb-3">{t("library.wantToReadShelf")}</h2>
-              <div className="flex gap-4 overflow-x-auto pb-2">
+              <h2 className={`${SECTION_HEADING_CLASS} mb-3`}>{t("library.wantToReadShelf")}</h2>
+              <div className={SHELF_RAIL_CLASS}>
                 {wantToReadBooks.map((book) => (
-                  <button
+                  <ShelfBookCard
                     key={book.id}
-                    onClick={() => openBook(book.id)}
-                    className="shrink-0 w-28 group text-left rounded-lg overflow-hidden bg-surface border border-warm-border hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
-                  >
-                    <div className="aspect-[2/3] bg-warm-subtle overflow-hidden">
-                      {book.cover_path ? (
-                        <img
-                          src={convertFileSrc(book.cover_path)}
-                          alt={book.title}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex items-center justify-center w-full h-full">
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-ink-muted opacity-40">
-                            <path d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                        </div>
-                      )}
-                    </div>
-                    <div className="px-2 py-1.5">
-                      <p className="text-xs font-medium text-ink truncate">{book.title}</p>
-                      {progressMap[book.id] > 0 && (
-                        <div className="mt-1 h-0.5 rounded-full bg-warm-subtle">
-                          <div className="h-full rounded-full bg-accent" style={{ width: `${progressMap[book.id]}%` }} />
-                        </div>
-                      )}
-                    </div>
-                  </button>
+                    book={book}
+                    progress={progressMap[book.id]}
+                    onOpen={() => openBook(book.id)}
+                  />
                 ))}
               </div>
             </div>
@@ -1301,14 +1375,14 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
           {/* Discover — popular/new from catalogs */}
           {showDiscover && !search && !activeCollectionId && !activeSeries && (
             <div className="mb-1 col-[1/-1]" data-testid="discover-section">
-              <h2 className="text-sm font-semibold text-ink-muted uppercase tracking-wide mb-3">{t("library.discover")}</h2>
-              <div className="flex gap-4 overflow-x-auto pb-2">
+              <h2 className={`${SECTION_HEADING_CLASS} mb-3`}>{t("library.discover")}</h2>
+              <div className={SHELF_RAIL_CLASS}>
                 {discoverLoading && discoverBooks.length === 0 && (
                   <>
                     {[0, 1, 2].map((i) => (
-                      <div key={i} className="shrink-0 w-28 rounded-lg overflow-hidden bg-surface border border-warm-border animate-pulse">
-                        <div className="aspect-[2/3] bg-warm-subtle" />
-                        <div className="px-2 py-2 space-y-1.5">
+                      <div key={i} className="shrink-0 w-28 animate-pulse">
+                        <div className="aspect-[2/3] rounded-cover bg-warm-subtle" />
+                        <div className="pt-2 space-y-1.5">
                           <div className="h-3 bg-warm-subtle rounded w-4/5" />
                           <div className="h-2.5 bg-warm-subtle rounded w-3/5" />
                         </div>
@@ -1325,9 +1399,9 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                   return (
                     <div
                       key={entry.id}
-                      className="shrink-0 w-28 group/card text-left rounded-lg overflow-hidden bg-surface border border-warm-border hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+                      className="shrink-0 w-28 group text-left"
                     >
-                      <div className="relative aspect-[2/3] bg-warm-subtle overflow-hidden">
+                      <CoverFrame>
                         {entry.coverUrl ? (
                           <img
                             src={entry.coverUrl}
@@ -1337,14 +1411,12 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                           />
                         ) : (
                           <div className="flex items-center justify-center w-full h-full">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-ink-muted opacity-40">
-                              <path d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
+                            <Icon name="book" size={24} className="text-ink-muted opacity-40" />
                           </div>
                         )}
                         {plainSummary && (
                           <button
-                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-ink/50 text-white flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-opacity text-[10px] font-serif font-bold leading-none hover:bg-ink/70"
+                            className={`absolute top-1 right-1 w-5 h-5 rounded-full bg-ink/50 text-white flex items-center justify-center ${COVER_REVEAL_CLASS} focus-visible:opacity-100 transition-opacity text-xs font-serif font-bold leading-none hover:bg-ink/70`}
                             aria-label={t("library.showDescription")}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -1355,10 +1427,10 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                             i
                           </button>
                         )}
-                      </div>
-                      <div className="px-2 py-1.5">
-                        <p className="text-xs font-medium text-ink truncate">{entry.title}</p>
-                        {entry.author && <p className="text-[10px] text-ink-muted truncate">{entry.author}</p>}
+                      </CoverFrame>
+                      <div className="pt-2">
+                        <p className="text-xs font-semibold text-ink truncate">{entry.title}</p>
+                        {entry.author && <p className="text-xs text-ink-muted truncate">{entry.author}</p>}
                         {picked && (() => {
                           const adding = discoverAddingIds.has(entry.id);
                           return (
@@ -1387,7 +1459,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                                 });
                               }
                             }}
-                            className="mt-1 text-[10px] font-medium text-accent hover:text-accent-hover transition-colors disabled:text-ink-muted disabled:cursor-default"
+                            className="mt-1 text-xs font-medium text-accent hover:text-accent-hover transition-colors disabled:text-ink-muted disabled:cursor-default"
                           >
                             {adding ? t("library.adding") : t("library.addToLibrary")}
                           </button>
@@ -1401,29 +1473,16 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                   <p className="text-xs italic text-ink-muted/60 py-4">{t("library.discoverEmpty")}</p>
                 )}
               </div>
-              {discoverInfo && (() => {
-                const entry = discoverBooks.find((e) => e.id === discoverInfo.id);
-                if (!entry) return null;
-                const plainSummary = entry.summary?.replace(/<[^>]*>/g, "").trim();
-                if (!plainSummary) return null;
-                const { rect } = discoverInfo;
-                const popoverWidth = 272;
-                let left = rect.left + rect.width / 2 - popoverWidth / 2;
-                left = Math.max(8, Math.min(left, window.innerWidth - popoverWidth - 8));
-                return (
-                  <>
-                    <div className="fixed inset-0 z-50" onClick={() => setDiscoverInfo(null)} />
-                    <div
-                      className="fixed z-50 w-[272px] p-3.5 bg-surface border border-warm-border rounded-xl shadow-xl"
-                      style={{ top: rect.bottom + 8, left }}
-                    >
-                      <p className="text-xs font-semibold text-ink mb-0.5 leading-snug">{entry.title}</p>
-                      {entry.author && <p className="text-[10px] text-ink-muted mb-2">{entry.author}</p>}
-                      <p className="text-[11px] text-ink-muted/80 leading-relaxed line-clamp-[8]">{plainSummary}</p>
-                    </div>
-                  </>
-                );
-              })()}
+              <DiscoverPopover
+                info={(() => {
+                  if (!discoverInfo) return null;
+                  const entry = discoverBooks.find((e) => e.id === discoverInfo.id);
+                  const summary = entry?.summary?.replace(/<[^>]*>/g, "").trim();
+                  if (!entry || !summary) return null;
+                  return { title: entry.title, author: entry.author, summary, rect: discoverInfo.rect };
+                })()}
+                onClose={() => setDiscoverInfo(null)}
+              />
             </div>
           )}
 
@@ -1434,26 +1493,24 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
               className="col-[1/-1] flex items-center gap-2 pb-2 text-left group"
               onClick={() => setActiveSeries(null)}
             >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className="text-ink-muted/50 group-hover:text-accent transition-colors">
-                <path d="M15 18l-6-6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <span className="text-xs font-semibold text-ink-muted uppercase tracking-wider group-hover:text-accent transition-colors">
+              <Icon name="chevron-left" size={12} className="text-ink-muted/50 group-hover:text-accent transition-colors" />
+              <span className={`${SECTION_HEADING_CLASS} group-hover:text-accent transition-colors`}>
                 {t("seriesView.backToLibrary", { name: activeSeries })}
               </span>
-              <span className="text-[10px] text-ink-muted/50">{t("seriesView.bookCount", { count: filtered.length })}</span>
+              <span className="text-xs text-ink-muted/50">{t("seriesView.bookCount", { count: filtered.length })}</span>
               <div className="flex-1 border-t border-warm-border/50" />
             </button>
           ) : (activeCollection || activeSeries) ? (
             <div className="flex items-center gap-2 pb-2 col-[1/-1]">
-              <span className="text-xs font-semibold text-ink-muted uppercase tracking-wider">{activeSeries ?? activeCollection?.name}</span>
-              <span className="text-[10px] text-ink-muted/50">{t("library.booksCount", { count: filtered.length })}</span>
+              <span className={SECTION_HEADING_CLASS}>{activeSeries ?? activeCollection?.name}</span>
+              <span className="text-xs text-ink-muted/50">{t("library.booksCount", { count: filtered.length })}</span>
               <div className="flex-1 border-t border-warm-border/50" />
             </div>
           ) : null}
               </>
             );
             return sortBy === "series" ? (
-              <div className="grid grid-cols-[repeat(auto-fill,160px)] justify-start gap-5">
+              <div className={BOOK_GRID_CLASS}>
                 {topSections}
                 {(() => {
                 const seriesBooks = filtered.filter((b) => b.series);
@@ -1481,7 +1538,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                           coverSrc: b.cover_path ? convertFileSrc(b.cover_path) : null,
                         }));
                         return (
-                          <div key={seriesName} className="relative card-cv">
+                          <div key={seriesName} className="card-cv">
                             <SeriesStackCard
                               seriesName={seriesName}
                               bookCount={booksInSeries.length}
@@ -1505,29 +1562,23 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                             return next;
                           })}
                         >
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className={`text-ink-muted/50 transition-transform ${collapsedSeries.has("__other__") ? "" : "rotate-90"}`}>
-                            <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                          <span className="text-xs font-semibold text-ink-muted uppercase tracking-wider">{t("library.otherBooks")}</span>
-                          <span className="text-[10px] text-ink-muted/50">{t("library.booksCount", { count: nonSeriesBooks.length })}</span>
+                          <Icon name="chevron-right" size={12} className={`text-ink-muted/50 transition-transform ${collapsedSeries.has("__other__") ? "" : "rotate-90"}`} />
+                          <span className={SECTION_HEADING_CLASS}>{t("library.otherBooks")}</span>
+                          <span className="text-xs text-ink-muted/50">{t("library.booksCount", { count: nonSeriesBooks.length })}</span>
                           <div className="flex-1 border-t border-warm-border/50" />
                         </button>
                       )}
                       {!collapsedSeries.has("__other__") && nonSeriesBooks.map((book) => (
-                        <div
+                        <BookCardSlot
                           key={book.id}
-                          className="relative card-cv"
-                          onMouseDown={() => !selectMode && startDrag(book.id, book.cover_path ? convertFileSrc(book.cover_path) : undefined)}
-                          onMouseUp={() => !selectMode && endDrag()}
-                          onDragStart={(e) => e.preventDefault()}
+                          className="card-cv"
+                          selectMode={selectMode}
+                          checked={selectedIds.has(book.id)}
+                          title={book.title}
+                          onToggle={() => toggleSelected(book.id)}
+                          onPressStart={() => startDrag(book.id, book.cover_path ? convertFileSrc(book.cover_path) : undefined)}
+                          onPressEnd={endDrag}
                         >
-                          {selectMode && (
-                            <SelectCheckbox
-                              checked={selectedIds.has(book.id)}
-                              title={book.title}
-                              onToggle={() => toggleSelected(book.id)}
-                            />
-                          )}
                           <BookCard
                             book={toCardData(book)}
                             actions={{
@@ -1542,7 +1593,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                             isScanning={scanningBookId === book.id}
                             isSelected={selectMode && selectedIds.has(book.id)}
                           />
-                        </div>
+                        </BookCardSlot>
                       ))}
                     </>
                   );
@@ -1563,32 +1614,23 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                             return next;
                           })}
                         >
-                          <svg
-                            width="12" height="12" viewBox="0 0 24 24" fill="none"
-                            className={`text-ink-muted/50 transition-transform ${collapsedSeries.has(seriesName) ? "" : "rotate-90"}`}
-                          >
-                            <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                          <span className="text-xs font-semibold text-ink-muted uppercase tracking-wider">{seriesName}</span>
-                          <span className="text-[10px] text-ink-muted/50">{t("library.booksCount", { count: groups[seriesName].length })}</span>
+                          <Icon name="chevron-right" size={12} className={`text-ink-muted/50 transition-transform ${collapsedSeries.has(seriesName) ? "" : "rotate-90"}`} />
+                          <span className={SECTION_HEADING_CLASS}>{seriesName}</span>
+                          <span className="text-xs text-ink-muted/50">{t("library.booksCount", { count: groups[seriesName].length })}</span>
                           <div className="flex-1 border-t border-warm-border/50" />
                         </button>
                         )}
                         {!collapsedSeries.has(seriesName) && groups[seriesName].map((book) => (
-                          <div
+                          <BookCardSlot
                             key={book.id}
-                            className="relative card-cv"
-                            onMouseDown={() => !selectMode && startDrag(book.id, book.cover_path ? convertFileSrc(book.cover_path) : undefined)}
-                            onMouseUp={() => !selectMode && endDrag()}
-                            onDragStart={(e) => e.preventDefault()}
+                            className="card-cv"
+                            selectMode={selectMode}
+                            checked={selectedIds.has(book.id)}
+                            title={book.title}
+                            onToggle={() => toggleSelected(book.id)}
+                            onPressStart={() => startDrag(book.id, book.cover_path ? convertFileSrc(book.cover_path) : undefined)}
+                            onPressEnd={endDrag}
                           >
-                            {selectMode && (
-                              <SelectCheckbox
-                                checked={selectedIds.has(book.id)}
-                                title={book.title}
-                                onToggle={() => toggleSelected(book.id)}
-                              />
-                            )}
                             <BookCard
                               book={toCardData(book)}
                               actions={{
@@ -1611,7 +1653,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                               isScanning={scanningBookId === book.id}
                               isSelected={selectMode && selectedIds.has(book.id)}
                             />
-                          </div>
+                          </BookCardSlot>
                         ))}
                       </React.Fragment>
                     ))}
@@ -1626,32 +1668,23 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                           return next;
                         })}
                       >
-                        <svg
-                          width="12" height="12" viewBox="0 0 24 24" fill="none"
-                          className={`text-ink-muted/50 transition-transform ${collapsedSeries.has("__other__") ? "" : "rotate-90"}`}
-                        >
-                          <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                        <span className="text-xs font-semibold text-ink-muted uppercase tracking-wider">{t("library.otherBooks")}</span>
-                        <span className="text-[10px] text-ink-muted/50">{t("library.booksCount", { count: nonSeriesBooks.length })}</span>
+                        <Icon name="chevron-right" size={12} className={`text-ink-muted/50 transition-transform ${collapsedSeries.has("__other__") ? "" : "rotate-90"}`} />
+                        <span className={SECTION_HEADING_CLASS}>{t("library.otherBooks")}</span>
+                        <span className="text-xs text-ink-muted/50">{t("library.booksCount", { count: nonSeriesBooks.length })}</span>
                         <div className="flex-1 border-t border-warm-border/50" />
                       </button>
                     )}
                     {!collapsedSeries.has("__other__") && nonSeriesBooks.map((book) => (
-                      <div
+                      <BookCardSlot
                         key={book.id}
-                        className="relative card-cv"
-                        onMouseDown={() => !selectMode && startDrag(book.id, book.cover_path ? convertFileSrc(book.cover_path) : undefined)}
-                        onMouseUp={() => !selectMode && endDrag()}
-                        onDragStart={(e) => e.preventDefault()}
+                        className="card-cv"
+                        selectMode={selectMode}
+                        checked={selectedIds.has(book.id)}
+                        title={book.title}
+                        onToggle={() => toggleSelected(book.id)}
+                        onPressStart={() => startDrag(book.id, book.cover_path ? convertFileSrc(book.cover_path) : undefined)}
+                        onPressEnd={endDrag}
                       >
-                        {selectMode && (
-                          <SelectCheckbox
-                            checked={selectedIds.has(book.id)}
-                            title={book.title}
-                            onToggle={() => toggleSelected(book.id)}
-                          />
-                        )}
                         <BookCard
                           book={toCardData(book)}
                           actions={{
@@ -1670,7 +1703,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                           isScanning={scanningBookId === book.id}
                           isSelected={selectMode && selectedIds.has(book.id)}
                         />
-                      </div>
+                      </BookCardSlot>
                     ))}
                   </>
                 );
@@ -1683,20 +1716,15 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                 itemKey={(b) => b.id}
                 header={topSections}
                 renderItem={(_index, book) => (
-                <div
+                <BookCardSlot
                   key={book.id}
-                  className="relative"
-                  onMouseDown={() => !selectMode && startDrag(book.id, book.cover_path ? convertFileSrc(book.cover_path) : undefined)}
-                  onMouseUp={() => !selectMode && endDrag()}
-                  onDragStart={(e) => e.preventDefault()}
+                  selectMode={selectMode}
+                  checked={selectedIds.has(book.id)}
+                  title={book.title}
+                  onToggle={() => toggleSelected(book.id)}
+                  onPressStart={() => startDrag(book.id, book.cover_path ? convertFileSrc(book.cover_path) : undefined)}
+                  onPressEnd={endDrag}
                 >
-                  {selectMode && (
-                    <SelectCheckbox
-                      checked={selectedIds.has(book.id)}
-                      title={book.title}
-                      onToggle={() => toggleSelected(book.id)}
-                    />
-                  )}
                   <BookCard
                     book={toCardData(book)}
                     actions={{
@@ -1719,7 +1747,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
                     isScanning={scanningBookId === book.id}
                     isSelected={selectMode && selectedIds.has(book.id)}
                   />
-                </div>
+                </BookCardSlot>
                 )}
               />
             );
@@ -1759,15 +1787,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
       {dragging && (
         <div className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center bg-accent/[0.06] border-2 border-dashed border-accent rounded-inherit">
           <div className="flex flex-col items-center gap-2">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-accent">
-              <path
-                d="M12 3v14m0 0l-5-5m5 5l5-5M5 21h14"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <Icon name="download" size={24} className="text-accent" />
             <span className="text-sm font-medium text-accent">
               {t("library.dropToAdd")}
             </span>
@@ -1777,10 +1797,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
 
       {/* Drag ghost thumbnail */}
       {bookDragging && (
-        <div
-          className="fixed z-50 pointer-events-none opacity-75"
-          style={{ left: mousePos.x - 40, top: mousePos.y - 55 }}
-        >
+        <DragGhost>
           {getDraggedCoverSrc() ? (
             <img
               src={getDraggedCoverSrc()!}
@@ -1789,82 +1806,76 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
             />
           ) : (
             <div className="w-20 h-[110px] rounded shadow-lg bg-warm-subtle flex items-center justify-center">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-ink-muted">
-                <path d="M4 19.5A2.5 2.5 0 016.5 17H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <Icon name="book" size={24} className="text-ink-muted" />
             </div>
           )}
-        </div>
+        </DragGhost>
       )}
 
       {/* Collections sidebar */}
       {/* Keyboard shortcuts help */}
-      {showShortcuts && (
-        <KeyboardShortcutsHelp context="library" onClose={() => setShowShortcuts(false)} />
-      )}
+      <KeyboardShortcutsHelp context="library" open={showShortcuts} onClose={() => setShowShortcuts(false)} />
 
-      {highlightSearchOpen && (
-        <HighlightSearchModal
-          onClose={() => setHighlightSearchOpen(false)}
-          onNavigate={(bookId, chapterIndex) => navigate(`/reader/${bookId}`, { state: { chapterIndex } })}
-        />
-      )}
+      <HighlightSearchModal
+        open={highlightSearchOpen}
+        onClose={() => setHighlightSearchOpen(false)}
+        onNavigate={(bookId, chapterIndex) => navigate(`/reader/${bookId}`, { state: { chapterIndex } })}
+      />
 
       {/* Loading overlay for book detail fetch */}
       {detailLoading && !detailBook && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/30 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/40 backdrop-blur-sm">
           <div className="w-10 h-10 border-3 border-warm-border border-t-accent rounded-full animate-spin" />
         </div>
       )}
 
-      {detailBook && (
-        <BookDetailModal
-          book={detailBook}
-          onClose={() => { latestDetailRequestRef.current = null; setDetailLoading(false); setDetailBook(null); }}
-          onOpen={(id) => {
-            setDetailBook(null);
-            openBook(id);
-          }}
-          onEdit={kidsMode ? undefined : handleEditBook}
-          onWantToReadChange={selectMode ? undefined : handleWantToReadChange}
-          onWantToReadError={handleWantToReadError}
-          onScan={kidsMode ? undefined : async (id) => {
-            setScanningBookId(id);
-            try {
-              const updatedBook = await invoke<Book>("scan_single_book", { bookId: id });
-              await loadBooks(activeCollectionIdRef.current);
-              setDetailBook(updatedBook);
-              addToast(t("library.metadataUpdated"), "success");
-              setScanToastMessage(t("library.metadataUpdated"));
-            } catch (err) {
-              const msg = String(err);
-              const errorMsg = msg.includes("No match") ? t("library.noMetadataFound") : t("library.scanFailed");
-              addToast(errorMsg, "error");
-              setScanToastMessage(errorMsg);
-            } finally {
-              setScanningBookId(null);
-            }
-          }}
-        />
-      )}
+      <BookDetailModal
+        open={detailBook != null}
+        book={detailBook}
+        onClose={closeDetail}
+        onOpen={(id) => {
+          setDetailBook(null);
+          openBook(id);
+        }}
+        onEdit={kidsMode ? undefined : handleEditBook}
+        onWantToReadChange={selectMode ? undefined : handleWantToReadChange}
+        onWantToReadError={handleWantToReadError}
+        onScan={kidsMode ? undefined : async (id) => {
+          setScanningBookId(id);
+          try {
+            const updatedBook = await invoke<Book>("scan_single_book", { bookId: id });
+            await loadBooks(activeCollectionIdRef.current);
+            setDetailBook(updatedBook);
+            addToast(t("library.metadataUpdated"), "success");
+            setScanToastMessage(t("library.metadataUpdated"));
+          } catch (err) {
+            const msg = String(err);
+            const errorMsg = msg.includes("No match") ? t("library.noMetadataFound") : t("library.scanFailed");
+            addToast(errorMsg, "error");
+            setScanToastMessage(errorMsg);
+          } finally {
+            setScanningBookId(null);
+          }
+        }}
+      />
 
       {/* Edit book dialog */}
-      {editingBook && (
+      {shownEditingBook && (
         <EditBookDialog
-          bookId={editingBook.id}
-          initialTitle={editingBook.title}
-          initialAuthor={editingBook.author}
-          description={editingBook.description}
-          genres={editingBook.genres}
-          rating={editingBook.rating}
-          openlibraryKey={editingBook.openlibrary_key}
-          initialSeries={editingBook.series}
-          initialVolume={editingBook.volume}
-          initialLanguage={editingBook.language}
-          initialPublisher={editingBook.publisher}
-          initialPublishYear={editingBook.publish_year}
-          isImported={editingBook.is_imported}
+          open={editingBook != null}
+          bookId={shownEditingBook.id}
+          initialTitle={shownEditingBook.title}
+          initialAuthor={shownEditingBook.author}
+          description={shownEditingBook.description}
+          genres={shownEditingBook.genres}
+          rating={shownEditingBook.rating}
+          openlibraryKey={shownEditingBook.openlibrary_key}
+          initialSeries={shownEditingBook.series}
+          initialVolume={shownEditingBook.volume}
+          initialLanguage={shownEditingBook.language}
+          initialPublisher={shownEditingBook.publisher}
+          initialPublishYear={shownEditingBook.publish_year}
+          isImported={shownEditingBook.is_imported}
           onClose={() => setEditingBook(null)}
           onSaved={() => {
             setEditingBook(null);
@@ -1966,9 +1977,7 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
             className="text-white/60 hover:text-white"
             aria-label={t("common.close")}
           >
-            <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-              <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={14} />
           </button>
         </div>
       )}
@@ -2014,47 +2023,45 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
 
       {/* Toast notifications now rendered by ToastProvider at app root */}
 
-      {bulkDeleteConfirm && (
-        <ConfirmDialog
-          title={t("library.bulkDeleteTitle", { count: selectedIds.size })}
-          message={t("library.bulkDeleteConfirm", { count: selectedIds.size })}
-          confirmLabel={t("common.delete")}
-          onCancel={() => setBulkDeleteConfirm(false)}
-          onConfirm={() => {
-            const ids = [...selectedIds];
-            setBulkDeleteConfirm(false);
-            removeWithUndo(ids, {
-              message: t("library.bulkRemovedUndo", { count: ids.length }),
-              undoLabel: t("common.undo"),
-              commit: async () => {
-                await invoke("bulk_delete_books", { bookIds: ids });
-                await loadBooks(activeCollectionIdRef.current);
-              },
-              onError: (e) => addToast(friendlyError(e, t), "error"),
-            });
-            setSelectedIds(new Set());
-            setSelectMode(false);
-          }}
-        />
-      )}
+      <ConfirmDialog
+        open={bulkDeleteConfirm}
+        title={t("library.bulkDeleteTitle", { count: selectedIds.size })}
+        message={t("library.bulkDeleteConfirm", { count: selectedIds.size })}
+        confirmLabel={t("common.delete")}
+        onCancel={() => setBulkDeleteConfirm(false)}
+        onConfirm={() => {
+          const ids = [...selectedIds];
+          setBulkDeleteConfirm(false);
+          removeWithUndo(ids, {
+            message: t("library.bulkRemovedUndo", { count: ids.length }),
+            undoLabel: t("common.undo"),
+            commit: async () => {
+              await invoke("bulk_delete_books", { bookIds: ids });
+              await loadBooks(activeCollectionIdRef.current);
+            },
+            onError: (e) => addToast(friendlyError(e, t), "error"),
+          });
+          setSelectedIds(new Set());
+          setSelectMode(false);
+        }}
+      />
 
-      {bulkEditing && (
-        <BulkEditDialog
-          bookIds={[...selectedIds]}
-          // Pass the full library, not `filtered`: selection can include books
-          // hidden by the active search/filter, and the dialog must detect
-          // differing values across the *entire* selection it will overwrite.
-          books={books}
-          onClose={() => setBulkEditing(false)}
-          onSave={async (updatedCount) => {
-            setBulkEditing(false);
-            setSelectedIds(new Set());
-            setSelectMode(false);
-            await loadBooks(activeCollectionIdRef.current);
-            addToast(t("library.bulkEditSuccess", { count: updatedCount }), "success");
-          }}
-        />
-      )}
+      <BulkEditDialog
+        open={bulkEditing}
+        bookIds={[...selectedIds]}
+        // Pass the full library, not `filtered`: selection can include books
+        // hidden by the active search/filter, and the dialog must detect
+        // differing values across the *entire* selection it will overwrite.
+        books={books}
+        onClose={() => setBulkEditing(false)}
+        onSave={async (updatedCount) => {
+          setBulkEditing(false);
+          setSelectedIds(new Set());
+          setSelectMode(false);
+          await loadBooks(activeCollectionIdRef.current);
+          addToast(t("library.bulkEditSuccess", { count: updatedCount }), "success");
+        }}
+      />
 
       {/* Screen reader announcements for import and scan progress */}
       <LiveRegion
@@ -2065,47 +2072,9 @@ export default function Library({ catalogImportedBookIds }: LibraryProps = {}) {
         }
       />
 
-      {whatsNew.showModal && whatsNew.currentRelease && (
-        <WhatsNewModal release={whatsNew.currentRelease} onClose={whatsNew.closeModal} />
+      {whatsNew.currentRelease && (
+        <WhatsNewModal open={whatsNew.showModal} release={whatsNew.currentRelease} onClose={whatsNew.closeModal} />
       )}
-    </div>
-  );
-}
-
-function SelectCheckbox({
-  checked,
-  title,
-  onToggle,
-}: {
-  checked: boolean;
-  title: string;
-  onToggle: () => void;
-}) {
-  return (
-    <div
-      className={`absolute bottom-2 right-2 z-10 w-7 h-7 flex items-center justify-center rounded-full border-2 shadow-md cursor-pointer transition-colors ${
-        checked
-          ? "bg-accent border-accent text-paper"
-          : "bg-paper/90 border-warm-border text-transparent"
-      }`}
-      onClick={(e) => {
-        e.stopPropagation();
-        onToggle();
-      }}
-      role="checkbox"
-      aria-checked={checked}
-      aria-label={`Select ${title}`}
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === " " || e.key === "Enter") {
-          e.preventDefault();
-          onToggle();
-        }
-      }}
-    >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-        <path d="M5 12l5 5L20 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
     </div>
   );
 }

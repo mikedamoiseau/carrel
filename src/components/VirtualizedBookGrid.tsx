@@ -1,17 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Virtuoso } from "react-virtuoso";
+import { GRID_GAP, calcColumns } from "../lib/bookGrid";
 
-/** Card footprint — must match the BookCard cover width + the grid gap used
- * throughout the library so virtualized rows line up with the rest of the UI. */
-const CARD_WIDTH = 160;
-const GAP = 20;
-
-/** Columns that fit in `width` px, mirroring the CSS
- * `grid-cols-[repeat(auto-fill,160px)]` the non-virtualized views use.
- * Exported for testing. */
-export function calcColumns(width: number): number {
-  return Math.max(1, Math.floor((width + GAP) / (CARD_WIDTH + GAP)));
-}
+// The column math lives in lib/bookGrid (the Library skeleton shares it).
+export { calcColumns };
 
 /** Chunk a flat list into rows of `columns`. Exported for testing. */
 export function chunkRows<T>(items: T[], columns: number): T[][] {
@@ -21,6 +13,44 @@ export function chunkRows<T>(items: T[], columns: number): T[][] {
     rows.push(items.slice(i, i + columns));
   }
   return rows;
+}
+
+/** Virtuoso renders `components.Header` as a component type, so it must be
+ * stable: an inline arrow would be a new type each render and remount the
+ * whole header (carousels lose their images and scroll position). The header
+ * content travels through Virtuoso's `context` prop instead. */
+function GridHeader({ context }: { context: ReactNode }) {
+  return <>{context}</>;
+}
+const HEADER_COMPONENTS = { Header: GridHeader };
+
+interface GridRowProps<T> {
+  items: T[];
+  /** Global index of the row's first item. */
+  startIndex: number;
+  /** Column count the row is laid out in (a short last row keeps it). */
+  columns: number;
+  renderItem: (index: number, item: T) => ReactNode;
+  itemKey: (item: T) => string;
+}
+
+/** One virtualized row: the same equal fluid columns and gap as
+ * `BOOK_GRID_CLASS`, with a fixed column count. Exported for testing. */
+export function GridRow<T>({ items, startIndex, columns, renderItem, itemKey }: GridRowProps<T>) {
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+        columnGap: GRID_GAP,
+        paddingBottom: GRID_GAP,
+      }}
+    >
+      {items.map((item, colIndex) => (
+        <div key={itemKey(item)}>{renderItem(startIndex + colIndex, item)}</div>
+      ))}
+    </div>
+  );
 }
 
 interface VirtualizedBookGridProps<T> {
@@ -75,16 +105,17 @@ export default function VirtualizedBookGrid<T>({
     <Virtuoso
       customScrollParent={scrollParent}
       data={rows}
-      components={header ? { Header: () => <>{header}</> } : undefined}
+      context={header}
+      components={header ? HEADER_COMPONENTS : undefined}
       computeItemKey={(_index, row) => row.map(itemKey).join("|")}
       itemContent={(rowIndex, row) => (
-        <div style={{ display: "flex", justifyContent: "flex-start", gap: GAP, paddingBottom: GAP }}>
-          {row.map((item, colIndex) => (
-            <div key={itemKey(item)} style={{ width: CARD_WIDTH }}>
-              {renderItem(rowIndex * columns + colIndex, item)}
-            </div>
-          ))}
-        </div>
+        <GridRow
+          items={row}
+          startIndex={rowIndex * columns}
+          columns={columns}
+          renderItem={renderItem}
+          itemKey={itemKey}
+        />
       )}
     />
   );

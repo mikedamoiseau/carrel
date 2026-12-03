@@ -12,6 +12,8 @@ import {
   defaultStyleForMode,
   type CardStyle,
 } from "../lib/quoteCard";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 
 interface ShareCardDialogProps {
   quote: string;
@@ -39,10 +41,10 @@ function sanitizeFilename(raw: string): string {
  * (F-1-6). Live canvas preview + style/cover/wordmark controls + Copy image
  * and Save PNG….
  */
-export default function ShareCardDialog({ quote, title, author, coverPath, initialMode, onClose }: ShareCardDialogProps) {
+function ShareCardContent({ quote, title, author, coverPath, initialMode, onClose, state, onAnimationEnd }: ShareCardDialogProps & PresenceProps) {
   const { t } = useTranslation();
   const { addToast } = useToast();
-  const dialogRef = useFocusTrap(onClose);
+  const dialogRef = useFocusTrap(onClose, state === "open");
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const sanitizedQuote = useMemo(() => sanitizeQuoteForCard(quote), [quote]);
@@ -201,14 +203,16 @@ export default function ShareCardDialog({ quote, title, author, coverPath, initi
 
   return (
     <>
-      <div className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[90] animate-fade-in" onClick={onClose} />
-      <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 pointer-events-none">
+      <div {...presenceAttrs(state)} className={`fixed inset-0 z-[90] ${SCRIM_CLASS}`} onClick={onClose} />
+      <div {...presenceAttrs(state)} className="fixed inset-0 z-[90] flex items-center justify-center p-4 pointer-events-none">
         <div
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={t("shareCard.title")}
-          className="bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-md pointer-events-auto animate-slide-in-up overflow-hidden max-h-[90vh] flex flex-col"
+          data-state={state}
+          className={`bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-md pointer-events-auto ${MODAL_CLASS} overflow-hidden max-h-[90vh] flex flex-col`}
+          onAnimationEnd={onAnimationEnd}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="px-5 py-4 border-b border-warm-border flex items-center justify-between shrink-0">
@@ -309,3 +313,5 @@ export default function ShareCardDialog({ quote, title, author, coverPath, initi
     </>
   );
 }
+
+export default withPresence<ShareCardDialogProps>(ShareCardContent);

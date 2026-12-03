@@ -168,6 +168,37 @@ test.describe("web UI Kids mode", () => {
     await expect(page.locator("body")).not.toContainText("Book 004");
   });
 
+  // page.route() cannot see requests the service worker answers, so this one
+  // runs without it.
+  test.describe("without the service worker", () => {
+    test.use({ serviceWorkers: "block" });
+
+    test("the detail shell never shows the title of a book the library list showed a parent", async ({ page }) => {
+      // The parent's grid (which this page already loaded) lists books Kids mode
+      // hides. The detail view builds its first frame from the books the library
+      // list showed, so one of those must not surface in Kids mode.
+      const hidden = page.locator(".grid .card").first();
+      const hiddenId = (await hidden.getAttribute("data-id"))!;
+      const hiddenTitle = await hidden.locator(".title").innerText();
+      expect(KIDS_TITLES).not.toContain(hiddenTitle);
+
+      await turnOnKidsMode(page);
+      // Hold the book's own fetch, so anything on screen came from the cache.
+      let release: () => void = () => {};
+      const held = new Promise<void>((r) => (release = r));
+      await page.route(new RegExp(`/api/books/${hiddenId}$`), async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.evaluate((h) => { location.hash = h; }, `#/book/${hiddenId}`);
+      await expect(page.locator(".detail")).toBeVisible();
+      await expect(page.locator("body")).not.toContainText(hiddenTitle);
+      release();
+      await expect(page.locator(".view-error")).toBeVisible();
+      await expect(page.locator("body")).not.toContainText(hiddenTitle);
+    });
+  });
+
   test("leaving needs the code", async ({ page }) => {
     await turnOnKidsMode(page);
 

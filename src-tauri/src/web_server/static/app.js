@@ -4,6 +4,45 @@
   const $$ = (s) => document.querySelectorAll(s);
   const app = () => $("#app");
 
+  // The web UI's one icon set: Feather paths (24 grid, currentColor, stroke 2,
+  // round caps), keyed by their Feather names except the app's own `stats` and
+  // `library`. The header nav cluster (navIconsHtml), the bottom tab bar
+  // (tabBarHtml) and every chrome button/badge draw from it, so one glyph never
+  // has two drawings. Only the `d` data is shared: the wrappers differ in size
+  // (20px header vs 22px tab). Add icons here, never as an emoji or glyph
+  // character in markup (a source guard in web_server/mod.rs enforces it).
+  const ICON_PATH = {
+    folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+    stats: '<path d="M18 20V10M12 20V4M6 20v-6"/>',
+    library: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+    // Distinct from the closed-book `library` glyph.
+    "book-open": '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+    "x": '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+    "arrow-left": '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>',
+    "arrow-right": '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+    "chevron-left": '<polyline points="15 18 9 12 15 6"/>',
+    "chevron-right": '<polyline points="9 18 15 12 9 6"/>',
+    "chevron-down": '<polyline points="6 9 12 15 18 9"/>',
+    "bookmark": '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+    "edit-2": '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
+    // Feather has no highlighter; edit-3 (pen over a baseline) is the closest.
+    "edit-3": '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>',
+    "more-vertical": '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>',
+    "download": '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    "plus": '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+    "minus": '<line x1="5" y1="12" x2="19" y2="12"/>',
+    "trash-2": '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/>',
+    "check": '<polyline points="20 6 9 17 4 12"/>',
+    "search": '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+    "lock": '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  };
+  const iconSvg = (size, inner, attrs = "") =>
+    `<svg${attrs} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+  // A decorative icon for a button or badge: the button's aria-label (not the
+  // svg) names it. `extra` adds a class, e.g. "icon-inline" beside text.
+  const icon = (name, size = 18, extra = "") =>
+    iconSvg(size, ICON_PATH[name], ` class="icon${extra ? " " + extra : ""}" aria-hidden="true" focusable="false"`);
+
   // R3-4: Use httpOnly cookies only — no localStorage token storage
   let authenticated = false;
 
@@ -1255,9 +1294,17 @@
     const container = ensureToastContainer();
     const toast = document.createElement("div");
     toast.className = "toast";
-    toast.innerHTML = `<span>${esc(msg)}</span><button type="button" class="toast-close" aria-label="Dismiss">&times;</button>`;
+    toast.innerHTML = `<span>${esc(msg)}</span><button type="button" class="toast-close" aria-label="Dismiss">${icon("x", 14)}</button>`;
     container.appendChild(toast);
-    const remove = () => toast.remove();
+    // Play the CSS exit (.leaving) before detaching. The timeout is the
+    // fallback for when no transitionend arrives (reduced motion, a hidden
+    // tab, a browser without the transition); remove() twice is a no-op.
+    const remove = () => {
+      if (toast.classList.contains("leaving")) return;
+      toast.classList.add("leaving");
+      toast.addEventListener("transitionend", () => toast.remove(), { once: true });
+      setTimeout(() => toast.remove(), 300);
+    };
     toast.querySelector(".toast-close").onclick = remove;
     setTimeout(remove, 6000);
   }
@@ -1371,7 +1418,7 @@
   function renderViewError(message, onBack) {
     app().innerHTML = `
       <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
+        ${backButtonHtml()}
       </div>
       <div class="error view-error">${esc(message)}</div>`;
     $("#back-btn").addEventListener("click", onBack);
@@ -1396,23 +1443,116 @@
     return `<div class="skeleton-grid">${html}</div>`;
   }
 
-  function detailSkeletonHtml() {
+  // The header's back button, shared by every screen that has one.
+  function backButtonHtml() {
+    return `<button class="back-btn" id="back-btn" aria-label="Back">${icon("arrow-left", 20)}</button>`;
+  }
+
+  // M5b: the header of a book's views (detail, reader) and of their skeletons.
+  // One markup, so the header does not flash out while a book loads and back in
+  // when it arrives: the skeleton's header and the real one cannot drift apart.
+  // The skeleton's title comes from the shell cache when the library list has
+  // shown this book.
+  function bookHeaderHtml(title) {
     return `
+      <div class="header">
+        ${backButtonHtml()}
+        <h1 class="nav-book-title">${esc(title)}</h1>
+        ${navIconsHtml("")}
+      </div>`;
+  }
+
+  function bindBookHeader(onBack) {
+    $("#back-btn").addEventListener("click", onBack);
+    bindNavIcons();
+  }
+
+  // Books the library list has shown, id -> what a detail view's first frame
+  // needs (the cover thumb it already holds, title, author, format). Filled by
+  // the card builders, so the detail can render a real first frame before its
+  // own fetch answers, and the cover morph has something to land on. `kids`
+  // records whether the entry came from a Kids session: a parent's list names
+  // books Kids mode hides, and those must not surface there.
+  const bookShellCache = new Map();
+
+  function rememberBook(b) {
+    bookShellCache.set(b.id, { title: b.title || "", author: b.author || "", format: b.format || "", kids: kidsMode });
+  }
+
+  function shellEntry(id) {
+    const entry = bookShellCache.get(id);
+    return entry && entry.kids === kidsMode ? entry : null;
+  }
+
+  function detailSkeletonHtml(id) {
+    const entry = shellEntry(id);
+    const skeletonLines = `
+            <div class="skeleton-line" style="width:90%;margin-top:16px"></div>
+            <div class="skeleton-line" style="width:80%"></div>`;
+    if (!entry) {
+      return `${bookHeaderHtml("")}
       <div class="detail">
         <div class="meta">
           <div class="cover"><div class="skeleton-cover" style="border-radius:var(--radius)"></div></div>
           <div class="info" style="flex:1">
             <div class="skeleton-line" style="width:70%;height:22px;margin-bottom:14px"></div>
-            <div class="skeleton-line" style="width:40%"></div>
-            <div class="skeleton-line" style="width:90%;margin-top:16px"></div>
-            <div class="skeleton-line" style="width:80%"></div>
+            <div class="skeleton-line" style="width:40%"></div>${skeletonLines}
+          </div>
+        </div>
+      </div>`;
+    }
+    return `${bookHeaderHtml(entry.title)}
+      <div class="detail" data-shell-id="${esc(id)}">
+        <div class="meta">
+          <div class="cover">
+            <img src="/api/books/${id}/cover?size=thumb" alt="" data-cover-title="${esc(entry.title)}">
+          </div>
+          <div class="info" style="flex:1">
+            <h2>${esc(entry.title)}</h2>
+            <p class="detail-author">${esc(entry.author)}</p>
+            ${entry.format ? `<div class="detail-badges"><span class="format-badge">${esc(entry.format.toUpperCase())}</span></div>` : ""}${skeletonLines}
           </div>
         </div>
       </div>`;
   }
 
-  function readerSkeletonHtml() {
-    return `<div class="reader-skeleton"><div class="skeleton-cover"></div></div>`;
+  // Binds a freshly set detail skeleton: the header's controls, and for a shell
+  // the cover, which starts on the thumb the grid already decoded and moves to
+  // the full cover once that has decoded too (never a blank box in between).
+  function bindDetailSkeleton(id) {
+    bindBookHeader(goHome);
+    const slot = $(".detail[data-shell-id] .cover");
+    const img = slot && slot.querySelector("img");
+    if (!img) return;
+    bindCoverFallback(img);
+    const full = new Image();
+    full.src = `/api/books/${id}/cover`;
+    // The slot, not the img, is what survives into the final render, and the
+    // thumb failing (so the img became a placeholder) must not decide the
+    // outcome: the full cover has its own say.
+    full.decode().then(() => {
+      if (!slot.isConnected) return;
+      const current = slot.querySelector("img, .cover-placeholder");
+      if (current && current.tagName === "IMG") {
+        current.src = full.src;
+        return;
+      }
+      const shown = document.createElement("img");
+      shown.src = full.src;
+      shown.alt = "";
+      shown.dataset.coverTitle = current ? current.textContent : "";
+      bindCoverFallback(shown);
+      if (current && unnameForMorph(current)) nameForMorph(shown);
+      if (current) current.replaceWith(shown); else slot.append(shown);
+    }, () => { /* keep the thumb, or the placeholder */ });
+  }
+
+  function readerSkeletonHtml(id) {
+    const entry = shellEntry(id);
+    return `<div class="reader-skeleton">
+      <div class="reader-chrome-top">${bookHeaderHtml(entry ? entry.title : "")}</div>
+      <div class="reader-skeleton-stage"><div class="skeleton-cover"></div></div>
+    </div>`;
   }
 
   // ── Router ────────────────────────────────────
@@ -1556,7 +1696,139 @@
     showLibrary(parseLibraryParams(hash));
   }
 
-  window.addEventListener("hashchange", route);
+  // ── View transitions (M5b) ────────────────────────
+  // A change between the library, a book's detail and the reader runs inside
+  // `document.startViewTransition`, so the page cross-fades (120ms) instead of
+  // cutting. Library -> detail also flies the tapped cover from its card to the
+  // detail's cover (260ms). The choice per navigation:
+  //   library -> detail   cover morph (plain fade when no card was tapped)
+  //   detail  -> library  fade. The library re-renders from a skeleton, so no
+  //                       card exists yet for a cover to land on.
+  //   detail <-> reader, library <-> reader   fade
+  //   anything else       none: tab switches (library/stats/collections/words)
+  //                       are peer destinations that arrive from a skeleton and
+  //                       would only fade skeleton in; a filter, search or sort
+  //                       change, a chapter or page turn, a series prev/next and
+  //                       every drawer or overlay stay inside one view.
+  // The update callback is `() => { route(); }` on purpose: route() is async
+  // (it awaits the book/library fetch), and a callback that returned its
+  // promise would hold rendering on the OLD frame until the fetch settled. The
+  // sync part of route() renders the skeleton/shell, which is all the new state
+  // the browser needs.
+  const TRANSITION_VIEWS = new Set(["library", "detail", "reader"]);
+
+  function viewOfHash(hash) {
+    if (hash === "#" || hash === "#/" || hash.startsWith("#/library")) return "library";
+    if (hash.startsWith("#/book/")) return hash.includes("/read") ? "reader" : "detail";
+    return null;
+  }
+
+  function canViewTransition() {
+    return typeof document.startViewTransition === "function" && !reducedMotionEnabled();
+  }
+
+  // The one name the flying cover carries. Put on, by hand, on one element per
+  // state and only for the transition's length: a book can be on screen twice,
+  // and two elements with one name abort the whole transition.
+  const COVER_MORPH_NAME = "book-cover";
+  // Set on <html> while a cover flies, so app.css can scope its rules.
+  const COVER_MORPH_ATTR = "data-cover-morph";
+  // Elements carrying the name right now, shared by every transition so one
+  // finishing late cannot strip the name a newer one has just put on.
+  const morphNamed = new Set();
+  let routeTransitionGen = 0;
+  // The card cover a tap picked to fly, until the hashchange it causes.
+  let pendingMorph = null;
+
+  function nameForMorph(el) {
+    el.style.viewTransitionName = COVER_MORPH_NAME;
+    morphNamed.add(el);
+  }
+
+  // Takes the name off `el`; true when it was one of ours.
+  function unnameForMorph(el) {
+    el.style.viewTransitionName = "";
+    return morphNamed.delete(el);
+  }
+
+  function clearMorphNames() {
+    for (const el of [...morphNamed]) unnameForMorph(el);
+    document.documentElement.removeAttribute(COVER_MORPH_ATTR);
+  }
+
+  // What flies off a card: its cover image alone (not the hover chrome), or the
+  // placeholder a cover with no image shows.
+  function setPendingMorph(id, card) {
+    const el = card && card.querySelector(".cover-obj img, .cover-obj .cover-placeholder");
+    pendingMorph = el ? { id, el } : null;
+  }
+
+  // The tapped cover, if this hashchange is the tap's own (the hash can have
+  // moved on, or never changed, since). Always consumed.
+  function takePendingMorph() {
+    const p = pendingMorph;
+    pendingMorph = null;
+    return p && p.el.isConnected && hashTargetsDetail(p.id) ? p.el : null;
+  }
+
+  function findDetailCover() {
+    return $(".detail .cover img, .detail .cover .cover-placeholder");
+  }
+
+  function routeInTransition(from) {
+    const mine = ++routeTransitionGen;
+    clearMorphNames();
+    if (from) {
+      nameForMorph(from);
+      document.documentElement.setAttribute(COVER_MORPH_ATTR, "");
+    }
+    let transition;
+    try {
+      transition = document.startViewTransition(() => {
+        // A browser runs the callback of a transition a newer one has skipped
+        // as well. Its state must still render, but naming anything now would
+        // put a second name into the newer transition's capture.
+        if (mine !== routeTransitionGen) { route(); return; }
+        // The new state must not carry the name on the old cover as well.
+        if (from) unnameForMorph(from);
+        route();
+        if (from) {
+          const to = findDetailCover();
+          if (to) nameForMorph(to);
+        }
+      });
+    } catch (e) {
+      clearMorphNames();
+      route();
+      return;
+    }
+    const finish = () => { if (mine === routeTransitionGen) clearMorphNames(); };
+    // A skipped transition rejects `ready` (AbortError); that is expected.
+    transition.ready.catch(() => {});
+    transition.finished.then(finish, finish);
+  }
+
+  // A swipe-back (or back button) the browser already animated by itself reports
+  // `hasUAVisualTransition` on its popstate, which fires before the hashchange it
+  // causes. A second fade of ours on top would double the motion, so that one
+  // navigation renders plainly. Browsers without the field never set the flag.
+  let uaTransitioned = false;
+  window.addEventListener("popstate", (e) => { uaTransitioned = !!e.hasUAVisualTransition; });
+
+  function onHashChange() {
+    const tapped = takePendingMorph();
+    const browserAnimated = uaTransitioned;
+    uaTransitioned = false;
+    const leaving = currentView;
+    const arriving = viewOfHash(rawHash());
+    if (browserAnimated || !canViewTransition() || !TRANSITION_VIEWS.has(leaving) || !arriving || arriving === leaving) {
+      route();
+      return;
+    }
+    routeInTransition(leaving === "library" && arriving === "detail" ? tapped : null);
+  }
+
+  window.addEventListener("hashchange", onHashChange);
 
   // ── Suppress native page pinch-zoom ───────────────────────────────────
   // The reader implements its own pinch-zoom (page mode); the browser's
@@ -1597,6 +1869,23 @@
     }
   }
 
+  // Play an overlay's CSS exit (`.leaving`) before detaching it — for the
+  // popovers/dialogs app.js creates and removes itself (hidden-toggled panels
+  // animate from CSS alone). The timeout is the fallback for when no
+  // transitionend arrives (reduced motion, a hidden tab, a browser without the
+  // transition); a second call is a no-op. The leaver is made inert and loses
+  // every id, so a replacement opened mid-exit is the only match for
+  // document-level `#id` lookups and can't be shadowed by the dying copy.
+  function dismissOverlay(el) {
+    if (!el || el.classList.contains("leaving")) return;
+    el.classList.add("leaving");
+    el.inert = true;
+    el.removeAttribute("id");
+    el.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+    el.addEventListener("transitionend", (e) => { if (e.target === el) el.remove(); });
+    setTimeout(() => el.remove(), 300);
+  }
+
   function openShortcutsOverlay() {
     if (shortcutsOverlayOpen) return;
     shortcutsOverlayOpen = true;
@@ -1617,14 +1906,13 @@
         <button id="shortcuts-close">Close</button>
       </div>`;
     document.body.appendChild(div);
-    $("#shortcuts-close").addEventListener("click", closeShortcutsOverlay);
+    div.querySelector("#shortcuts-close").addEventListener("click", closeShortcutsOverlay);
     div.addEventListener("click", (e) => { if (e.target === div) closeShortcutsOverlay(); });
   }
 
   function closeShortcutsOverlay() {
     shortcutsOverlayOpen = false;
-    const div = $("#shortcuts-overlay");
-    if (div) div.remove();
+    dismissOverlay($("#shortcuts-overlay"));
   }
 
   // Re-clamp the zoom pan against the new stage size on resize/orientation
@@ -1816,7 +2104,7 @@
   function filterDropdownHtml(key, label) {
     return `
       <div class="filter-dropdown">
-        <button class="filter-dropdown-btn" id="${key}-dropdown-btn" aria-haspopup="true" aria-expanded="false">${label} &#9662;</button>
+        <button class="filter-dropdown-btn" id="${key}-dropdown-btn" aria-haspopup="true" aria-expanded="false">${label} ${icon("chevron-down", 12, "icon-inline")}</button>
         <div class="filter-panel" id="${key}-panel" hidden>
           <input type="text" class="filter-panel-search" id="${key}-panel-input" placeholder="Filter ${label.toLowerCase()}..." aria-label="Filter ${label.toLowerCase()}">
           <div class="filter-panel-list" id="${key}-panel-list"></div>
@@ -1901,7 +2189,7 @@
   }
 
   function chipHtml(key, label) {
-    return `<span class="chip">${esc(label)}<button type="button" class="chip-remove" data-remove="${key}" aria-label="Remove ${esc(label)} filter">&times;</button></span>`;
+    return `<span class="chip">${esc(label)}<button type="button" class="chip-remove" data-remove="${key}" aria-label="Remove ${esc(label)} filter">${icon("x", 12)}</button></span>`;
   }
 
   // Renders the removable chips + the dropdown buttons' "active" styling
@@ -1980,8 +2268,8 @@
     // vanish for the many libraries that have neither). The collection/series
     // dropdowns only appear when there's something to put in them.
     bar.innerHTML = `
-      <button type="button" class="filter-reset" id="filter-reset-btn">All Books</button>
-      <button type="button" class="filter-want-toggle" id="filter-want-btn" aria-pressed="false">🔖 Want to read</button>
+      <button type="button" class="filter-reset" id="filter-reset-btn">All books</button>
+      <button type="button" class="filter-want-toggle" id="filter-want-btn" aria-pressed="false">${icon("bookmark", 14, "icon-inline")} Want to read</button>
       ${cachedCollections.length > 0 ? filterDropdownHtml("collection", "Collections") : ""}
       ${cachedSeries.length > 0 ? filterDropdownHtml("series", "Series") : ""}
       <div class="filter-chips" id="filter-chips"></div>`;
@@ -2661,6 +2949,13 @@
     showToast(message || "Couldn't reach Carrel server");
   }
 
+  // M4b: the cover as an object. `.cover-lift` is what rises on hover and
+  // `.cover-obj` carries the radius, shadow and highlight (see app.css); badges
+  // go inside so they lift and clip with the cover.
+  function coverHtml(b, badges = "") {
+    return `<div class="cover-lift"><div class="cover-obj"><img src="/api/books/${b.id}/cover?size=thumb" alt="" loading="lazy" data-cover-title="${esc(b.title)}">${badges}</div></div>`;
+  }
+
   // Item 15: same `.shelf-progress`/`.shelf-progress-fill` bar the shelf
   // cards use — no new visual language. Absent from `progressByBook` means
   // no effective progress (no row, or resolved to "no progress" — see
@@ -2669,27 +2964,27 @@
   // exclusion, so a book whose chapter count isn't known yet never shows the
   // otherwise-always-0% bar `progressPercent` would produce for it.
   function bookCardHtml(b) {
+    rememberBook(b);
     const chapterIndex = progressByBook.get(b.id);
     const bar = progressBarHtml(chapterIndex, b.total_chapters);
     // Mirrors progressByBook: offlineBookIds is refreshed by showLibrary and
     // kept current by save/unsave, so the badge always reflects a real
     // manifest row — never an assumption.
     const offlineBadge = offlineBookIds.has(b.id)
-      ? '<span class="offline-badge" title="Available offline" aria-label="Available offline">⤓</span>'
+      ? `<span class="offline-badge" title="Available offline" aria-label="Available offline">${icon("download", 12)}</span>`
       : "";
     // Read-only indicator (the web card has no toggle — the flag is set on the
     // book detail view). Renders straight from the fetched server value.
     const wantBadge = b.want_to_read
-      ? '<span class="want-badge" title="Want to read" aria-label="Want to read">🔖</span>'
+      ? `<span class="want-badge" title="Want to read" aria-label="Want to read">${icon("bookmark", 12)}</span>`
       : "";
     return `
       <div class="card" data-id="${b.id}" tabindex="0" role="button" aria-label="${esc(`Open ${b.title}`)}">
-        <img src="/api/books/${b.id}/cover?size=thumb" alt="" loading="lazy" data-cover-title="${esc(b.title)}">${offlineBadge}${wantBadge}
+        ${coverHtml(b, offlineBadge + wantBadge)}
         <div class="info">
           <div class="title" title="${esc(b.title)}">${esc(b.title)}</div>
-          <div class="author">${esc(b.author)}</div>
-          <div class="format">${b.format}</div>
-        </div>${bar}
+          <div class="author">${esc(b.author)}</div>${bar}
+        </div>
       </div>`;
   }
 
@@ -2707,12 +3002,15 @@
       const div = document.createElement("div");
       div.className = "cover-placeholder";
       div.innerHTML = `<span>${esc(img.dataset.coverTitle || "")}</span>`;
+      // A cover that fails mid-morph must keep flying as its placeholder.
+      if (unnameForMorph(img)) nameForMorph(div);
       img.replaceWith(div);
     }, { once: true });
   }
 
-  function openBookFromCard(id) {
+  function openBookFromCard(id, card) {
     saveLibraryScrollPosition();
+    setPendingMorph(id, card);
     navigate("#/book/" + id);
   }
 
@@ -2722,9 +3020,9 @@
   // would attach a second set of listeners to every already-bound card.
   function bindCardHandlersOn(cards) {
     cards.forEach(c => {
-      c.addEventListener("click", () => openBookFromCard(c.dataset.id));
+      c.addEventListener("click", () => openBookFromCard(c.dataset.id, c));
       c.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openBookFromCard(c.dataset.id); }
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openBookFromCard(c.dataset.id, c); }
       });
       const img = c.querySelector("img");
       if (img) bindCoverFallback(img);
@@ -2762,6 +3060,7 @@
   // position; `mode: "detail"` (Recently Added) cards behave like a normal
   // grid card and open the detail page.
   function shelfCardHtml(b, mode) {
+    rememberBook(b);
     // Fix 4: consult the same canonical progressByBook map the grid uses —
     // only fall back to this shelf fetch's own (potentially stale, or from
     // before an F8 update) `b.chapter_index` when the book isn't in the map
@@ -2775,8 +3074,9 @@
       : "";
     return `
       <div class="shelf-card" data-id="${b.id}" data-mode="${mode}"${posAttrs} tabindex="0" role="button" aria-label="${esc(`Open ${b.title}`)}">
-        <img src="/api/books/${b.id}/cover?size=thumb" alt="" loading="lazy" data-cover-title="${esc(b.title)}">
+        ${coverHtml(b)}
         <div class="shelf-title" title="${esc(b.title)}">${esc(b.title)}</div>
+        <div class="shelf-author">${esc(b.author)}</div>
         ${bar}
       </div>`;
   }
@@ -2813,6 +3113,7 @@
       readerEntryIntent = { id, action: "continue", scrollPosition };
       navigate(`#/book/${id}/${chapterIndex}/read`);
     } else {
+      setPendingMorph(id, c);
       navigate("#/book/" + id);
     }
   }
@@ -2831,13 +3132,13 @@
     const contentEl = $("#library-content");
     if (!contentEl) return;
 
-    let html = shelfSectionHtml("Continue Reading", continueBooks, "continue");
+    let html = shelfSectionHtml("Continue reading", continueBooks, "continue");
     // "Want to read" cards open the detail view (like Recently Added). The
     // shelf renders only when non-empty (shelfSectionHtml returns "" for []),
     // and only on the unfiltered home view (the showShelves guard upstream).
     html += shelfSectionHtml("Want to read", wantBooks || [], "detail");
-    html += shelfSectionHtml("Recently Added", recentBooks, "detail");
-    html += '<h2 class="shelf-heading all-books-heading">All Books</h2>';
+    html += shelfSectionHtml("Recently added", recentBooks, "detail");
+    html += '<h2 class="shelf-heading all-books-heading">All books</h2>';
     html += gridHtml(allBooks);
 
     contentEl.innerHTML = html;
@@ -2928,7 +3229,7 @@
   // read-only). `aria-pressed` carries the on/off state to assistive tech;
   // the label + CSS reflect it visually.
   function wantToReadBtnLabel(on) {
-    return `🔖 ${on ? "In Want to read" : "Want to read"}`;
+    return `${icon("bookmark", 14, "icon-inline")} ${on ? "In Want to read" : "Want to read"}`;
   }
   function wantToReadBtnHtml(on) {
     return `<button type="button" class="btn-secondary want-to-read-btn" id="want-btn" aria-pressed="${on ? "true" : "false"}">${wantToReadBtnLabel(on)}</button>`;
@@ -2937,8 +3238,8 @@
   function seriesNavHtml(book, nav) {
     if (!book.series) return "";
     if (!nav) return `<p class="detail-series-line">Series: ${esc(book.series)}</p>`;
-    const prevBtn = nav.prevId ? `<button class="btn-secondary" id="series-prev-btn">&larr; Prev</button>` : "";
-    const nextBtn = nav.nextId ? `<button class="btn-secondary" id="series-next-btn">Next &rarr;</button>` : "";
+    const prevBtn = nav.prevId ? `<button class="btn-secondary" id="series-prev-btn">${icon("arrow-left", 14, "icon-inline")} Prev</button>` : "";
+    const nextBtn = nav.nextId ? `<button class="btn-secondary" id="series-next-btn">Next ${icon("arrow-right", 14, "icon-inline")}</button>` : "";
     return `
       <div class="detail-series">
         <a href="#" class="series-link" id="series-link">Series: ${esc(book.series)} (${nav.position}/${nav.total})</a>
@@ -2971,8 +3272,10 @@
     play: '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>',
     restart: '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14L8 12z"/><line x1="6" y1="5" x2="6" y2="19"/></svg>',
     cloud: '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 010-8 5 5 0 019.6-1.3A3.5 3.5 0 0117 18"/><path d="M12 11v6m0 0l-2.5-2.5M12 17l2.5-2.5"/></svg>',
-    download: '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M5 21h14"/></svg>',
-    trash: '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+    // download and trash come from the shared ICON_PATH, so the menu and the
+    // card badge never draw the same glyph two ways.
+    download: iconSvg(18, ICON_PATH.download, ' class="mi" aria-hidden="true"'),
+    trash: iconSvg(18, ICON_PATH["trash-2"], ' class="mi" aria-hidden="true"'),
     more: '<svg class="mi" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
   };
 
@@ -2990,7 +3293,8 @@
     flushProgressSave();
     readerState = null;
     resumePromptActive = false;
-    app().innerHTML = detailSkeletonHtml();
+    app().innerHTML = detailSkeletonHtml(id);
+    bindDetailSkeleton(id);
 
     // Finding 1: the book fetch is the one thing this page can't render
     // without — unlike the best-effort progress/series fetches below, its
@@ -3136,17 +3440,17 @@
     const factsHtml = facts.length ? `<p class="detail-facts">${esc(facts.join(" · "))}</p>` : "";
 
     document.title = `${book.title} — Carrel`;
-    app().innerHTML = `
-      <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
-        <h1 class="nav-book-title">${esc(book.title)}</h1>
-        ${navIconsHtml("")}
-      </div>
+    // The shell's cover node survives the final render: a cover flying in is
+    // the element named for the transition, and a replacement would leave the
+    // browser nothing to land on (and show a blank frame between thumb and full).
+    const shell = $(".detail[data-shell-id]");
+    const shellCover = shell && shell.dataset.shellId === id ? shell.querySelector(".cover") : null;
+    app().innerHTML = `${bookHeaderHtml(book.title)}
       <div class="detail">
         <div class="meta">
-          <div class="cover">
+          <div class="cover">${shellCover ? "" : `
             <img src="/api/books/${id}/cover" alt="" data-cover-title="${esc(book.title)}">
-          </div>
+          `}</div>
           <div class="info">
             <h2>${esc(book.title)}</h2>
             <p class="detail-author">${esc(book.author)}</p>
@@ -3167,11 +3471,16 @@
           </div>
         </div>
       </div>`;
-    $("#back-btn").addEventListener("click", goHome);
-    bindNavIcons();
+    bindBookHeader(goHome);
     ensureDictionaryStatus().then(applyVocabNavVisibility);
-    const coverImg = $(".detail .cover img");
-    if (coverImg) bindCoverFallback(coverImg);
+    if (shellCover) {
+      $(".detail .cover").replaceWith(shellCover);
+      const shellImg = shellCover.querySelector("img");
+      if (shellImg) shellImg.dataset.coverTitle = book.title;
+    } else {
+      const coverImg = $(".detail .cover img");
+      if (coverImg) bindCoverFallback(coverImg);
+    }
     // "More" overflow menu. Toggle open/closed; outside-click and Esc dismiss
     // it via the module-scope listeners (see closeDetailMenu). stopPropagation
     // keeps this click from reaching the outside-click listener.
@@ -3324,7 +3633,7 @@
         book.want_to_read = next;
         if (wantBtn.isConnected) {
           wantBtn.setAttribute("aria-pressed", next ? "true" : "false");
-          wantBtn.textContent = wantToReadBtnLabel(next);
+          wantBtn.innerHTML = wantToReadBtnLabel(next);
         }
       });
     }
@@ -3390,7 +3699,8 @@
       flushProgressSave();
       readerState = null;
       resumePromptActive = false;
-      app().innerHTML = readerSkeletonHtml();
+      app().innerHTML = readerSkeletonHtml(id);
+      bindBookHeader(() => navigate("#/book/" + id));
 
       // Finding 1: the book fetch is required to render anything at all —
       // unlike the resume-position check below, its failure (network error,
@@ -4280,9 +4590,9 @@
         <div class="typo-row">
           <span class="typo-row-label" id="typo-linespacing-label">Line spacing</span>
           <div class="typo-stepper" role="group" aria-labelledby="typo-linespacing-label">
-            <button type="button" id="typo-linespacing-dec" aria-label="Decrease line spacing">&minus;</button>
+            <button type="button" id="typo-linespacing-dec" aria-label="Decrease line spacing">${icon("minus", 14)}</button>
             <span id="typo-linespacing-val" aria-live="polite"></span>
-            <button type="button" id="typo-linespacing-inc" aria-label="Increase line spacing">+</button>
+            <button type="button" id="typo-linespacing-inc" aria-label="Increase line spacing">${icon("plus", 14)}</button>
           </div>
         </div>
         <div class="typo-row typo-row-col">
@@ -4528,7 +4838,7 @@
     if (!slot) return;
     const ready = readerState && readerState.tocStatus === "ready";
     slot.innerHTML = ready
-      ? `<button id="toc-btn" class="toc-trigger" aria-haspopup="dialog" aria-expanded="false"><span id="page-label"></span><span class="toc-caret" aria-hidden="true">&#9662;</span></button>`
+      ? `<button id="toc-btn" class="toc-trigger" aria-haspopup="dialog" aria-expanded="false"><span id="page-label"></span><span class="toc-caret" aria-hidden="true">${icon("chevron-down", 12)}</span></button>`
       : `<span class="toc-plain"><span id="page-label"></span></span>`;
     if (ready) {
       const btn = $("#toc-btn");
@@ -4544,10 +4854,10 @@
 
   function tocPanelHtml() {
     return `
-      <div class="toc-panel" id="toc-panel" role="dialog" aria-label="Table of contents">
+      <div class="drawer" id="toc-panel" role="dialog" aria-label="Table of contents">
         <div class="toc-head">
           <span class="toc-title">Contents</span>
-          <button type="button" id="toc-close" class="toc-close" aria-label="Close contents">&times;</button>
+          <button type="button" id="toc-close" class="toc-close" aria-label="Close contents">${icon("x", 22)}</button>
         </div>
         <ul class="toc-list" id="toc-list"></ul>
       </div>`;
@@ -4635,12 +4945,12 @@
   // ── Bookmarks (left slide-in drawer, present in both reader modes) ───────
   function bookmarkPanelHtml() {
     return `
-      <div class="bookmark-panel" id="bookmark-panel" role="dialog" aria-label="Bookmarks">
+      <div class="drawer" id="bookmark-panel" role="dialog" aria-label="Bookmarks">
         <div class="bookmark-head">
           <span class="bookmark-title">Bookmarks</span>
-          <button id="bookmark-close" class="bookmark-close" aria-label="Close">&times;</button>
+          <button id="bookmark-close" class="bookmark-close" aria-label="Close">${icon("x", 22)}</button>
         </div>
-        <button id="bookmark-add-btn" class="bookmark-add">+ Add bookmark here</button>
+        <button id="bookmark-add-btn" class="bookmark-add">${icon("plus", 14, "icon-inline")} Add bookmark here</button>
         <div class="bookmark-list" id="bookmark-list"></div>
       </div>`;
   }
@@ -4727,8 +5037,8 @@
         return `
       <div class="bookmark-entry" data-id="${esc(bm.id)}" data-index="${esc(idx)}" data-scroll="${esc(scroll)}" tabindex="0" role="button">
         <span class="bookmark-entry-label">${bookmarkLabel(bm)}</span>
-        <button class="bookmark-rename" data-id="${esc(bm.id)}" aria-label="Rename bookmark">&#9998;</button>
-        <button class="bookmark-del" data-id="${esc(bm.id)}" aria-label="Delete bookmark">&times;</button>
+        <button class="bookmark-rename" data-id="${esc(bm.id)}" aria-label="Rename bookmark">${icon("edit-2", 16)}</button>
+        <button class="bookmark-del" data-id="${esc(bm.id)}" aria-label="Delete bookmark">${icon("x", 18)}</button>
       </div>`;
       })
       .join("");
@@ -4997,13 +5307,13 @@
     const tocPanel = mode === "page" ? "" : tocPanelHtml();
     // Bookmark control — present in BOTH reader modes (chapter + page).
     const bookmarkBtn =
-      `<button id="bookmark-btn" aria-label="Bookmarks" aria-haspopup="dialog" aria-expanded="false">&#128278;</button>`;
+      `<button id="bookmark-btn" aria-label="Bookmarks" aria-haspopup="dialog" aria-expanded="false">${icon("bookmark", 18)}</button>`;
     const bookmarkPanel = bookmarkPanelHtml();
     // Highlights control — chapter mode only (page-image formats have no
     // selectable text, spec §5 format gating).
     const hlBtn = mode === "page"
       ? ""
-      : `<button id="hl-btn" aria-label="Highlights" aria-haspopup="dialog" aria-expanded="false">&#128397;</button>`;
+      : `<button id="hl-btn" aria-label="Highlights" aria-haspopup="dialog" aria-expanded="false">${icon("edit-3", 18)}</button>`;
     const hlPanel = mode === "page" ? "" : hlPanelHtml();
     // Saved-words (vocabulary) control — chapter mode only, same format
     // gating as highlights (words can only be captured from selectable
@@ -5012,26 +5322,21 @@
     // (applyVocabButtonVisibility, called below and off ensureDictionaryStatus).
     const vocabBtn = mode === "page"
       ? ""
-      : `<button id="vocab-btn" aria-label="Saved words" aria-haspopup="dialog" aria-expanded="false" hidden>&#128218;</button>`;
+      : `<button id="vocab-btn" aria-label="Saved words" aria-haspopup="dialog" aria-expanded="false" hidden>${icon("book-open", 18)}</button>`;
     const vocabPanel = mode === "page" ? "" : vocabPanelHtml();
 
     app().innerHTML = `
       <div class="${rootClass}" id="reader-root">
-        <div class="reader-chrome-top">
-          <div class="header">
-            <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
-            <h1 class="nav-book-title">${esc(book.title)}</h1>
-            ${navIconsHtml("")}
-          </div>
-        </div>
+        <div class="reader-chrome-top">${bookHeaderHtml(book.title)}</div>
         <div class="reader-stage" id="reader-stage" tabindex="-1">${stageInner}</div>
+        <div class="drawer-backdrop" aria-hidden="true"></div>
         <div class="reader-chrome-bottom">
           <div class="reader-toolbar">
-            <button id="prev-btn">Prev</button>
+            <button id="prev-btn" title="Previous" aria-label="Previous">${icon("chevron-left", 18)}</button>
             ${mode === "page"
               ? `<input type="range" id="page-slider" min="0" max="${count - 1}" value="${index}" aria-label="Page slider"><span id="page-label"></span>`
               : `<span id="toc-slot" class="toc-slot"></span>`}
-            <button id="next-btn">Next</button>
+            <button id="next-btn" title="Next" aria-label="Next">${icon("chevron-right", 18)}</button>
             ${typoBtn}
             ${fitToggleBtn}
             ${bookmarkBtn}
@@ -5044,10 +5349,10 @@
           ${hlPanel}
           ${vocabPanel}
         </div>
-        <button class="chrome-toggle-fab" id="chrome-toggle-btn" title="Toggle toolbar" aria-label="Toggle toolbar">&#8942;</button>
+        <button class="chrome-toggle-fab" id="chrome-toggle-btn" title="Toggle toolbar" aria-label="Toggle toolbar">${icon("more-vertical", 22)}</button>
       </div>`;
 
-    $("#back-btn").addEventListener("click", () => readerState.handlers.goBack());
+    bindBookHeader(() => readerState.handlers.goBack());
     $("#prev-btn").addEventListener("click", () => readerState.handlers.prev());
     $("#next-btn").addEventListener("click", () => readerState.handlers.next());
     $("#chrome-toggle-btn").addEventListener("click", () => readerState.handlers.toggleChrome());
@@ -5059,7 +5364,6 @@
       // Item 12: a slider jump stays instant — no slide-in.
       gotoReaderIndex(parseInt(e.target.value, 10), { instant: true });
     });
-    bindNavIcons();
     // M5: the nav cluster's Vocabulary icon is gated the same way in every
     // mode (unlike the chapter-mode-only vocab-btn toolbar button below).
     ensureDictionaryStatus().then(applyVocabNavVisibility);
@@ -5435,11 +5739,11 @@
     // Reachable only through this drawer, which is itself gated on
     // vocabularyAvailable() (the trigger button), so no separate gating.
     return `
-      <div class="vocab-panel" id="vocab-panel" role="dialog" aria-label="Saved words">
+      <div class="drawer" id="vocab-panel" role="dialog" aria-label="Saved words">
         <div class="vocab-head">
           <span class="vocab-title">Saved words</span>
           <a href="#/vocabulary" id="vocab-see-all" class="vocab-see-all">See all</a>
-          <button id="vocab-close" class="vocab-close" aria-label="Close">&times;</button>
+          <button id="vocab-close" class="vocab-close" aria-label="Close">${icon("x", 22)}</button>
         </div>
         <div class="vocab-list" id="vocab-list"></div>
       </div>`;
@@ -5538,7 +5842,7 @@
           <span class="vocab-entry-def">${esc(w.definition)}</span>
           ${meta ? `<span class="vocab-entry-meta">${esc(meta)}</span>` : ""}
         </span>
-        <button class="vocab-entry-delete" data-id="${esc(w.id)}" aria-label="Delete saved word">&times;</button>
+        <button class="vocab-entry-delete" data-id="${esc(w.id)}" aria-label="Delete saved word">${icon("x", 18)}</button>
       </div>`;
       })
       .join("");
@@ -6002,6 +6306,7 @@
       endOffset: captured.endOffset, rect: captured.rect };
     const pop = document.createElement("div");
     pop.id = "hl-popover";
+    pop.className = "popover popover-toolbar";
     pop.setAttribute("role", "toolbar");
     pop.setAttribute("aria-label", "Highlight");
     for (const color of HIGHLIGHT_COLORS) {
@@ -6021,8 +6326,9 @@
     const createNoteBtn = document.createElement("button");
     createNoteBtn.type = "button";
     createNoteBtn.id = "hl-create-note-btn";
+    createNoteBtn.className = "popover-btn";
     createNoteBtn.setAttribute("aria-label", "Highlight with note");
-    createNoteBtn.textContent = "✎";
+    createNoteBtn.innerHTML = icon("edit-2", 20);
     createNoteBtn.addEventListener("click", async () => {
       const captured = hlCaptured; // frozen before closeHlPopover clears it
       await createHighlightFromCapture(captured, HIGHLIGHT_COLORS[0]); // default yellow
@@ -6051,8 +6357,9 @@
       const clearBtn = document.createElement("button");
       clearBtn.type = "button";
       clearBtn.id = "hl-clear-btn";
+      clearBtn.className = "popover-btn";
       clearBtn.setAttribute("aria-label", "Remove overlapping highlights");
-      clearBtn.textContent = "\u{1F5D1}";
+      clearBtn.innerHTML = icon("trash-2", 20);
       clearBtn.addEventListener("click", () => {
         for (const h of overlapped) deleteHighlight(h.id);
         closeHlPopover();
@@ -6066,8 +6373,9 @@
       const defineBtn = document.createElement("button");
       defineBtn.type = "button";
       defineBtn.id = "hl-define-btn";
+      defineBtn.className = "popover-btn";
       defineBtn.setAttribute("aria-label", "Define");
-      defineBtn.textContent = "\u{1F4D6}"; // 📖
+      defineBtn.innerHTML = icon("search", 20);
       defineBtn.addEventListener("click", () => {
         const captured = hlCaptured; // frozen before closeHlPopover clears it
         const rect = captured.rect;
@@ -6102,7 +6410,7 @@
   }
 
   function closeHlPopover() {
-    if (hlPopoverEl) { hlPopoverEl.remove(); hlPopoverEl = null; }
+    if (hlPopoverEl) { dismissOverlay(hlPopoverEl); hlPopoverEl = null; }
     hlCaptured = null;
   }
 
@@ -6114,7 +6422,7 @@
   let defineSeq = 0;
 
   function closeDefinePopover() {
-    if (dictPopoverEl) { dictPopoverEl.remove(); dictPopoverEl = null; }
+    if (dictPopoverEl) { dismissOverlay(dictPopoverEl); dictPopoverEl = null; }
     defineSeq++; // invalidate any in-flight lookup
   }
 
@@ -6201,7 +6509,7 @@
           return;
         }
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        btn.textContent = "Saved ✓";
+        btn.innerHTML = `${icon("check", 14, "icon-inline")} Saved`;
       } catch {
         btn.disabled = false;
         showToast("Could not save");
@@ -6214,6 +6522,7 @@
     closeDefinePopover();
     const pop = document.createElement("div");
     pop.id = "dict-popover";
+    pop.className = "popover dict-popover";
     pop.setAttribute("role", "dialog");
     pop.setAttribute("aria-label", `Definition of "${opts.entry ? opts.entry.matchedWord : opts.word}"`);
     pop.innerHTML = renderDefineBody(opts);
@@ -6341,6 +6650,7 @@
     if (!hl || String(hl.id).startsWith("tmp-")) return;
     const pop = document.createElement("div");
     pop.id = "hl-edit-popover";
+    pop.className = "popover popover-toolbar";
     pop.setAttribute("role", "toolbar");
     pop.setAttribute("aria-label", "Edit highlight");
     for (const color of HIGHLIGHT_COLORS) {
@@ -6356,8 +6666,9 @@
     const noteBtn = document.createElement("button");
     noteBtn.type = "button";
     noteBtn.id = "hl-note-btn";
+    noteBtn.className = "popover-btn";
     noteBtn.setAttribute("aria-label", "Edit note");
-    noteBtn.textContent = "✎";
+    noteBtn.innerHTML = icon("edit-2", 20);
     noteBtn.addEventListener("click", () => {
       // Note editing lives in the drawer: open it on this highlight's row.
       closeHlEditPopover();
@@ -6369,8 +6680,9 @@
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.id = "hl-delete-btn";
+    delBtn.className = "popover-btn";
     delBtn.setAttribute("aria-label", "Delete highlight");
-    delBtn.textContent = "\u{1F5D1}";
+    delBtn.innerHTML = icon("trash-2", 20);
     delBtn.addEventListener("click", () => { deleteHighlight(hlId); closeHlEditPopover(); });
     pop.appendChild(delBtn);
     document.body.appendChild(pop);
@@ -6380,7 +6692,7 @@
   }
 
   function closeHlEditPopover() {
-    if (hlEditPopoverEl) { hlEditPopoverEl.remove(); hlEditPopoverEl = null; }
+    if (hlEditPopoverEl) { dismissOverlay(hlEditPopoverEl); hlEditPopoverEl = null; }
   }
 
   async function deleteHighlight(hlId) {
@@ -6486,10 +6798,10 @@
   // ── Highlights drawer (spec §4 — cloned from the bookmark panel) ──
   function hlPanelHtml() {
     return `
-      <div class="hl-panel" id="hl-panel" role="dialog" aria-label="Highlights">
+      <div class="drawer" id="hl-panel" role="dialog" aria-label="Highlights">
         <div class="hl-head">
           <span class="hl-title">Highlights</span>
-          <button id="hl-close" class="hl-close" aria-label="Close">&times;</button>
+          <button id="hl-close" class="hl-close" aria-label="Close">${icon("x", 22)}</button>
         </div>
         <div class="hl-list" id="hl-list"></div>
       </div>`;
@@ -6545,8 +6857,8 @@
           ${hl.note ? `<span class="hl-entry-note">${esc(hl.note)}</span>` : ""}
           <span class="hl-entry-chapter">${esc(hlChapterLabel(hl))}</span>
         </span>
-        <button class="hl-entry-note-btn" data-id="${esc(hl.id)}" aria-label="Edit note">&#9998;</button>
-        <button class="hl-entry-delete" data-id="${esc(hl.id)}" aria-label="Delete highlight">&times;</button>
+        <button class="hl-entry-note-btn" data-id="${esc(hl.id)}" aria-label="Edit note">${icon("edit-2", 16)}</button>
+        <button class="hl-entry-delete" data-id="${esc(hl.id)}" aria-label="Delete highlight">${icon("x", 18)}</button>
       </div>`;
       })
       .join("");
@@ -7353,7 +7665,7 @@
     resumePromptActive = false;
     app().innerHTML = `
       <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
+        ${backButtonHtml()}
         <h1>Reading Stats</h1>
         <span style="flex:1"></span>
         ${navIconsHtml("stats")}
@@ -7443,7 +7755,7 @@
     resumePromptActive = false;
     app().innerHTML = `
       <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
+        ${backButtonHtml()}
         <h1>Collections</h1>
         <span style="flex:1"></span>
         ${navIconsHtml("collections")}
@@ -7526,20 +7838,21 @@
         html += `<div class="section-header">Collections <span class="count">(${filteredColls.length})</span></div>`;
         html += '<div class="collection-list">';
         for (const c of filteredColls) {
-          const icon = c.icon || "📁";
+          // The user's own emoji, or the app's folder icon when they chose none.
+          const collectionIcon = c.icon ? esc(c.icon) : icon("folder", 20);
           const colorSwatch = c.color ? `<span class="collection-color" style="background:${esc(c.color)}"></span>` : "";
           const typeBadge = c.type === "automated"
             ? '<span class="auto-dot"></span>Auto-collection'
             : "Manual collection";
           const count = c.bookCount !== undefined ? c.bookCount : "?";
           html += `<div class="collection-row" data-collection-id="${c.id}">
-            <span class="collection-icon">${icon}</span>
+            <span class="collection-icon">${collectionIcon}</span>
             <div class="collection-info">
               <div class="collection-name">${colorSwatch}${esc(c.name)}</div>
               <div class="collection-type">${typeBadge}</div>
             </div>
             <span class="collection-count">${count} book${count !== 1 ? "s" : ""}</span>
-            <span class="collection-chevron">&rsaquo;</span>
+            <span class="collection-chevron">${icon("chevron-right", 18)}</span>
           </div>`;
         }
         html += '</div>';
@@ -7550,14 +7863,12 @@
         html += '<div class="collection-list">';
         for (const s of filteredSeries) {
           html += `<div class="collection-row" data-series-name="${esc(s.name)}">
-            <span class="collection-icon" style="display:flex;align-items:center;">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-            </span>
+            <span class="collection-icon collection-icon-series">${icon("library", 18)}</span>
             <div class="collection-info">
               <div class="collection-name">${esc(s.name)}</div>
             </div>
             <span class="collection-count">${s.count} book${s.count !== 1 ? "s" : ""}</span>
-            <span class="collection-chevron">&rsaquo;</span>
+            <span class="collection-chevron">${icon("chevron-right", 18)}</span>
           </div>`;
         }
         html += '</div>';
@@ -7639,7 +7950,7 @@
     resumePromptActive = false;
     app().innerHTML = `
       <div class="header">
-        <button class="back-btn" id="back-btn" aria-label="Back">&larr;</button>
+        ${backButtonHtml()}
         <h1>Vocabulary</h1>
         <span style="flex:1"></span>
         ${navIconsHtml("vocabulary")}
@@ -7841,7 +8152,7 @@
               <span class="vocab-entry-def">${esc(w.definition)}</span>
               ${meta ? `<span class="vocab-entry-meta">${esc(meta)}</span>` : ""}
             </span>
-            <button class="vocab-entry-delete" data-id="${esc(w.id)}" aria-label="Delete saved word">&times;</button>
+            <button class="vocab-entry-delete" data-id="${esc(w.id)}" aria-label="Delete saved word">${icon("x", 18)}</button>
           </div>`;
         }
         html += '</div>';
@@ -8452,11 +8763,11 @@
   function kidsModeButtonHtml(inTabBar) {
     return inTabBar
       ? `<button type="button" class="kids-mode-btn" aria-label="Kids mode">
-          ${navIconSvg(22, KIDS_ICON_PATH)}
+          ${iconSvg(22, KIDS_ICON_PATH)}
           <span class="tab-label">Kids mode</span>
         </button>`
       : `<button type="button" class="nav-icon kids-mode-btn" title="Kids mode" aria-label="Kids mode">
-          ${navIconSvg(20, KIDS_ICON_PATH)}
+          ${iconSvg(20, KIDS_ICON_PATH)}
         </button>`;
   }
 
@@ -8481,8 +8792,7 @@
   }
 
   function closeKidsDialog() {
-    const div = $("#kids-overlay");
-    if (div) div.remove();
+    dismissOverlay($("#kids-overlay"));
   }
 
   // Enter runs the field's action and Esc closes the dialog. Both are
@@ -8806,15 +9116,15 @@
           ${p.active ? 'aria-current="true"' : ""}${unreachable ? " disabled" : ""}
           title="${esc(title)}">
           <span class="profile-row-name">${esc(p.name)}</span>
-          ${p.active ? '<span class="profile-row-flag" aria-hidden="true">&#10003;</span>' : ""}
-          ${unreachable ? '<span class="profile-row-flag" aria-hidden="true">&#128274;</span>' : ""}
+          ${p.active ? `<span class="profile-row-flag" aria-hidden="true">${icon("check", 14)}</span>` : ""}
+          ${unreachable ? `<span class="profile-row-flag" aria-hidden="true">${icon("lock", 14)}</span>` : ""}
         </button>`;
       })
       .join("");
     return `<div class="profile-switcher">
       <button class="nav-icon profile-switcher-btn" id="profile-switcher-btn" aria-haspopup="true"
         aria-expanded="false" title="Profile: ${esc(active)}" aria-label="Profile: ${esc(active)}">
-        ${navIconSvg(20, PROFILE_ICON_PATH)}<span class="profile-name">${esc(active)}</span>
+        ${iconSvg(20, PROFILE_ICON_PATH)}<span class="profile-name">${esc(active)}</span>
       </button>
       <div class="profile-panel" id="profile-panel" hidden>${rows}</div>
     </div>`;
@@ -8901,20 +9211,6 @@
     updateThemeButtonLabel();
   }
 
-  // Feather-style icon path geometry shared by the header nav cluster
-  // (navIconsHtml) and the bottom tab bar (tabBarHtml) so the two glyphs for a
-  // destination never drift. Only the `d` data is shared — the wrappers differ
-  // in size (20px header vs 22px tab).
-  const NAV_ICON_PATH = {
-    collections: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
-    stats: '<path d="M18 20V10M12 20V4M6 20v-6"/>',
-    library: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
-    // M5: Feather "book-open", distinct from the closed-book `library` glyph.
-    vocabulary: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
-  };
-  const navIconSvg = (size, inner) =>
-    `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
-
   function navIconsHtml(activePage) {
     const folderColor = activePage === "collections" ? "active" : "";
     const chartColor = activePage === "stats" ? "active" : "";
@@ -8928,13 +9224,13 @@
       ${kidsMode ? "" : profileSwitcherHtml()}
       ${themeToggleHtml()}
       <button class="nav-icon ${folderColor}" title="Collections" aria-label="Collections" data-nav="collections">
-        ${navIconSvg(20, NAV_ICON_PATH.collections)}
+        ${iconSvg(20, ICON_PATH.folder)}
       </button>
       ${kidsMode ? kidsBadgeHtml() : `<button class="nav-icon ${chartColor}" title="Reading Stats" aria-label="Reading Stats" data-nav="stats">
-        ${navIconSvg(20, NAV_ICON_PATH.stats)}
+        ${iconSvg(20, ICON_PATH.stats)}
       </button>
       <button class="nav-icon ${vocabColor}" title="Vocabulary" aria-label="Vocabulary" data-nav="vocabulary"${vocabularyAvailable() ? "" : " hidden"}>
-        ${navIconSvg(20, NAV_ICON_PATH.vocabulary)}
+        ${iconSvg(20, ICON_PATH["book-open"])}
       </button>
       ${activePage ? kidsModeButtonHtml(false) : ""}`}
     </div>`;
@@ -8967,10 +9263,10 @@
       </button>`;
     };
     return `<nav class="tab-bar" aria-label="Primary">
-      ${tab("library", "Library", navIconSvg(22, NAV_ICON_PATH.library))}
-      ${tab("collections", "Collections", navIconSvg(22, NAV_ICON_PATH.collections))}
-      ${kidsMode ? kidsBadgeHtml() : `${tab("stats", "Stats", navIconSvg(22, NAV_ICON_PATH.stats))}
-      ${tab("vocabulary", "Words", navIconSvg(22, NAV_ICON_PATH.vocabulary), !vocabularyAvailable())}
+      ${tab("library", "Library", iconSvg(22, ICON_PATH.library))}
+      ${tab("collections", "Collections", iconSvg(22, ICON_PATH.folder))}
+      ${kidsMode ? kidsBadgeHtml() : `${tab("stats", "Stats", iconSvg(22, ICON_PATH.stats))}
+      ${tab("vocabulary", "Words", iconSvg(22, ICON_PATH["book-open"]), !vocabularyAvailable())}
       ${kidsModeButtonHtml(true)}`}
     </nav>`;
   }

@@ -249,3 +249,17 @@ describe("ProfileSwitcher remote switch", () => {
     await waitFor(() => expect(screen.getByText("work")).toBeInTheDocument());
   });
 });
+
+describe("ProfileSwitcher dropdown exit", () => {
+  it("an outside click lets the dropdown fade out, closed and inert, then removes it", async () => {
+    await openDropdown();
+    const menu = () => screen.getByText("work").closest("[data-state]") as HTMLElement;
+    expect(menu()).toHaveAttribute("data-state", "open");
+
+    await act(async () => { fireEvent.mouseDown(document.body); });
+    expect(menu()).toHaveAttribute("data-state", "closed");
+    expect(menu()).toHaveAttribute("inert");
+
+    await waitFor(() => expect(screen.queryByText("work")).not.toBeInTheDocument());
+  });
+});

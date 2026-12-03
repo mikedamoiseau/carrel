@@ -10,6 +10,7 @@ import { computePreloadTargets } from "../lib/preloadTargets";
 import { glyphToPx, highlightBands, selectionOffsets, selectedOffsets, imageLayerActive, type Glyph, type ImageId } from "../lib/pdfText";
 import { HIGHLIGHT_COLORS } from "./HighlightsPanel";
 import { useToast } from "./Toast";
+import { Icon } from "./Icon";
 
 /** A resolved PDF text selection, in the page's char-offset space. */
 export interface PdfSelection {
@@ -238,11 +239,15 @@ export default function PageViewer({
     // Offset is half the container width — enough to start fully off-page
     const containerW = containerRef.current?.clientWidth ?? 800;
     const offset = directionRef.current === "right" ? containerW / 2 : -containerW / 2;
+    // The global reduced-motion CSS rule can't reach Web Animations, so check
+    // here: keep the fade as page-change feedback, drop the slide.
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+    const fromX = reduceMotion ? "-50%" : `-50% + ${offset}px`;
     isAnimating.current = true;
     animationRef.current = spreadRef.current.animate([
-      { transform: `translate(calc(-50% + ${offset}px), calc(-50%))`, opacity: 0.3 },
+      { transform: `translate(calc(${fromX}), calc(-50%))`, opacity: 0.3 },
       { transform: `translate(calc(-50%), calc(-50%))`, opacity: 1 },
-    ], { duration: 300, easing: "ease-out" });
+    ], { duration: reduceMotion ? 150 : 300, easing: "ease-out" });
     animationRef.current.onfinish = () => { isAnimating.current = false; };
     animationRef.current.oncancel = () => { isAnimating.current = false; };
   }, [pageAnimation]);
@@ -1088,9 +1093,7 @@ export default function PageViewer({
           className="flex items-center gap-1.5 px-4 py-1.5 text-sm text-ink-muted bg-warm-subtle hover:bg-warm-border rounded-xl transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           aria-label="Previous page"
         >
-          <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-            <path d="M12 4l-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Icon name="chevron-left" size={14} />
           {t("common.previous")}
         </button>
 
@@ -1132,7 +1135,7 @@ export default function PageViewer({
             className="w-7 h-7 flex items-center justify-center text-xs text-ink-muted hover:text-ink bg-warm-subtle hover:bg-warm-border rounded-lg transition-colors disabled:opacity-30"
             aria-label="Zoom out"
           >
-            −
+            <Icon name="minus" size={14} />
           </button>
           <button
             onClick={zoomReset}
@@ -1147,7 +1150,7 @@ export default function PageViewer({
             className="w-7 h-7 flex items-center justify-center text-xs text-ink-muted hover:text-ink bg-warm-subtle hover:bg-warm-border rounded-lg transition-colors disabled:opacity-30"
             aria-label="Zoom in"
           >
-            +
+            <Icon name="plus" size={14} />
           </button>
         </div>
 
@@ -1158,9 +1161,7 @@ export default function PageViewer({
           aria-label="Next page"
         >
           {t("common.next")}
-          <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-            <path d="M8 4l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Icon name="chevron-right" size={14} />
         </button>
       </div>
     </div>

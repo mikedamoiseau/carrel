@@ -5,6 +5,8 @@ import { useNavigate } from "react-router-dom";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import { boxIntervalDays, matchesVocabularyQuery, vocabularyPosLabelKey, type VocabularyWord } from "../lib/vocabulary";
 import ConfirmDialog from "./ConfirmDialog";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 
 // A generous cap on how many due cards one review session pulls at once —
 // the table is small (personal vocabulary, not a bulk import), so this is
@@ -15,10 +17,10 @@ interface VocabularyPanelProps {
   onClose: () => void;
 }
 
-export default function VocabularyPanel({ onClose }: VocabularyPanelProps) {
+function VocabularyPanelContent({ onClose, state, onAnimationEnd }: VocabularyPanelProps & PresenceProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const panelRef = useFocusTrap(onClose);
+  const panelRef = useFocusTrap(onClose, state === "open");
 
   const [words, setWords] = useState<VocabularyWord[] | null>(null);
   const [dueWords, setDueWords] = useState<VocabularyWord[]>([]);
@@ -122,14 +124,16 @@ export default function VocabularyPanel({ onClose }: VocabularyPanelProps) {
 
   return (
     <>
-      <div className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-50 animate-fade-in" onClick={onClose} />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+      <div {...presenceAttrs(state)} className={`fixed inset-0 z-50 ${SCRIM_CLASS}`} onClick={onClose} />
+      <div {...presenceAttrs(state)} className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
         <div
           ref={panelRef}
           role="dialog"
           aria-modal="true"
           aria-label={t("vocabulary.title")}
-          className="bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-lg pointer-events-auto animate-fade-in max-h-[80vh] flex flex-col"
+          data-state={state}
+          onAnimationEnd={onAnimationEnd}
+          className={`bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-lg pointer-events-auto ${MODAL_CLASS} max-h-[80vh] flex flex-col`}
         >
           <div className="px-5 py-4 border-b border-warm-border flex items-center justify-between shrink-0">
             <h2 className="font-serif text-base font-semibold text-ink">{t("vocabulary.title")}</h2>
@@ -215,18 +219,20 @@ export default function VocabularyPanel({ onClose }: VocabularyPanelProps) {
         </div>
       </div>
 
-      {confirmClearAll && (
-        <ConfirmDialog
-          title={t("vocabulary.clearAllConfirmTitle")}
-          message={t("vocabulary.clearAllConfirmMessage")}
-          confirmLabel={t("vocabulary.clearAll")}
-          onConfirm={handleClearAll}
-          onCancel={() => setConfirmClearAll(false)}
-        />
-      )}
+      <ConfirmDialog
+        open={confirmClearAll}
+        title={t("vocabulary.clearAllConfirmTitle")}
+        message={t("vocabulary.clearAllConfirmMessage")}
+        confirmLabel={t("vocabulary.clearAll")}
+        onConfirm={handleClearAll}
+        onCancel={() => setConfirmClearAll(false)}
+      />
     </>
   );
 }
+
+/** The vocabulary dialog. Pass `open` to let its exit play; without it the dialog is always shown. */
+export default withPresence<VocabularyPanelProps>(VocabularyPanelContent);
 
 function WordRow({ word, onDelete, onJump }: { word: VocabularyWord; onDelete: () => void; onJump?: () => void }) {
   const { t } = useTranslation();

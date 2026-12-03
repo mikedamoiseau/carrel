@@ -30,8 +30,6 @@ export default function AnalyticsConsentDialog() {
     };
   }, []);
 
-  if (!needsChoice) return null;
-
   const choose = async (consent: "enabled" | "disabled") => {
     try {
       await invoke("set_analytics_consent", { consent });
@@ -42,6 +40,7 @@ export default function AnalyticsConsentDialog() {
 
   return (
     <ConfirmDialog
+      open={needsChoice}
       title={t("settings.analyticsTitle")}
       message={t("settings.analyticsMessage")}
       confirmLabel={t("settings.analyticsEnable")}

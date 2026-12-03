@@ -99,3 +99,21 @@ describe("PrivateModeToggle", () => {
     expect(await screen.findByText("privateMode.indicatorBadge")).toBeInTheDocument();
   });
 });
+
+describe("PrivateModeToggle popover exit", () => {
+  it("closing keeps the popover on screen closed and inert, then removes it", async () => {
+    invoke.mockResolvedValue(false);
+    render(<PrivateModeToggle />);
+    const button = screen.getByRole("button", { name: "privateMode.buttonLabel" });
+    await waitFor(() => expect(button).toBeEnabled());
+    await act(async () => { fireEvent.click(button); });
+    const popover = () => screen.getByRole("dialog", { name: "privateMode.title", hidden: true });
+    expect(popover()).toHaveAttribute("data-state", "open");
+
+    await act(async () => { fireEvent.keyDown(document, { key: "Escape" }); });
+    expect(popover()).toHaveAttribute("data-state", "closed");
+    expect(popover()).toHaveAttribute("inert");
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "privateMode.title", hidden: true })).not.toBeInTheDocument());
+  });
+});

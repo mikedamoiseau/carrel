@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor, fireEvent, cleanup } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import { invoke } from "@tauri-apps/api/core";
 import AnalyticsConsentDialog from "./AnalyticsConsentDialog";
@@ -26,6 +26,8 @@ const mockInvoke = vi.mocked(invoke);
 
 describe("AnalyticsConsentDialog", () => {
   beforeEach(() => mockInvoke.mockReset());
+  // A dialog now lingers through its exit, so an earlier test can leave one behind.
+  afterEach(() => cleanup());
 
   it("stays hidden when consent is already set", async () => {
     mockInvoke.mockResolvedValueOnce("enabled");
@@ -49,5 +51,16 @@ describe("AnalyticsConsentDialog", () => {
     await screen.findByText(/Help improve Carrel/i);
     fireEvent.click(screen.getByRole("button", { name: /Not now/i }));
     expect(mockInvoke).toHaveBeenCalledWith("set_analytics_consent", { consent: "disabled" });
+  });
+
+  it("lingers closed through its exit after a choice, then is gone", async () => {
+    mockInvoke.mockResolvedValueOnce("unset").mockResolvedValueOnce(undefined);
+    render(<AnalyticsConsentDialog />);
+    await screen.findByText(/Help improve Carrel/i);
+    fireEvent.click(screen.getByRole("button", { name: /Not now/i }));
+    await waitFor(() =>
+      expect(screen.getByRole("dialog", { hidden: true })).toHaveAttribute("data-state", "closed"),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument());
   });
 });

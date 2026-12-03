@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import { useTheme } from "../context/ThemeContext";
 import ShareCardDialog from "./ShareCardDialog";
+import { DRAWER_RIGHT_CLASS, DRAWER_SCRIM_CLASS, presenceAttrs, useHeldWhileClosed } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 import type { Book } from "../types";
 
 interface Highlight {
@@ -38,7 +40,7 @@ const HIGHLIGHT_COLORS = [
 export { HIGHLIGHT_COLORS };
 export type { Highlight };
 
-export default function HighlightsPanel({ bookId, onClose, onGoToChapter, onMutate }: HighlightsPanelProps) {
+function HighlightsPanelContent({ bookId, onClose, onGoToChapter, onMutate, state, onAnimationEnd }: HighlightsPanelProps & PresenceProps) {
   const { t } = useTranslation();
   const { mode } = useTheme();
   const [highlights, setHighlights] = useState<Highlight[]>([]);
@@ -55,7 +57,8 @@ export default function HighlightsPanel({ bookId, onClose, onGoToChapter, onMuta
   // Suspend this panel's own focus trap while ShareCardDialog is open — both
   // trap Escape on `document`, and stopPropagation in one doesn't stop the
   // sibling's listener, so a single Escape would otherwise close both.
-  const panelRef = useFocusTrap(onClose, !shareCard);
+  const panelRef = useFocusTrap(onClose, !shareCard && state === "open");
+  const shownShareCard = useHeldWhileClosed(shareCard != null, shareCard);
 
   const handleShare = useCallback(async (highlight: Highlight) => {
     let info = bookInfo;
@@ -128,10 +131,11 @@ export default function HighlightsPanel({ bookId, onClose, onGoToChapter, onMuta
   return (
     <>
       <div
-        className="fixed inset-0 bg-ink/20 backdrop-blur-sm z-10 animate-fade-in"
+        {...presenceAttrs(state)}
+        className={`fixed inset-0 z-10 ${DRAWER_SCRIM_CLASS}`}
         onClick={onClose}
       />
-      <aside ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="highlights-panel-title" className="fixed right-0 top-0 bottom-0 w-80 max-w-[90vw] bg-surface border-l border-warm-border z-20 flex flex-col shadow-[-4px_0_24px_-4px_rgba(44,34,24,0.12)] animate-slide-in-right">
+      <aside ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="highlights-panel-title" {...presenceAttrs(state)} onAnimationEnd={onAnimationEnd} className={`fixed right-0 top-0 bottom-0 w-80 max-w-[90vw] bg-surface border-l border-warm-border z-20 flex flex-col shadow-[-4px_0_24px_-4px_rgba(44,34,24,0.12)] ${DRAWER_RIGHT_CLASS}`}>
         <div className="px-5 py-4 border-b border-warm-border flex items-center justify-between">
           <h2 id="highlights-panel-title" className="font-serif text-base font-semibold text-ink">{t("highlights.title")}</h2>
           <div className="flex items-center gap-2">
@@ -258,16 +262,20 @@ export default function HighlightsPanel({ bookId, onClose, onGoToChapter, onMuta
         </div>
       </aside>
 
-      {shareCard && (
+      {shownShareCard && (
         <ShareCardDialog
-          quote={shareCard.quote}
-          title={shareCard.title}
-          author={shareCard.author}
-          coverPath={shareCard.coverPath}
-          initialMode={shareCard.initialMode}
+          open={shareCard != null}
+          quote={shownShareCard.quote}
+          title={shownShareCard.title}
+          author={shownShareCard.author}
+          coverPath={shownShareCard.coverPath}
+          initialMode={shownShareCard.initialMode}
           onClose={() => setShareCard(null)}
         />
       )}
     </>
   );
 }
+
+/** The highlights drawer. Pass `open` to let its exit play; without it the panel is always shown. */
+export default withPresence<HighlightsPanelProps>(HighlightsPanelContent);

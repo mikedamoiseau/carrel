@@ -72,7 +72,7 @@ test.describe.serial("Want to read — web UI", () => {
     await wantBtn.click();
     await expect(wantBtn).toHaveAttribute("aria-pressed", "true");
 
-    // Read-only 🔖 badge on the grid card (search brings it into view).
+    // Read-only bookmark badge on the grid card (search brings it into view).
     await page.goto("/");
     await page.fill("#search", "Book 130");
     const card = page.locator(`.grid .card[data-id="${TOGGLE_ID}"]`);

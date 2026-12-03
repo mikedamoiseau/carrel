@@ -26,7 +26,7 @@
 // The `carrel-` prefix on this and the two cache names below names caches held
 // in the user's browser: renaming it orphans every offline-saved book rather
 // than migrating it. Only the trailing content hash is meant to change.
-const CACHE_VERSION = "carrel-shell-c417bccd30e7";
+const CACHE_VERSION = "carrel-shell-2ea3fc2dd83d";
 
 // Offline mode (spec 2026-07-17-web-reader-offline): per-book content caches,
 // written ONLY by app.js's save flow — the SW never writes to them. The SW
@@ -109,6 +109,8 @@ const SHELL_ASSETS = [
   "/fonts/dmsans-latin-italic-f1a235db5bcb.woff2",
   "/fonts/dmsans-latinext-normal-a5d38fe99f93.woff2",
   "/fonts/dmsans-latinext-italic-6e646d202280.woff2",
+  "/fonts/playfair-display-latin-normal-e0c764a8e9e1.woff2",
+  "/fonts/playfair-display-latinext-normal-42898ad49a6b.woff2",
   "/fonts/opendyslexic-regular-f007004af3cd.woff2",
   "/fonts/opendyslexic-bold-dd9fa9c79911.woff2",
   "/fonts/opendyslexic-italic-eb6a1bacf7e7.woff2",

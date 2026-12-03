@@ -5,6 +5,18 @@ import type { Book } from "../types";
 import { formatDuration, formatDate } from "../lib/utils";
 import WantToReadToggle from "./WantToReadToggle";
 import KidsMarkControl from "./KidsMarkControl";
+import {
+  MODAL_CLASS,
+  MODAL_MORPH_CLASS,
+  OVERLAY_EXIT_MS,
+  SCRIM_CLASS,
+  presenceAttrs,
+  useHeldWhileClosed,
+  usePresence,
+} from "../hooks/usePresence";
+import type { PresenceProps } from "./withPresence";
+import { DETAIL_COVER_ATTR, isCoverMorphRunning } from "../lib/viewTransition";
+import { Icon } from "./Icon";
 
 interface BookReadingStats {
   totalReadingTimeSecs: number;
@@ -14,7 +26,14 @@ interface BookReadingStats {
 }
 
 interface BookDetailModalProps {
-  book: Book;
+  /** Defaults to `true`; drive it so the dialog can play its exit. */
+  open?: boolean;
+  /**
+   * The book to show. A parent that clears it on close (`detailBook → null`)
+   * is fine: the modal keeps rendering the last non-null book until it has
+   * finished closing.
+   */
+  book: Book | null;
   onClose: () => void;
   // Action handlers are optional: when none are provided (e.g. the reader's
   // read-only "book details" popup) the action footer is omitted entirely.
@@ -40,25 +59,45 @@ function ScanButton({ bookId, onScan }: { bookId: string; onScan: (id: string) =
       }}
       className="px-4 py-2 rounded-xl bg-warm-subtle text-ink text-sm font-medium hover:bg-warm-border transition-colors disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
       title={t("detail.scanForMetadata")}
+      aria-label={t("detail.scanForMetadata")}
     >
       {scanning ? (
         <div className="w-4 h-4 border-2 border-ink-muted border-t-transparent rounded-full animate-spin mx-auto" />
       ) : (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="mx-auto">
-          <path d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Icon name="sparkles" size={16} className="mx-auto" />
       )}
     </button>
   );
 }
 
-export default function BookDetailModal({ book, onClose, onOpen, onEdit, onScan, onWantToReadChange, onWantToReadError }: BookDetailModalProps) {
+export default function BookDetailModal({ open = true, book: liveBook, ...rest }: BookDetailModalProps) {
+  const book = useHeldWhileClosed(open && liveBook != null, liveBook);
+  const { mounted, state, onAnimationEnd } = usePresence(open && liveBook != null, OVERLAY_EXIT_MS);
+  // Mounted only while on screen so the reading stats are fetched afresh on
+  // every open.
+  if (!mounted || !book) return null;
+  return <BookDetailDialog {...rest} book={book} state={state} onAnimationEnd={onAnimationEnd} />;
+}
+
+function BookDetailDialog({
+  book,
+  state,
+  onAnimationEnd,
+  onClose,
+  onOpen,
+  onEdit,
+  onScan,
+  onWantToReadChange,
+  onWantToReadError,
+}: Omit<BookDetailModalProps, "open" | "book"> & PresenceProps & { book: Book }) {
   const { t } = useTranslation();
   const dialogRef = useRef<HTMLDivElement>(null);
   // Read-only variant (e.g. the reader's info popup) has no action footer, so
   // it would otherwise contain zero focusable elements — breaking the focus
   // trap and leaving nothing to auto-focus. Give it an explicit close button.
   const readOnly = !onOpen && !onEdit && !onScan;
+  // Mounted inside a cover morph: the cover flies in, so the panel only fades.
+  const [coverFliesIn] = useState(isCoverMorphRunning);
 
   const [readingStats, setReadingStats] = useState<BookReadingStats | null>(null);
 
@@ -82,6 +121,8 @@ export default function BookDetailModal({ book, onClose, onOpen, onEdit, onScan,
   }, [book.id]);
 
   useEffect(() => {
+    // Suspended while closing: Escape and Tab cycling stop during the exit.
+    if (state !== "open") return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -116,7 +157,7 @@ export default function BookDetailModal({ book, onClose, onOpen, onEdit, onScan,
       firstBtn?.focus();
     }
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, readOnly]);
+  }, [onClose, readOnly, state]);
 
   const coverSrc = book.cover_path ? convertFileSrc(book.cover_path) : null;
 
@@ -130,17 +171,17 @@ export default function BookDetailModal({ book, onClose, onOpen, onEdit, onScan,
   if (book.publisher) metadataRows.push({ label: t("detail.publisher"), value: book.publisher });
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center" {...presenceAttrs(state)}>
+      <div className={`absolute inset-0 ${SCRIM_CLASS}`} data-state={state} onClick={onClose} />
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t("detail.detailsFor", { title: book.title })}
         tabIndex={-1}
-        className="relative bg-surface border border-warm-border rounded-2xl shadow-xl max-w-md w-full mx-4 overflow-hidden focus:outline-none"
+        data-state={state}
+        className={`relative bg-surface border border-warm-border rounded-2xl shadow-xl max-w-md w-full mx-4 overflow-hidden focus:outline-none ${coverFliesIn ? MODAL_MORPH_CLASS : MODAL_CLASS}`}
+        onAnimationEnd={onAnimationEnd}
         onClick={(e) => e.stopPropagation()}
       >
         {readOnly && (
@@ -161,18 +202,14 @@ export default function BookDetailModal({ book, onClose, onOpen, onEdit, onScan,
         <div className="flex gap-4 p-5">
           {coverSrc ? (
             <img
+              {...{ [DETAIL_COVER_ATTR]: true }}
               src={coverSrc}
               alt={t("detail.coverAlt", { title: book.title })}
               className="w-[100px] h-[150px] object-cover rounded-lg shadow-sm flex-shrink-0"
             />
           ) : (
-            <div className="w-[100px] h-[150px] bg-warm-subtle rounded-lg flex items-center justify-center flex-shrink-0">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" className="text-ink-muted opacity-50">
-                <path
-                  d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20"
-                  stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
-                />
-              </svg>
+            <div {...{ [DETAIL_COVER_ATTR]: true }} className="w-[100px] h-[150px] bg-warm-subtle rounded-lg flex items-center justify-center flex-shrink-0">
+              <Icon name="book" size={32} className="text-ink-muted opacity-50" />
             </div>
           )}
           <div className="flex flex-col justify-center min-w-0">

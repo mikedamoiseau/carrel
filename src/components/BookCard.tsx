@@ -5,6 +5,11 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { formatMetadataPills, type ReadingStatus } from "../lib/utils";
 import StarRating from "./StarRating";
 import WantToReadToggle from "./WantToReadToggle";
+import CoverFrame, { COVER_REVEAL_CLASS, COVER_REVEAL_STARTING_CLASS } from "./CoverFrame";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { BOOK_CARD_ATTR } from "../lib/viewTransition";
+import { withPresence, type PresenceProps } from "./withPresence";
+import { Icon } from "./Icon";
 
 export interface BookCardData {
   id: string;
@@ -48,6 +53,9 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
   const { t } = useTranslation();
   const coverSrc = coverPath ? convertFileSrc(coverPath) : null;
   const [confirming, setConfirming] = useState(false);
+  // The confirm modal is only mounted once it has been asked for, then stays
+  // (rendering nothing when closed) so it can play its exit.
+  const [confirmAsked, setConfirmAsked] = useState(false);
   const pills = formatMetadataPills({ language, publishYear, series, volume });
 
   // The cover-overlay action buttons (edit/scan/info/delete/remove) only need
@@ -58,6 +66,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
 
   const handleDeleteClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    setConfirmAsked(true);
     setConfirming(true);
   };
 
@@ -73,6 +82,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
   return (
     <button
       type="button"
+      {...{ [BOOK_CARD_ATTR]: id }}
       onClick={onClick}
       aria-pressed={isSelected}
       onMouseEnter={() => setInteractive(true)}
@@ -81,21 +91,17 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) setInteractive(false);
       }}
-      className={`w-full h-full group text-left rounded-xl bg-surface border overflow-hidden cursor-pointer transition-all duration-200 ease-out shadow-sm hover:shadow-[0_8px_24px_-4px_rgba(44,34,24,0.18)] hover:-translate-y-1 focus:outline-2 focus:outline-accent focus:outline-offset-2 ${
-        isSelected
-          ? "border-accent ring-2 ring-accent ring-offset-2 ring-offset-paper"
-          : "border-warm-border"
-      }`}
+      className="w-full h-full group text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
     >
-      {/* Cover — 2:3 aspect ratio */}
-      <div className="relative aspect-[2/3] bg-warm-subtle overflow-hidden">
+      {/* Cover — 2:3 aspect ratio, the one object on the card */}
+      <CoverFrame className={isSelected ? "ring-2 ring-accent ring-offset-2 ring-offset-paper" : ""}>
         {coverSrc ? (
           <img
             src={coverSrc}
             alt={t("bookCard.coverAlt", { title })}
             loading="lazy"
             decoding="async"
-            className="w-full h-full object-cover transition-all duration-300 group-hover:scale-[1.02] animate-fade-in"
+            className="w-full h-full object-cover animate-fade-in"
           />
         ) : (
           <div className="flex flex-col items-center justify-center w-full h-full gap-3">
@@ -105,45 +111,48 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
               <div className="h-px bg-warm-border w-3/4" />
               <div className="h-px bg-warm-border w-full" />
             </div>
-            <svg
-              width="32"
-              height="32"
-              viewBox="0 0 24 24"
-              fill="none"
-              className="text-ink-muted opacity-50"
-            >
-              <path
-                d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <Icon name="book" size={32} className="text-ink-muted opacity-50" />
           </div>
         )}
 
-        {/* Subtle gradient overlay at bottom for text legibility */}
-        <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none" />
+        {/* Hover details: stars + metadata pills, shown on hover and on
+            keyboard focus. Always mounted (small, static text) so they stay
+            reachable without a mouse; the corner buttons sit below them. */}
+        {((rating != null && rating > 0) || pills.length > 0) && (
+          <div
+            data-cover-details
+            className={`absolute inset-x-0 bottom-0 flex flex-col items-start gap-1.5 px-2 pt-8 pb-10 bg-gradient-to-t from-black/75 via-black/45 to-transparent text-white ${COVER_REVEAL_CLASS} transition-opacity duration-150 pointer-events-none`}
+          >
+            {rating != null && rating > 0 && <StarRating value={Math.round(rating)} size="sm" />}
+            {pills.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {pills.map((pill) => (
+                  <span
+                    key={pill.label}
+                    className="text-xs leading-tight bg-white/20 text-white px-1.5 py-0.5 rounded-full"
+                  >
+                    {pill.label}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Bottom-left badges: format + linked (horizontal) */}
         {!confirming && ((format && format !== "epub") || isImported === false) && (
           <div className="absolute bottom-2 left-2 flex items-center gap-1">
             {format && format !== "epub" && (
-              <span className="bg-ink/80 text-paper text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded">
+              <span className="bg-ink/80 text-paper text-xs font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded">
                 {format}
               </span>
             )}
             {isImported === false && (
               <span
-                className="bg-ink/80 text-paper text-[9px] px-1.5 py-0.5 rounded flex items-center gap-0.5"
+                className="bg-ink/80 text-paper text-xs px-1.5 py-0.5 rounded flex items-center gap-0.5"
                 title={t("bookCard.linkedBadge")}
               >
-                <svg width="9" height="9" viewBox="0 0 16 16" fill="none">
-                  <path d="M6 2H2v12h12v-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M9 1h6v6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d="M15 1L7 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                </svg>
+                <Icon name="external-link" size={9} />
               </span>
             )}
           </div>
@@ -152,8 +161,8 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
         {/* Progress / reading-status badge */}
         {progress != null && progress > 0 && !confirming && (() => {
           const bg =
-            status === "active" ? "bg-[#5e8c61]"
-            : status === "paused" ? "bg-[#c2924e]"
+            status === "active" ? "bg-status-active"
+            : status === "paused" ? "bg-status-paused"
             : status === "finished" ? "bg-accent"
             : "bg-ink/70";
           const label =
@@ -163,24 +172,19 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
             : t("bookCard.progressRead", { defaultValue: "{{p}}% read", p: progress });
           return (
             <span
-              className={`absolute top-2 right-2 inline-flex items-center gap-1 text-paper text-[10px] font-medium px-2 py-0.5 rounded-full ${bg}`}
+              className={`absolute top-2 right-2 inline-flex items-center gap-1 text-paper text-xs font-medium px-2 py-0.5 rounded-full ${bg}`}
               title={label}
               aria-label={label}
             >
               {status === "finished" ? (
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M5 13l4 4L19 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <Icon name="check" size={11} />
               ) : (
                 <>
                   {status === "active" && (
                     <span className="w-1.5 h-1.5 rounded-full bg-paper" aria-hidden="true" />
                   )}
                   {status === "paused" && (
-                    <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <rect x="6" y="5" width="4" height="14" rx="1" />
-                      <rect x="14" y="5" width="4" height="14" rx="1" />
-                    </svg>
+                    <Icon name="pause" size={9} />
                   )}
                   {progress}%
                 </>
@@ -192,7 +196,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
         {/* Metadata action buttons — top-left, vertical stack.
             Mounted only while hovered/focused to keep off-hover cards light. */}
         {interactive && !confirming && (
-          <div className="absolute top-2 left-2 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+          <div className={`absolute top-2 left-2 flex flex-col gap-1 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150`}>
             {onWantToReadChange && (
               <span className="w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 hover:bg-accent [&>button]:text-paper">
                 <WantToReadToggle
@@ -210,25 +214,22 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
                 aria-label={t("bookCard.editLabel", { title })}
                 className="w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none"
               >
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
-                  <path d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <Icon name="pencil" size={10} />
               </button>
             )}
             {onScanForMetadata && (
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); if (!isScanning) onScanForMetadata(id); }}
-                className={`w-6 h-6 rounded-full bg-ink/60 hover:bg-accent text-white flex items-center justify-center transition-all ${isScanning ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
+                className={`w-6 h-6 rounded-full bg-ink/60 hover:bg-accent text-white flex items-center justify-center transition-opacity duration-150 ${isScanning ? "opacity-100" : COVER_REVEAL_CLASS}`}
                 title={t("bookCard.scanForMetadata")}
+                aria-label={t("bookCard.scanForMetadata")}
                 disabled={isScanning}
               >
                 {isScanning ? (
                   <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-                    <path d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+                  <Icon name="sparkles" size={12} />
                 )}
               </button>
             )}
@@ -239,10 +240,7 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
                 aria-label={t("bookCard.detailsLabel", { title })}
                 className="w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none"
               >
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" />
-                  <path d="M12 16v-4m0-4h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
+                <Icon name="info" size={10} />
               </button>
             )}
           </div>
@@ -254,11 +252,9 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
             type="button"
             onClick={handleDeleteClick}
             aria-label={t("bookCard.removeLabel", { title })}
-            className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-red-600 focus:opacity-100 focus:outline-none"
+            className={`absolute bottom-2 right-2 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-red-600 focus:opacity-100 focus:outline-none`}
           >
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
-              <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={10} />
           </button>
         )}
 
@@ -269,18 +265,16 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
             onClick={(e) => { e.stopPropagation(); onRemoveFromCollection(); }}
             aria-label={t("bookCard.removeFromCollection")}
             title={t("bookCard.removeFromCollection")}
-            className="absolute bottom-2 left-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none"
+            className={`absolute bottom-2 left-2 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none`}
           >
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-              <path d="M8 12h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Icon name="minus-circle" size={11} />
           </button>
         )}
 
         {/* Delete confirmation — rendered as a centered portal modal */}
-        {confirming && createPortal(
+        {confirmAsked && createPortal(
           <DeleteConfirmModal
+            open={confirming}
             title={title}
             author={author}
             coverSrc={coverSrc}
@@ -289,35 +283,18 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
           />,
           document.body,
         )}
-      </div>
+      </CoverFrame>
 
-      {/* Info area */}
-      <div className="px-3 py-2.5">
-        <p className="text-sm font-medium text-ink truncate leading-snug" title={title}>
+      {/* Info area — sits on the paper under the cover */}
+      <div data-card-info className="pt-2.5">
+        <p className="text-sm font-semibold text-ink truncate leading-snug" title={title}>
           {title}
         </p>
         <p className="text-xs text-ink-muted truncate mt-0.5" title={author}>
           {author}
         </p>
-        {rating != null && rating > 0 && (
-          <div className="mt-1">
-            <StarRating value={Math.round(rating)} size="sm" />
-          </div>
-        )}
-        {pills.length > 0 && (
-          <div className="flex flex-wrap gap-1 mt-1.5">
-            {pills.map((pill) => (
-              <span
-                key={pill.label}
-                className="text-[10px] leading-tight bg-warm-subtle text-ink-muted px-1.5 py-0.5 rounded-full"
-              >
-                {pill.label}
-              </span>
-            ))}
-          </div>
-        )}
         {progress != null && progress > 0 && (
-          <div className="mt-2 h-0.5 rounded-full bg-warm-subtle overflow-hidden">
+          <div data-progress-line className="mt-2 h-0.5 rounded-full bg-warm-subtle overflow-hidden">
             <div
               className="h-full rounded-full bg-accent animate-progress-fill"
               style={{ "--progress-width": `${progress}%` } as React.CSSProperties}
@@ -329,29 +306,41 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
   );
 }
 
+interface DeleteConfirmModalProps {
+  title: string;
+  author: string;
+  coverSrc: string | null;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
 /** Centered modal dialog for confirming book deletion. */
-function DeleteConfirmModal({ title, author, coverSrc, onConfirm, onCancel }: { title: string; author: string; coverSrc: string | null; onConfirm: () => void; onCancel: () => void }) {
+function DeleteConfirmContent({ title, author, coverSrc, onConfirm, onCancel, state, onAnimationEnd }: DeleteConfirmModalProps & PresenceProps) {
   const { t } = useTranslation();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    // Suspended while closing: Escape stops during the exit.
+    if (state !== "open") return;
     cancelRef.current?.focus();
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.stopPropagation(); onCancel(); }
     };
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
-  }, [onCancel]);
+  }, [onCancel, state]);
 
   return (
     <>
-      <div className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[80]" onClick={onCancel} aria-hidden="true" />
-      <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+      <div {...presenceAttrs(state)} className={`fixed inset-0 z-[80] ${SCRIM_CLASS}`} onClick={onCancel} aria-hidden="true" />
+      <div {...presenceAttrs(state)} className="fixed inset-0 z-[90] flex items-center justify-center p-4">
         <div
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="delete-confirm-title"
-          className="bg-surface rounded-2xl shadow-2xl w-full max-w-sm border border-warm-border p-6 space-y-4"
+          data-state={state}
+          className={`bg-surface rounded-2xl shadow-2xl w-full max-w-sm border border-warm-border p-6 space-y-4 ${MODAL_CLASS}`}
+          onAnimationEnd={onAnimationEnd}
           onClick={(e) => e.stopPropagation()}
         >
           <h3 id="delete-confirm-title" className="font-serif text-base font-semibold text-ink">
@@ -366,9 +355,7 @@ function DeleteConfirmModal({ title, author, coverSrc, onConfirm, onCancel }: { 
               />
             ) : (
               <div className="w-12 h-[72px] shrink-0 rounded bg-warm-subtle border border-warm-border flex items-center justify-center">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-ink-muted opacity-50">
-                  <path d="M4 19.5v-15A2.5 2.5 0 016.5 2H20v20H6.5a2.5 2.5 0 010-5H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <Icon name="book" size={20} className="text-ink-muted opacity-50" />
               </div>
             )}
             <div className="min-w-0">
@@ -401,3 +388,5 @@ function DeleteConfirmModal({ title, author, coverSrc, onConfirm, onCancel }: { 
     </>
   );
 }
+
+const DeleteConfirmModal = withPresence<DeleteConfirmModalProps>(DeleteConfirmContent);

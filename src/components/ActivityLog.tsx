@@ -2,8 +2,11 @@ import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { useFocusTrap } from "../lib/useFocusTrap";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 import { friendlyError } from "../lib/errors";
 import { useToast } from "./Toast";
+import { Icon, type IconName } from "./Icon";
 
 interface ActivityEntry {
   id: string;
@@ -35,28 +38,28 @@ const ACTION_LABEL_KEYS: Record<string, string> = {
   book_completed: "activity.bookCompleted",
 };
 
-const ACTION_ICONS: Record<string, string> = {
-  book_imported: "+",
-  book_deleted: "−",
-  book_updated: "✎",
-  book_enriched: "✦",
-  book_scanned: "◈",
-  collection_created: "+",
-  collection_deleted: "−",
-  collection_modified: "✎",
-  library_exported: "↑",
-  library_imported: "↓",
-  backup_completed: "☁",
-  profile_switched: "⇄",
-  book_completed: "✓",
+const ACTION_ICONS: Record<string, IconName> = {
+  book_imported: "plus",
+  book_deleted: "minus",
+  book_updated: "pencil",
+  book_enriched: "sparkles",
+  book_scanned: "document-search",
+  collection_created: "plus",
+  collection_deleted: "minus",
+  collection_modified: "pencil",
+  library_exported: "upload",
+  library_imported: "download",
+  backup_completed: "cloud",
+  profile_switched: "swap",
+  book_completed: "check",
 };
 
 const LIMIT = 50;
 
-export default function ActivityLog({ onClose }: ActivityLogProps) {
+function ActivityLogContent({ onClose, state, onAnimationEnd }: ActivityLogProps & PresenceProps) {
   const { t } = useTranslation();
   const { addToast } = useToast();
-  const dialogRef = useFocusTrap(onClose);
+  const dialogRef = useFocusTrap(onClose, state === "open");
   const [entries, setEntries] = useState<ActivityEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionFilter, setActionFilter] = useState<string>("");
@@ -131,7 +134,8 @@ export default function ActivityLog({ onClose }: ActivityLogProps) {
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[60]"
+        {...presenceAttrs(state)}
+        className={`fixed inset-0 z-[60] ${SCRIM_CLASS}`}
         onClick={onClose}
         aria-hidden="true"
       />
@@ -139,12 +143,17 @@ export default function ActivityLog({ onClose }: ActivityLogProps) {
       {/* Modal */}
       <div
         ref={dialogRef}
+        {...presenceAttrs(state)}
         className="fixed inset-0 z-[70] flex items-center justify-center p-4"
         role="dialog"
         aria-labelledby="activity-log-title"
         aria-modal="true"
       >
-        <div className="bg-surface rounded-2xl shadow-2xl w-full max-w-lg border border-warm-border flex flex-col max-h-[80vh]">
+        <div
+          data-state={state}
+          onAnimationEnd={onAnimationEnd}
+          className={`bg-surface rounded-2xl shadow-2xl w-full max-w-lg border border-warm-border flex flex-col max-h-[80vh] ${MODAL_CLASS}`}
+        >
           {/* Header */}
           <div className="px-5 py-4 border-b border-warm-border flex items-center justify-between shrink-0">
             <h2 id="activity-log-title" className="font-serif text-base font-semibold text-ink">
@@ -194,7 +203,7 @@ export default function ActivityLog({ onClose }: ActivityLogProps) {
             ) : (
               <ul className="divide-y divide-warm-border">
                 {entries.map((entry) => {
-                  const icon = ACTION_ICONS[entry.action] ?? "·";
+                  const iconName = ACTION_ICONS[entry.action];
                   const labelKey = ACTION_LABEL_KEYS[entry.action];
                   const label = labelKey ? t(labelKey) : entry.action;
                   const timeStr = formatRelativeTime(entry.timestamp);
@@ -209,7 +218,7 @@ export default function ActivityLog({ onClose }: ActivityLogProps) {
                         className="mt-0.5 w-6 h-6 flex items-center justify-center rounded-full bg-warm-subtle text-ink-muted text-xs shrink-0"
                         aria-hidden="true"
                       >
-                        {icon}
+                        {iconName ? <Icon name={iconName} size={12} /> : "·"}
                       </span>
 
                       {/* Content */}
@@ -262,3 +271,6 @@ export default function ActivityLog({ onClose }: ActivityLogProps) {
     </>
   );
 }
+
+/** The activity log dialog. Pass `open` to let its exit play; without it the dialog is always shown. */
+export default withPresence<ActivityLogProps>(ActivityLogContent);

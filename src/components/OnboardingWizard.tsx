@@ -8,6 +8,8 @@ import { useTheme, MIN_FONT_SIZE, MAX_FONT_SIZE } from "../context/ThemeContext"
 import { FONT_OPTIONS, type ColorMode } from "../lib/themes";
 import { LANGUAGES } from "../i18n";
 import BookStackIllustration from "./BookStackIllustration";
+import { Icon } from "./Icon";
+import { MODAL_CLASS, OVERLAY_EXIT_MS, SCRIM_CLASS, presenceAttrs, usePresence } from "../hooks/usePresence";
 
 interface OnboardingWizardProps {
   onImport: () => Promise<void>;
@@ -358,20 +360,20 @@ function PreferencesStep({ onContinue }: { onContinue: () => void }) {
               type="button"
               onClick={() => setFontSize(fontSize - 1)}
               disabled={fontSize <= MIN_FONT_SIZE}
-              className="w-9 h-9 rounded-lg bg-warm-subtle text-ink disabled:opacity-40 hover:bg-warm-border transition-colors"
+              className="w-9 h-9 flex items-center justify-center rounded-lg bg-warm-subtle text-ink disabled:opacity-40 hover:bg-warm-border transition-colors"
               aria-label="Decrease font size"
             >
-              −
+              <Icon name="minus" size={16} />
             </button>
             <span className="flex-1 text-center text-sm text-ink">{fontSize}px</span>
             <button
               type="button"
               onClick={() => setFontSize(fontSize + 1)}
               disabled={fontSize >= MAX_FONT_SIZE}
-              className="w-9 h-9 rounded-lg bg-warm-subtle text-ink disabled:opacity-40 hover:bg-warm-border transition-colors"
+              className="w-9 h-9 flex items-center justify-center rounded-lg bg-warm-subtle text-ink disabled:opacity-40 hover:bg-warm-border transition-colors"
               aria-label="Increase font size"
             >
-              +
+              <Icon name="plus" size={16} />
             </button>
           </div>
         </div>
@@ -420,7 +422,10 @@ export default function OnboardingWizard({ onImport, onImportFolder }: Onboardin
   const { isActive, currentStep, advance, skip, complete } = useOnboardingContext();
   const importCtx = useImport();
   const prevCompletedRef = useRef(importCtx.lastCompletedAt);
-  const trapRef = useFocusTrap(skip);
+  // The wizard is always mounted; `isActive` is its `open`. Finishing it keeps
+  // it on screen for its exit.
+  const { mounted, state, onAnimationEnd } = usePresence(isActive, OVERLAY_EXIT_MS);
+  const trapRef = useFocusTrap(skip, state === "open");
 
   // A finished import that yielded nothing to advance on — surface a banner so
   // step 3 isn't silently stuck. This is held in LOCAL state rather than read
@@ -477,18 +482,20 @@ export default function OnboardingWizard({ onImport, onImportFolder }: Onboardin
     advance();
   };
 
-  if (!isActive) return null;
+  if (!mounted) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+    <div {...presenceAttrs(state)} className="fixed inset-0 z-50 flex items-center justify-center">
+      <div {...presenceAttrs(state)} className={`absolute inset-0 ${SCRIM_CLASS}`} />
 
       <div
         ref={trapRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="onboarding-title"
-        className="relative bg-surface rounded-2xl shadow-2xl w-full max-w-[440px] mx-4 px-8 py-10 animate-[fade-in_0.2s_ease-out]"
+        data-state={state}
+        onAnimationEnd={onAnimationEnd}
+        className={`relative bg-surface rounded-2xl shadow-2xl w-full max-w-[440px] mx-4 px-8 py-10 ${MODAL_CLASS}`}
       >
         <StepIndicator current={currentStep} total={4} />
 

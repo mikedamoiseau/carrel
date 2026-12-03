@@ -3,6 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
 import { toCarrelError } from "../lib/errors";
 import { useFocusTrap } from "../lib/useFocusTrap";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 
 interface KidsExitDialogProps {
   onClose: () => void;
@@ -12,9 +14,9 @@ interface KidsExitDialogProps {
 
 /** Parents' code prompt for leaving Kids mode. Backend messages are shown
  *  verbatim — `friendlyError` would replace them with generic copy. */
-export default function KidsExitDialog({ onClose, onExited }: KidsExitDialogProps) {
+function KidsExitContent({ onClose, onExited, state, onAnimationEnd }: KidsExitDialogProps & PresenceProps) {
   const { t } = useTranslation();
-  const dialogRef = useFocusTrap(onClose);
+  const dialogRef = useFocusTrap(onClose, state === "open");
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,14 +37,16 @@ export default function KidsExitDialog({ onClose, onExited }: KidsExitDialogProp
 
   return (
     <>
-      <div className="fixed inset-0 z-[90] bg-ink/30 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed inset-0 z-[91] flex items-center justify-center p-4 pointer-events-none">
+      <div {...presenceAttrs(state)} className={`fixed inset-0 z-[90] ${SCRIM_CLASS}`} onClick={onClose} />
+      <div {...presenceAttrs(state)} className="fixed inset-0 z-[91] flex items-center justify-center p-4 pointer-events-none">
         <div
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={t("kids.leave")}
-          className="bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-sm pointer-events-auto overflow-hidden"
+          data-state={state}
+          className={`bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-sm pointer-events-auto overflow-hidden ${MODAL_CLASS}`}
+          onAnimationEnd={onAnimationEnd}
         >
           <form onSubmit={handleSubmit} className="px-6 py-5 space-y-3">
             <h2 className="font-serif text-lg font-semibold text-ink leading-snug">{t("kids.leave")}</h2>
@@ -85,3 +89,5 @@ export default function KidsExitDialog({ onClose, onExited }: KidsExitDialogProp
     </>
   );
 }
+
+export default withPresence<KidsExitDialogProps>(KidsExitContent);

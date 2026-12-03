@@ -2,6 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open as openDirPicker } from "@tauri-apps/plugin-dialog";
 import { useTranslation } from "react-i18next";
+import {
+  MODAL_CLASS,
+  SCRIM_CLASS,
+  presenceAttrs,
+  usePresenceOf,
+} from "../hooks/usePresence";
 
 interface GrantInput {
   permission: string;
@@ -50,6 +56,9 @@ export default function PluginsPanel({
   const [examples, setExamples] = useState<ExamplePlugin[]>([]);
   const [consentFor, setConsentFor] = useState<PluginView | null>(null);
   const [busy, setBusy] = useState(false);
+  // The consent dialog fades out showing the plugin it was asking about.
+  const consentPresence = usePresenceOf(consentFor);
+  const shownConsentFor = consentPresence.shown;
 
   const refresh = useCallback(async () => {
     try {
@@ -313,36 +322,42 @@ export default function PluginsPanel({
         </div>
       )}
 
-      {consentFor && (
+      {consentPresence.mounted && shownConsentFor && (
         <>
           <div
-            className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[60]"
+            {...presenceAttrs(consentPresence.state)}
+            className={`fixed inset-0 z-[60] ${SCRIM_CLASS}`}
             onClick={() => setConsentFor(null)}
             aria-hidden="true"
           />
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={t("plugins.consentTitle", { name: consentFor.name })}
+            aria-label={t("plugins.consentTitle", { name: shownConsentFor.name })}
+            {...presenceAttrs(consentPresence.state)}
             className="fixed inset-0 z-[70] flex items-center justify-center p-4"
           >
-            <div className="w-full max-w-md rounded-2xl bg-paper p-5 shadow-xl space-y-4">
+            <div
+              data-state={consentPresence.state}
+              onAnimationEnd={consentPresence.onAnimationEnd}
+              className={`w-full max-w-md rounded-2xl bg-paper p-5 shadow-xl space-y-4 ${MODAL_CLASS}`}
+            >
               <h3 className="font-semibold text-ink">
-                {t("plugins.consentTitle", { name: consentFor.name })}
+                {t("plugins.consentTitle", { name: shownConsentFor.name })}
               </h3>
               <p className="text-ink-muted">{t("plugins.consentBody")}</p>
               <ul className="space-y-1.5">
-                {consentFor.permissions.map((perm) => (
+                {shownConsentFor.permissions.map((perm) => (
                   <li key={perm.id} className="flex gap-2 text-ink">
                     <span aria-hidden="true">•</span>
                     <span>{t(`plugins.perm.${perm.category_key}`)}</span>
                   </li>
                 ))}
               </ul>
-              {consentFor.network_hosts.length > 0 && (
+              {shownConsentFor.network_hosts.length > 0 && (
                 <p className="text-xs text-ink-muted">
                   {t("plugins.networkHosts", {
-                    hosts: consentFor.network_hosts.join(", "),
+                    hosts: shownConsentFor.network_hosts.join(", "),
                   })}
                 </p>
               )}

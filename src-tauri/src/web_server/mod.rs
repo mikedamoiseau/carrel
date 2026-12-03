@@ -1019,6 +1019,36 @@ mod tests {
         None
     }
 
+    /// Every rule in `css` as (selector parts, body), comments stripped and
+    /// rules nested in `@media` included. `css_block` only finds the *first*
+    /// rule for a header and misses grouped selectors (`.card, .x {`), so a
+    /// second or grouped rule slipped past guards built on it; guards about a
+    /// class as a whole read this instead.
+    fn css_rules(css: &str) -> Vec<(Vec<String>, String)> {
+        let comments = regex::Regex::new(r"(?s)/\*.*?\*/").unwrap();
+        let stripped = comments.replace_all(css, "");
+        let rule = regex::Regex::new(r"([^{}]+)\{([^{}]*)\}").unwrap();
+        rule.captures_iter(&stripped)
+            .map(|c| {
+                let parts = c[1].split(',').map(|p| p.trim().to_string()).collect();
+                (parts, c[2].to_string())
+            })
+            .collect()
+    }
+
+    /// True for a selector that styles the card element itself (`.card`,
+    /// `.shelf-card`, with or without pseudo-classes such as `:active`), not
+    /// a descendant of it.
+    fn selects_card_itself(selector: &str) -> bool {
+        let re = regex::Regex::new(r"^\.(card|shelf-card)(:[\w-]+(\([^)]*\))?)*$").unwrap();
+        re.is_match(selector)
+    }
+
+    /// A `:hover` rule on a card (itself or a descendant).
+    fn is_card_hover_selector(selector: &str) -> bool {
+        selector.starts_with(".card:hover") || selector.starts_with(".shelf-card:hover")
+    }
+
     #[test]
     fn test_get_local_ip() {
         // Should return Some on machines with network access
@@ -4791,15 +4821,222 @@ mod tests {
         let gate = css_block(APP_CSS, "@media (hover: hover) and (pointer: fine)").expect(
             "app.css must gate the card lift behind @media (hover: hover) and (pointer: fine) (Item D)",
         );
-        // Require every translateY(-2px) lift in the file to sit inside that
-        // gate, so a stray ungated lift (which would re-latch on touch) fails
-        // loudly rather than slipping through a file-wide `contains`.
-        let total = APP_CSS.matches("translateY(-2px)").count();
-        let gated = gate.matches("translateY(-2px)").count();
+        // M4b: the lift is the cover wrapper's `translate` (the card itself never
+        // moves). Require every `:hover` rule that targets a card or its cover to
+        // sit inside that gate, so a stray ungated one (which would re-latch on
+        // touch) fails loudly rather than slipping through a file-wide `contains`.
+        let hover_rules = |css: &str| {
+            css_rules(css)
+                .into_iter()
+                .filter(|(sels, _)| sels.iter().any(|s| is_card_hover_selector(s)))
+                .count()
+        };
+        let total = hover_rules(APP_CSS);
+        let gated = hover_rules(gate);
         assert!(
             total > 0 && total == gated,
-            "every translateY(-2px) lift must be inside the hover+fine-pointer gate \
+            "every card :hover rule must be inside the hover+fine-pointer gate \
              so it never sticks after a touch tap — found {total} total, {gated} gated (Item D)"
+        );
+        assert!(
+            gate.contains("translate: 0 var(--cover-lift-y)"),
+            "the gated hover must lift the cover with the `translate` property (M4b)"
+        );
+    }
+
+    // M4b: the card's hit target never moves and nothing on a card animates
+    // `transform`. The lift is the inner cover wrapper's `translate`; a
+    // `transform` on the card (the old `translateY(-2px)`) would move the thing
+    // the pointer is over, and fight the touch press `scale`.
+    #[test]
+    fn card_hover_never_animates_transform() {
+        const APP_CSS: &str = include_str!("static/app.css");
+
+        // Every rule that styles the card itself or the lift wrapper, wherever it
+        // sits and however it is grouped: none may set or animate `transform`.
+        let mut seen_hover = 0;
+        let mut seen_card = 0;
+        for (sels, body) in css_rules(APP_CSS) {
+            let on_card = sels.iter().any(|s| selects_card_itself(s));
+            let on_lift = sels.iter().any(|s| s.contains(".cover-lift"));
+            if on_card || on_lift {
+                seen_card += 1;
+                assert!(
+                    !body.contains("transform"),
+                    "{sels:?} must not set or animate transform: {body}"
+                );
+            }
+            if sels.iter().any(|s| is_card_hover_selector(s)) {
+                seen_hover += 1;
+                assert!(
+                    sels.iter().all(|s| s.contains(".cover-lift")),
+                    "a card :hover rule must act on the inner cover, never the card itself: {sels:?}"
+                );
+            }
+        }
+        assert!(
+            seen_card > 0,
+            "app.css must style the card and its cover wrapper"
+        );
+        let seen = seen_hover;
+        assert!(seen > 0, "app.css must have a card :hover rule");
+    }
+
+    // M4b: the cover is the object. The card carries no surface box (no
+    // background, border or clipping) and the cover wrapper carries the radius,
+    // the layered shadow and the inner highlight, all from tokens.
+    #[test]
+    fn card_has_no_box_and_cover_carries_the_shadow() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const APP_JS: &str = include_str!("static/app.js");
+
+        // Every rule styling the card element, grouped or not, draws no box.
+        let mut seen = 0;
+        for (sels, body) in css_rules(APP_CSS) {
+            if !sels.iter().any(|s| selects_card_itself(s)) {
+                continue;
+            }
+            seen += 1;
+            for boxy in ["background", "border", "overflow", "box-shadow"] {
+                assert!(
+                    !body.contains(boxy),
+                    "{sels:?} must not draw a card box ({boxy}): {body}"
+                );
+            }
+        }
+        assert!(seen > 0, "app.css must style the card element");
+        let cover = css_block(APP_CSS, ".cover-obj {").expect("app.css must define `.cover-obj`");
+        assert!(
+            cover.contains("border-radius: var(--radius-cover)"),
+            "{cover}"
+        );
+        assert!(cover.contains("box-shadow: var(--shadow-cover)"), "{cover}");
+        assert!(cover.contains("overflow: hidden"), "{cover}");
+        let edge = css_block(APP_CSS, ".cover-obj::after {").expect("1px inner highlight");
+        assert!(edge.contains("var(--shadow-cover-edge)"), "{edge}");
+        let lift = css_block(APP_CSS, ".cover-lift::after {").expect("lift shadow layer");
+        assert!(
+            lift.contains("var(--shadow-cover-lift)") && lift.contains("opacity: 0"),
+            "the deeper hover shadow must sit on a pseudo-element faded by opacity: {lift}"
+        );
+        // Both themes define the three cover shadow tokens (dark is denser).
+        for token in [
+            "--shadow-cover:",
+            "--shadow-cover-lift:",
+            "--shadow-cover-edge:",
+        ] {
+            assert!(
+                APP_CSS.matches(token).count() >= 3,
+                "{token} must be defined for light and for both dark selectors"
+            );
+        }
+        // The format label is off the grid card (the detail view keeps its badge).
+        let card = &APP_JS[APP_JS.find("function bookCardHtml").expect("bookCardHtml")..];
+        let card = &card[..card.find("function gridHtml").expect("gridHtml")];
+        assert!(
+            !card.contains("class=\"format\"") && !card.contains("b.format"),
+            "the grid card must not render the format label"
+        );
+        assert!(
+            !APP_CSS.contains(".card .format"),
+            "the dead `.card .format` rule must go with the markup"
+        );
+    }
+
+    // M4b: shelf headings are Playfair in sentence case, not the uppercase,
+    // tracked micro-label they were; the rail hides its scrollbar and fades its
+    // edges, and its snap padding keeps the first cover on the heading's gutter.
+    #[test]
+    fn shelf_heading_and_rail_follow_the_card_restyle() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const APP_JS: &str = include_str!("static/app.js");
+
+        let heading = css_block(APP_CSS, ".shelf-heading {").expect("`.shelf-heading`");
+        assert!(
+            !heading.contains("text-transform") && !heading.contains("letter-spacing"),
+            "shelf headings are sentence case, untracked: {heading}"
+        );
+        assert!(heading.contains("Playfair Display Variable"), "{heading}");
+        for title in ["Continue reading", "Recently added", "All books"] {
+            assert!(
+                APP_JS.contains(&format!("\"{title}\"")) || APP_JS.contains(&format!(">{title}<")),
+                "the shelf heading text must be sentence case: {title:?}"
+            );
+        }
+
+        let row = css_block(APP_CSS, ".shelf-row {").expect("`.shelf-row`");
+        assert!(row.contains("scrollbar-width: none"), "{row}");
+        assert!(row.contains("mask-image"), "{row}");
+        assert!(
+            row.contains("scroll-padding-inline: var(--gap)"),
+            "snap must respect the gutter or the first card snaps to x=0: {row}"
+        );
+        assert!(
+            APP_CSS.contains(".shelf-row::-webkit-scrollbar"),
+            "WebKit needs its own scrollbar-hiding rule"
+        );
+    }
+
+    // M4b review: `.skeleton-line` is shared with the book detail page's loading
+    // skeleton, which is not a card. The card skeleton's flush-left lines (they
+    // sit on the paper under a bare cover, like the real card's text) are scoped
+    // to `.skeleton-card`, so the detail skeleton keeps its inset margin.
+    #[test]
+    fn card_skeleton_margin_is_scoped_to_the_card_skeleton() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        // All rules naming the selector (grouped ones included), bodies joined.
+        let body_of = |selector: &str| {
+            css_rules(APP_CSS)
+                .into_iter()
+                .filter(|(sels, _)| sels.iter().any(|s| s == selector))
+                .map(|(_, body)| body)
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        assert!(
+            body_of(".skeleton-line").contains("margin: 10px 10px 0"),
+            "the shared `.skeleton-line` keeps its inset margin (the detail skeleton uses it)"
+        );
+        assert!(
+            body_of(".skeleton-card .skeleton-line").contains("margin: 10px 0 0"),
+            "the card skeleton's lines sit flush left under the cover"
+        );
+    }
+
+    // M4b: Playfair Display Variable ships with the web UI (latin + latin-ext,
+    // normal), so the headings render in the face the desktop uses instead of
+    // falling back to Georgia.
+    #[test]
+    fn playfair_ships_latin_and_latin_ext() {
+        const APP_CSS: &str = include_str!("static/app.css");
+
+        for subset in ["latin", "latinext"] {
+            let prefix = format!("/fonts/playfair-display-{subset}-normal-");
+            let path = web_ui::FONT_ASSETS
+                .iter()
+                .map(|(p, _)| *p)
+                .find(|p| p.starts_with(&prefix))
+                .unwrap_or_else(|| panic!("FONT_ASSETS must carry playfair {subset}"));
+            assert!(
+                web_ui::PUBLIC_SHELL_ASSETS.contains(&path),
+                "{path} must be a public shell asset"
+            );
+            // The face is declared, with the wght axis range and a unicode-range.
+            let face = regex::Regex::new(&format!(
+                r#"@font-face\s*\{{[^}}]*"Playfair Display Variable"[^}}]*{}[^}}]*\}}"#,
+                regex::escape(path)
+            ))
+            .unwrap();
+            let decl = face
+                .find(APP_CSS)
+                .unwrap_or_else(|| panic!("app.css must declare Playfair for {path}"))
+                .as_str();
+            assert!(decl.contains("font-weight: 400 900"), "{decl}");
+            assert!(decl.contains("unicode-range:"), "{decl}");
+        }
+        assert!(
+            !APP_CSS.contains("\"Playfair Display\""),
+            "no stack may lead with the undeclared bare family name"
         );
     }
 
@@ -4834,6 +5071,926 @@ mod tests {
             content.contains("user-select: text"),
             "chapter text and the book description must keep text selection (Item F)"
         );
+    }
+
+    // A `var(--x)` with no fallback and no `--x:` definition is invalid at
+    // computed-value time, so the whole declaration silently drops — the Kids
+    // pills once drew with no border because `--border`/`--text` were never
+    // defined (the palette calls them `--warm-border`/`--ink`). Nothing renders
+    // an error, so guard the source.
+    #[test]
+    fn app_css_custom_properties_are_all_defined() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const APP_JS: &str = include_str!("static/app.js");
+
+        let used = regex::Regex::new(r"var\(\s*(--[\w-]+)\s*\)").unwrap();
+        let mut undefined: Vec<&str> = used
+            .captures_iter(APP_CSS)
+            .map(|c| c.get(1).unwrap().as_str())
+            // Defined in app.css, or set from app.js (style.setProperty).
+            .filter(|name| {
+                !APP_CSS.contains(&format!("{name}:")) && !APP_JS.contains(&format!("\"{name}\""))
+            })
+            .collect();
+        undefined.sort_unstable();
+        undefined.dedup();
+        assert!(
+            undefined.is_empty(),
+            "app.css uses custom properties that are never defined (and have no \
+             fallback), so those declarations are dropped: {undefined:?}"
+        );
+    }
+
+    // The web UI self-hosts its faces under their fontsource names ("DM Sans
+    // Variable", …). A stack that leads with a bare family name ("DM Sans")
+    // matches no @font-face, so phones silently render the next fallback —
+    // the chrome showed the system font instead of DM Sans. Every stack must
+    // lead with a face app.css actually declares.
+    #[test]
+    fn app_css_font_stacks_lead_with_a_declared_face() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        // Keywords and generic families name no face, so they can't miss one.
+        const NOT_A_FACE: &[&str] = &[
+            "inherit",
+            "initial",
+            "unset",
+            "revert",
+            "serif",
+            "sans-serif",
+            "monospace",
+            "cursive",
+            "fantasy",
+            "system-ui",
+            "ui-serif",
+            "ui-sans-serif",
+            "ui-monospace",
+            "ui-rounded",
+            "math",
+            "emoji",
+        ];
+
+        let face_re =
+            regex::Regex::new(r#"@font-face\s*\{[^}]*?font-family:\s*"([^"]+)""#).unwrap();
+        let mut faces: Vec<&str> = face_re
+            .captures_iter(APP_CSS)
+            .map(|c| c.get(1).unwrap().as_str())
+            .collect();
+        faces.sort_unstable();
+        faces.dedup();
+        assert!(
+            !faces.is_empty(),
+            "app.css must declare its self-hosted faces"
+        );
+
+        let without_faces = face_re.replace_all(APP_CSS, "");
+        let stack_re = regex::Regex::new(r"font-family:\s*([^;}]+)").unwrap();
+        let mut bad: Vec<String> = stack_re
+            .captures_iter(&without_faces)
+            .filter_map(|c| {
+                let lead = c[1]
+                    .split(',')
+                    .next()
+                    .unwrap()
+                    .trim()
+                    .trim_matches(['"', '\'']);
+                let exempt = lead.starts_with("var(") || NOT_A_FACE.contains(&lead);
+                (!exempt && !faces.contains(&lead)).then(|| lead.to_string())
+            })
+            .collect();
+        bad.sort_unstable();
+        bad.dedup();
+        assert!(
+            bad.is_empty(),
+            "app.css font stacks lead with families no @font-face declares, so \
+             they never load: {bad:?} (declared: {faces:?})"
+        );
+    }
+
+    // M3c: the four reader drawers (Contents, Bookmarks, Highlights, Saved
+    // words) were four copy-pasted rule sets. They are one `.drawer` component
+    // now, and every consumer (JS, e2e, CSS) addresses a panel by its id. A
+    // per-panel class block that re-declares position/transition would silently
+    // fork the slide again, so none may exist, and every panel's markup must
+    // carry the shared class.
+    #[test]
+    fn reader_drawers_share_one_rule_set() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const APP_JS: &str = include_str!("static/app.js");
+
+        let drawer = css_block(APP_CSS, ".drawer {").expect("app.css must define `.drawer`");
+        for decl in [
+            "position: fixed",
+            "translate:",
+            "transition:",
+            "visibility:",
+        ] {
+            assert!(drawer.contains(decl), "`.drawer` must declare `{decl}`");
+        }
+        let open =
+            css_block(APP_CSS, ".drawer.open {").expect("app.css must define `.drawer.open`");
+        assert!(
+            open.contains("transition:") && open.contains("visibility: visible"),
+            "`.drawer.open` carries the entrance timing (destination-state transition)"
+        );
+
+        for panel in ["toc-panel", "bookmark-panel", "hl-panel", "vocab-panel"] {
+            for header in [format!(".{panel} {{"), format!(".{panel}.open {{")] {
+                assert!(
+                    css_block(APP_CSS, &header).is_none(),
+                    "`{header}` is a per-panel copy of the shared `.drawer` rules; delete it"
+                );
+            }
+            assert!(
+                APP_JS.contains(&format!(r#"<div class="drawer" id="{panel}""#)),
+                "the {panel} markup must carry the shared `drawer` class"
+            );
+        }
+    }
+
+    // M3c: overlays animate `translate` / `scale` / `opacity`, never `transform`
+    // (several are centred with `transform: translateX(-50%)`, and animating
+    // `transform` would fight it). Scoped to the overlay-motion sections so the
+    // page-turn and drag code, which legitimately animate transform, is not caught.
+    #[test]
+    fn overlay_motion_never_animates_transform() {
+        const APP_CSS: &str = include_str!("static/app.css");
+
+        let motion_start = APP_CSS
+            .find("Overlay motion (M3c)")
+            .expect("app.css must have its overlay-motion section");
+        let motion_end = APP_CSS[motion_start..]
+            .find("Reduced Motion (Item 10)")
+            .map(|i| i + motion_start)
+            .expect("overlay-motion section must precede the reduced-motion block");
+        let drawer_start = APP_CSS
+            .find("Side drawers")
+            .expect("app.css must have its drawer section");
+        let drawer_end = APP_CSS[drawer_start..]
+            .find(".toc-head {")
+            .map(|i| i + drawer_start)
+            .expect("the drawer section must precede `.toc-head`");
+
+        for (name, section) in [
+            ("overlay motion", &APP_CSS[motion_start..motion_end]),
+            ("drawers", &APP_CSS[drawer_start..drawer_end]),
+        ] {
+            for line in section.lines().filter(|l| l.contains("transition")) {
+                assert!(
+                    !line.contains("transform"),
+                    "{name}: a transition must animate translate/scale, not transform: {line}"
+                );
+            }
+        }
+    }
+
+    // M3c: panels toggled with `hidden` exit through CSS alone. `display` has to
+    // be a discrete transition for the exit to play before it flips to none, and
+    // the closed state has to fade and shrink. The `[hidden] { display: none }`
+    // overrides at each panel's definition stay (an author `display: flex` beats
+    // the UA rule), so those must still be there too.
+    #[test]
+    fn hidden_toggled_overlays_exit_before_display_flips() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const PANELS: [&str; 4] = [
+            ".typo-panel",
+            ".filter-panel",
+            ".detail-menu",
+            ".profile-panel",
+        ];
+
+        let open = css_block(
+            APP_CSS,
+            ".typo-panel, .filter-panel, .detail-menu, .profile-panel {",
+        )
+        .expect("the hidden-toggled overlays must share one motion rule");
+        assert!(
+            open.contains("display 0.18s allow-discrete"),
+            "display must transition discretely so the exit plays before display:none"
+        );
+        let closed = css_block(
+            APP_CSS,
+            ".typo-panel[hidden], .filter-panel[hidden], .detail-menu[hidden], .profile-panel[hidden] {",
+        )
+        .expect("the closed state of every hidden-toggled overlay must be styled together");
+        for decl in [
+            "display: none",
+            "opacity: 0",
+            "scale: var(--overlay-scale)",
+            "pointer-events: none",
+        ] {
+            assert!(
+                closed.contains(decl),
+                "closed overlays must declare `{decl}`"
+            );
+        }
+        let starting = css_block(APP_CSS, "@starting-style {\n  .typo-panel")
+            .expect("the hidden-toggled overlays need an @starting-style entrance");
+        assert!(starting.contains("opacity: 0"));
+        for panel in PANELS {
+            let own = format!("{panel}[hidden] {{ display: none; }}");
+            let standalone = APP_CSS.contains(&own);
+            // .filter-panel never set an author display, so it had no override
+            // before; the grouped rule above now gives it one.
+            assert!(
+                standalone || panel == ".filter-panel",
+                "{panel} lost its `[hidden] {{ display: none }}` override"
+            );
+        }
+    }
+
+    // M3c: JS-created overlays must leave through dismissOverlay() (which plays
+    // the CSS exit), not a bare `.remove()` that pops them off instantly. Each
+    // close path is checked by name: its body must call dismissOverlay(.
+    #[test]
+    fn js_created_overlays_leave_through_dismiss_overlay() {
+        const APP_JS: &str = include_str!("static/app.js");
+        assert!(APP_JS.contains("function dismissOverlay("));
+        for name in [
+            "closeShortcutsOverlay",
+            "closeKidsDialog",
+            "closeHlPopover",
+            "closeHlEditPopover",
+            "closeDefinePopover",
+        ] {
+            let header = format!("function {name}(");
+            let start = APP_JS
+                .find(&header)
+                .unwrap_or_else(|| panic!("app.js must define {name}"));
+            // Two-space-indented top-level functions end at the next `\n  }\n`.
+            let end = APP_JS[start..]
+                .find("\n  }\n")
+                .map(|i| i + start)
+                .unwrap_or_else(|| panic!("{name} must have a closing brace"));
+            let body = &APP_JS[start..end];
+            assert!(
+                body.contains("dismissOverlay("),
+                "{name} must remove its overlay through dismissOverlay() so the exit \
+                 animation plays:\n{body}"
+            );
+        }
+    }
+
+    // M3c: dismissOverlay() strips the id from a leaving overlay and from
+    // everything inside it, so a replacement opened mid-exit is the only match
+    // for `$("#id")` lookups. A stylesheet that keys an overlay's look on one of
+    // those ids loses it the instant the exit starts: the node falls out of
+    // `position: fixed` into page flow, goes transparent and cannot transition.
+    // Overlays and their contents must be styled by class. The list is the set
+    // of ids app.js gives to elements dismissOverlay() removes; the second
+    // assertion keeps it honest against renames.
+    #[test]
+    fn dismissed_overlays_are_not_styled_by_id() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const APP_JS: &str = include_str!("static/app.js");
+        const DISMISSED_IDS: &[&str] = &[
+            // roots
+            "shortcuts-overlay",
+            "kids-overlay",
+            "hl-popover",
+            "hl-edit-popover",
+            "dict-popover",
+            // inside the shortcuts overlay
+            "shortcuts-close",
+            // inside the highlight / edit / Define popovers
+            "hl-create-note-btn",
+            "hl-clear-btn",
+            "hl-define-btn",
+            "hl-note-btn",
+            "hl-delete-btn",
+            "dict-save-btn",
+            // inside the Kids dialogs
+            "kids-dialog-title",
+            "kids-code",
+            "kids-error",
+            "kids-close",
+            "kids-leave-submit",
+            "kids-lock-leave",
+            "kids-lock-forget",
+            "kids-lock-retry",
+            "kids-forget-pin",
+            "kids-forget-submit",
+            "kids-code-save",
+            "kids-enter-btn",
+        ];
+
+        let comments = regex::Regex::new(r"(?s)/\*.*?\*/").unwrap();
+        let css = comments.replace_all(APP_CSS, "");
+        let mut styled: Vec<&str> = Vec::new();
+        for id in DISMISSED_IDS {
+            assert!(
+                APP_JS.contains(&format!("\"{id}\"")) || APP_JS.contains(&format!("id=\"{id}\"")),
+                "`{id}` is listed as a dismissed-overlay id but app.js never assigns it; \
+                 update the list"
+            );
+            let selector =
+                regex::Regex::new(&format!(r"#{}(?:[^\w-]|$)", regex::escape(id))).unwrap();
+            if selector.is_match(&css) {
+                styled.push(id);
+            }
+        }
+        assert!(
+            styled.is_empty(),
+            "app.css styles overlay elements by id, which dismissOverlay() strips during \
+             the exit; use a class instead: {styled:?}"
+        );
+    }
+
+    // M6a: one icon set. Chrome icons in the web UI are Feather SVGs from the
+    // single `ICON_PATH` map, not emoji or glyph characters (which render
+    // differently on every platform and cannot take `currentColor` strokes).
+    //
+    // The scan is deliberately NOT whole-file. It looks only at UI-text
+    // contexts (button contents, `textContent`/`innerHTML`/`innerText`
+    // assignments, badge/flag/caret/chevron/icon spans, and string literals that
+    // are nothing but a glyph) with comments blanked out first, so a `/* a -> b */`
+    // comment, a "1200x800" string or a prose `<dt>` cannot fail it. Inside a
+    // context it bans any pictograph, dingbat, arrow, geometric shape or
+    // technical symbol (and the single guillemets) however it is written: a
+    // literal, a named or numeric HTML entity, or a JS `\u` escape. The text-like
+    // symbols `×` and `−` count only when they ARE the whole visible text
+    // (a close button), so "A−" and "1200×800" pass. Not covered, by design:
+    // user content (collection emoji) and typographic labels, plus the
+    // GLYPH_KEEPS below.
+    #[derive(PartialEq)]
+    enum GlyphClass {
+        Icon,
+        Symbol,
+    }
+
+    fn glyph_class(cp: u32) -> Option<GlyphClass> {
+        if cp == 0xD7 || cp == 0x2212 {
+            return Some(GlyphClass::Symbol);
+        }
+        matches!(
+            cp,
+            0x1F000..=0x1FAFF // emoji and pictographs
+            | 0x2600..=0x27BF // misc symbols and dingbats
+            | 0x2190..=0x21FF // arrows
+            | 0x2200..=0x22FF // math operators (includes the vertical ellipsis)
+            | 0x2300..=0x23FF // technical
+            | 0x25A0..=0x25FF // geometric shapes
+            | 0x27F0..=0x27FF // supplemental arrows A
+            | 0x2900..=0x297F // supplemental arrows B (includes the download arrow)
+            | 0x2B00..=0x2BFF // more arrows and symbols
+            | 0x2039 | 0x203A // single guillemets
+        )
+        .then_some(GlyphClass::Icon)
+    }
+
+    fn named_entity_cp(name: &str) -> Option<u32> {
+        Some(match name {
+            "times" => 0xD7,
+            "minus" => 0x2212,
+            "larr" => 0x2190,
+            "uarr" => 0x2191,
+            "rarr" => 0x2192,
+            "darr" => 0x2193,
+            "harr" => 0x2194,
+            "lsaquo" => 0x2039,
+            "rsaquo" => 0x203A,
+            "check" => 0x2713,
+            "cross" => 0x2717,
+            "star" => 0x2606,
+            "starf" => 0x2605,
+            "hearts" => 0x2665,
+            "equiv" => 0x2261,
+            _ => return None,
+        })
+    }
+
+    /// The code point a token stands for: one plain char, an entity, or a JS
+    /// escape (`\u{1F5D1}`, `⚙`, or a surrogate pair).
+    fn token_cp(tok: &str) -> Option<u32> {
+        if let Some(body) = tok.strip_prefix("&#").and_then(|t| t.strip_suffix(';')) {
+            return match body.strip_prefix(['x', 'X']) {
+                Some(hex) => u32::from_str_radix(hex, 16).ok(),
+                None => body.parse().ok(),
+            };
+        }
+        if tok.len() > 1 && tok.starts_with('&') {
+            return named_entity_cp(&tok[1..tok.len() - 1]);
+        }
+        if let Some(rest) = tok.strip_prefix("\\u{") {
+            return u32::from_str_radix(rest.trim_end_matches('}'), 16).ok();
+        }
+        if let Some(rest) = tok.strip_prefix("\\u") {
+            let hi = u32::from_str_radix(&rest[..4], 16).ok()?;
+            if rest.len() == 10 {
+                let lo = u32::from_str_radix(&rest[6..10], 16).ok()?;
+                return Some(0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00));
+            }
+            return Some(hi);
+        }
+        tok.chars().next().map(|c| c as u32)
+    }
+
+    /// One token of UI text: an entity, a JS `\u` escape, or a single char.
+    fn token_regex() -> &'static regex::Regex {
+        static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+        RE.get_or_init(|| {
+            regex::Regex::new(
+                r"(?s)&#[xX][0-9a-fA-F]+;|&#\d+;|&[a-zA-Z][a-zA-Z0-9]*;|\\u\{[0-9a-fA-F]+\}|\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|\\u[0-9a-fA-F]{4}|.",
+            )
+            .unwrap()
+        })
+    }
+
+    /// `(offset, token, class)` for every glyph-class token in `text`.
+    fn glyph_tokens(text: &str) -> Vec<(usize, String, GlyphClass)> {
+        token_regex()
+            .find_iter(text)
+            .filter_map(|m| {
+                let class = glyph_class(token_cp(m.as_str())?)?;
+                Some((m.start(), m.as_str().to_string(), class))
+            })
+            .collect()
+    }
+
+    /// Replaces every comment with spaces (keeping newlines and byte offsets).
+    fn blank_comments(src: &str) -> String {
+        let blank = |caps: &regex::Captures| {
+            caps[0]
+                .chars()
+                .map(|c| {
+                    if c == '\n' {
+                        "\n".to_string()
+                    } else {
+                        " ".repeat(c.len_utf8())
+                    }
+                })
+                .collect::<String>()
+        };
+        let block = regex::Regex::new(r"(?s)/\*.*?\*/").unwrap();
+        let line = regex::Regex::new(r"(?m)(?:^|\s)//.*$").unwrap();
+        let once = block.replace_all(src, blank);
+        line.replace_all(&once, blank).into_owned()
+    }
+
+    /// `(start offset, text)` of every UI-text context in `src` (comments
+    /// already blanked).
+    fn ui_text_contexts(src: &str) -> Vec<(usize, &str)> {
+        let patterns = [
+            r"(?s)<button\b[^>]*>(.*?)</button>",
+            r"\.(?:textContent|innerHTML|innerText)\s*=\s*([^;\n]*)",
+            r#"(?s)<span\b[^>]*class="[^"]*(?:badge|flag|caret|chevron|icon)[^"]*"[^>]*>(.*?)</span>"#,
+        ];
+        let mut out: Vec<(usize, &str)> = Vec::new();
+        for pat in patterns {
+            let re = regex::Regex::new(pat).unwrap();
+            out.extend(re.captures_iter(src).map(|c| {
+                let g = c.get(1).unwrap();
+                (g.start(), g.as_str())
+            }));
+        }
+        // A short string literal that is nothing but glyphs: `|| "📁"`.
+        let literal = regex::Regex::new(r#"["'`]([^"'`\n]{1,12})["'`]"#).unwrap();
+        for c in literal.captures_iter(src) {
+            let g = c.get(1).unwrap();
+            let text = g.as_str();
+            let toks: Vec<&str> = token_regex()
+                .find_iter(text)
+                .map(|m| m.as_str())
+                .filter(|t| !t.trim().is_empty() && *t != "\u{FE0F}")
+                .collect();
+            let all_glyph = !toks.is_empty()
+                && toks
+                    .iter()
+                    .all(|t| token_cp(t).and_then(glyph_class).is_some());
+            if all_glyph {
+                out.push((g.start(), text));
+            }
+        }
+        out
+    }
+
+    // The deliberate survivors: (glyph as written, marker that must be on the
+    // same source line). The sort labels "A→Z" / "Z→A" and the ★/☆ rating are
+    // data or text, not chrome. A marker, not a whole markup line, so
+    // reformatting the line does not break the keep. (`A−`, `A+`, the Fit
+    // toggle and collection emoji need no entry: not in the scan's scope.)
+    const GLYPH_KEEPS: &[(&str, &str)] = &[
+        ("→", "A→Z"),
+        ("→", "Z→A"),
+        ("★", "stars +="),
+        ("☆", "stars +="),
+    ];
+
+    fn glyph_offenders(src: &str) -> Vec<String> {
+        let blanked = blank_comments(src);
+        let visible = regex::Regex::new(r"(?s)<[^>]*>|\$\{[^}]*\}").unwrap();
+        let mut out = Vec::new();
+        for (start, text) in ui_text_contexts(&blanked) {
+            let tokens = glyph_tokens(text);
+            // `×` and `−` are text-like: an icon only when they are all there is.
+            let bare = visible.replace_all(text, "");
+            let bare_toks: Vec<&str> = token_regex()
+                .find_iter(&bare)
+                .map(|m| m.as_str())
+                .filter(|t| !t.trim().is_empty())
+                .collect();
+            let symbols_are_icons = !bare_toks.is_empty()
+                && bare_toks
+                    .iter()
+                    .all(|t| token_cp(t).and_then(glyph_class) == Some(GlyphClass::Symbol));
+            for (off, tok, class) in tokens {
+                if class == GlyphClass::Symbol && !symbols_are_icons {
+                    continue;
+                }
+                let at = start + off;
+                let line_start = src[..at].rfind('\n').map_or(0, |i| i + 1);
+                let line_end = src[at..].find('\n').map_or(src.len(), |i| at + i);
+                let line = &src[line_start..line_end];
+                if GLYPH_KEEPS
+                    .iter()
+                    .any(|(g, marker)| *g == tok && line.contains(marker))
+                {
+                    continue;
+                }
+                let n = src[..at].matches('\n').count() + 1;
+                out.push(format!("line {n}: `{tok}` in `{}`", line.trim()));
+            }
+        }
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    /// `(attributes, content)` of every `<button ...>...</button>` in a source.
+    fn button_elements(src: &str) -> Vec<(String, String)> {
+        let re = regex::Regex::new(r"(?s)<button\b([^>]*)>(.*?)</button>").unwrap();
+        re.captures_iter(src)
+            .map(|c| (c[1].to_string(), c[2].to_string()))
+            .collect()
+    }
+
+    /// A button whose content is nothing but an svg / icon call.
+    fn is_icon_only(content: &str) -> bool {
+        let svg = regex::Regex::new(r"(?s)<svg\b.*?</svg>").unwrap();
+        let call = regex::Regex::new(r"\$\{\s*(?:icon|iconSvg|themeIconSvg)\([^}]*\}").unwrap();
+        let no_svg = svg.replace_all(content, "");
+        let rest = call.replace_all(&no_svg, "");
+        !content.trim().is_empty() && rest.trim().is_empty()
+    }
+
+    /// Variables given an icon with `X.innerHTML = icon(`: each must get its
+    /// `X.setAttribute("aria-label"` within a few lines (the same block), not
+    /// merely somewhere in the file under the same variable name.
+    fn unlabelled_icon_assignments(src: &str) -> (usize, Vec<String>) {
+        let assign = regex::Regex::new(r"(\w+)\.innerHTML = icon\(").unwrap();
+        let lines: Vec<&str> = src.lines().collect();
+        let mut total = 0;
+        let mut bad = Vec::new();
+        for c in assign.captures_iter(src) {
+            total += 1;
+            let at = c.get(0).unwrap().start();
+            let row = src[..at].matches('\n').count();
+            let window = lines[row.saturating_sub(8)..(row + 9).min(lines.len())].join("\n");
+            let var = &c[1];
+            if !window.contains(&format!("{var}.setAttribute(\"aria-label\"")) {
+                bad.push(format!(
+                    "line {}: `{var}` gets an icon but no nearby aria-label",
+                    row + 1
+                ));
+            }
+        }
+        (total, bad)
+    }
+
+    #[test]
+    fn glyph_scanner_flags_glyph_icons_in_ui_text() {
+        // Non-vacuity: every way an icon glyph can be written, in every UI-text
+        // context, must be seen.
+        let fixture = [
+            r#"x = `<button aria-label="Close">&times;</button>`;"#,
+            r#"b.textContent = "✎";"#,
+            r#"'<span class="offline-badge">⤓</span>'"#,
+            r#"<span class="collection-chevron">&rsaquo;</span>"#,
+            r#"b.innerHTML = "⚙️";"#,
+            r#"<button id="s">⚙️ Settings</button>"#,
+            r#"const shown = c.icon || "📁";"#,
+            r#"<button aria-label="x">&#9998;</button>"#,
+            r#"<button aria-label="x">&#x2699;</button>"#,
+            r#"d.textContent = "\u{1F5D1}";"#,
+            concat!("d.textContent = \"", "\\uD83D", "\\uDDD1", "\";"),
+            r#"<button aria-label="x">A→Q</button>"#,
+        ]
+        .join("\n");
+        let found = glyph_offenders(&fixture);
+        assert_eq!(found.len(), 12, "{found:#?}");
+    }
+
+    #[test]
+    fn glyph_scanner_is_scoped_to_ui_text_and_spares_keeps() {
+        // Comments, non-UI strings, prose and the deliberate keeps must pass.
+        let fixture = [
+            "/* a block comment: a → b ⚙ */",
+            "/*",
+            "   spanning → comment",
+            "*/",
+            "// a line comment → too",
+            "update(); // empty → clear",
+            r#"const dims = "1200×800";"#,
+            r#"<dt>&larr; / &rarr;</dt>"#,
+            r#"<p>Press → to continue ›</p>"#,
+            r#"<button id="typo-fontsize-dec">A&minus;</button>"#,
+            r#"<button id="typo-fontsize-inc">A+</button>"#,
+            r#"<button id="sort">${sortAsc ? "A→Z" : "Z→A"}</button>"#,
+            r#"for (;;) stars += i <= rounded ? "★" : "☆";"#,
+            r#"fetch("https://example.test/x");"#,
+        ]
+        .join("\n");
+        let found = glyph_offenders(&fixture);
+        assert!(found.is_empty(), "{found:#?}");
+        // A keep is a glyph plus a marker on its line, not a whole-line match:
+        // the same glyph without the marker is still flagged.
+        let found = glyph_offenders(r#"<button id="sort">${sortAsc ? "A→Q" : ""}</button>"#);
+        assert_eq!(found.len(), 1, "{found:#?}");
+    }
+
+    #[test]
+    fn icon_only_detection_sees_svg_and_icon_calls() {
+        assert!(is_icon_only("\n  ${icon(\"x\", 18)}\n"));
+        assert!(is_icon_only("<svg viewBox=\"0 0 24 24\"></svg>"));
+        assert!(is_icon_only("${iconSvg(20, ICON_PATH.stats)}"));
+        assert!(!is_icon_only("${icon(\"bookmark\", 14)} Want to read"));
+        assert!(!is_icon_only("Close"));
+        assert!(!is_icon_only("  "));
+    }
+
+    #[test]
+    fn aria_label_pairing_is_per_block_not_per_file() {
+        let filler = "    x();\n".repeat(30);
+        let fixture = format!(
+            "const delBtn = document.createElement(\"button\");\n\
+             delBtn.setAttribute(\"aria-label\", \"Delete\");\n\
+             delBtn.innerHTML = icon(\"trash-2\", 20);\n\
+             {filler}\
+             const delBtn = document.createElement(\"button\");\n\
+             delBtn.innerHTML = icon(\"trash-2\", 20);\n"
+        );
+        let (total, bad) = unlabelled_icon_assignments(&fixture);
+        assert_eq!(total, 2);
+        assert_eq!(bad.len(), 1, "{bad:?}");
+        assert!(
+            bad[0].contains("line 35"),
+            "the second, unlabelled block: {bad:?}"
+        );
+    }
+
+    #[test]
+    fn web_ui_chrome_uses_no_glyph_icons() {
+        const APP_JS: &str = include_str!("static/app.js");
+        const INDEX_HTML: &str = include_str!("static/index.html");
+        let mut offenders = glyph_offenders(APP_JS);
+        offenders.extend(glyph_offenders(INDEX_HTML));
+        // A "+" button (add bookmark, line-spacing stepper) is a glyph icon too.
+        let buttons = button_elements(APP_JS);
+        let markup = regex::Regex::new(r"(?s)<[^>]*>|\$\{[^}]*\}").unwrap();
+        for (attrs, content) in &buttons {
+            let text = markup.replace_all(content, "");
+            if text.trim_start().starts_with('+') {
+                offenders.push(format!(
+                    "`+` as button text: `{attrs}` / `{}`",
+                    content.trim()
+                ));
+            }
+        }
+        assert!(
+            offenders.is_empty(),
+            "chrome icons must be Feather SVGs from ICON_PATH (icon(...)), not glyph \
+             characters:\n{}",
+            offenders.join("\n")
+        );
+        // The scan is not vacuous: it actually found the app's buttons and
+        // UI-text contexts.
+        assert!(buttons.len() > 40, "found only {} buttons", buttons.len());
+        let contexts = ui_text_contexts(&blank_comments(APP_JS)).len();
+        assert!(contexts > 150, "found only {contexts} UI-text contexts");
+    }
+
+    #[test]
+    fn icon_only_buttons_carry_an_aria_label() {
+        const APP_JS: &str = include_str!("static/app.js");
+        let buttons = button_elements(APP_JS);
+        let icon_only: Vec<_> = buttons.iter().filter(|(_, c)| is_icon_only(c)).collect();
+        // Not vacuous: the migration leaves a known number of icon-only buttons
+        // (close, back, delete, rename, reader toolbar, FAB ...).
+        assert!(
+            icon_only.len() >= 18,
+            "found only {} icon-only buttons; is the scanner blind?",
+            icon_only.len()
+        );
+        let unlabelled: Vec<_> = icon_only
+            .iter()
+            .filter(|(attrs, _)| !attrs.contains("aria-label="))
+            .map(|(attrs, c)| format!("<button{attrs}>{}", c.trim()))
+            .collect();
+        assert!(
+            unlabelled.is_empty(),
+            "icon-only buttons need an aria-label: {unlabelled:?}"
+        );
+        // createElement buttons: the label must be set in the same block.
+        let (created, bad) = unlabelled_icon_assignments(APP_JS);
+        assert!(bad.is_empty(), "{bad:?}");
+        assert!(created >= 4, "found only {created} icon-button assignments");
+    }
+
+    // The harness has no collections, so e2e cannot render a collection row;
+    // this pins the two decisions in its source instead: the folder fallback is
+    // the app's Feather icon (not a 📁 emoji), and the user's own icon is
+    // escaped before it reaches innerHTML.
+    #[test]
+    fn collection_row_icon_is_a_folder_svg_or_the_escaped_user_icon() {
+        const APP_JS: &str = include_str!("static/app.js");
+        assert!(
+            APP_JS.contains(r#"const collectionIcon = c.icon ? esc(c.icon) : icon("folder", 20);"#),
+            "a collection without an icon shows icon(\"folder\"); one with an icon shows esc(c.icon)"
+        );
+        assert!(
+            APP_JS.contains(r#"<span class="collection-icon">${collectionIcon}</span>"#),
+            "the row renders collectionIcon, never the raw c.icon"
+        );
+        assert!(
+            !APP_JS.contains("${c.icon}"),
+            "the user's icon must not be interpolated into markup unescaped"
+        );
+    }
+
+    #[test]
+    fn every_icon_call_names_a_path_in_the_map() {
+        const APP_JS: &str = include_str!("static/app.js");
+        let start = APP_JS.find("const ICON_PATH = {").expect("ICON_PATH");
+        let end = start + APP_JS[start..].find("\n  };").unwrap();
+        let key = regex::Regex::new(r#"(?m)^    ["']?([\w-]+)["']?: "#).unwrap();
+        let keys: Vec<&str> = key
+            .captures_iter(&APP_JS[start..end])
+            .map(|c| c.get(1).unwrap().as_str())
+            .collect();
+        let call = regex::Regex::new(r#"\bicon\("([\w-]+)""#).unwrap();
+        let mut calls = 0;
+        for cap in call.captures_iter(APP_JS) {
+            calls += 1;
+            assert!(
+                keys.contains(&&cap[1]),
+                "icon(\"{}\") is not in ICON_PATH",
+                &cap[1]
+            );
+        }
+        assert!(calls >= 30, "found only {calls} icon(...) calls");
+    }
+
+    // M6c: the Collections screen's series row draws the library glyph from the
+    // map, in the muted colour a class gives it. A pasted copy of the path (it
+    // used to carry a literal `stroke="#888"`) would drift from `ICON_PATH`.
+    #[test]
+    fn series_row_icon_comes_from_the_map() {
+        const APP_JS: &str = include_str!("static/app.js");
+        const APP_CSS: &str = include_str!("static/app.css");
+        let library_path = "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z";
+        assert_eq!(
+            APP_JS.matches(library_path).count(),
+            1,
+            "the library glyph's path belongs in ICON_PATH only"
+        );
+        assert!(
+            APP_JS.contains(r#"<span class="collection-icon collection-icon-series">${icon("library", 18)}</span>"#),
+            "the series row draws icon(\"library\") inside .collection-icon-series"
+        );
+        assert!(
+            !APP_JS.contains(r##"stroke="#888""##),
+            "no inline svg may paint its own stroke colour"
+        );
+        assert!(
+            css_block(APP_CSS, ".collection-icon-series")
+                .is_some_and(|b| b.contains("color: var(--ink-muted)")),
+            ".collection-icon-series takes the theme's muted ink, so it follows dark mode"
+        );
+    }
+
+    // M3c: reduced motion keeps the fade but not the movement: popovers and
+    // dialogs stop scaling (the scale token goes to 1) and drawers stop sliding.
+    #[test]
+    fn reduced_motion_drops_overlay_movement() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        let start = APP_CSS
+            .rfind("@media (prefers-reduced-motion: reduce) {\n  *, *::before")
+            .expect("app.css must keep its global reduced-motion block");
+        let rm = css_block(&APP_CSS[start..], "@media (prefers-reduced-motion: reduce)").unwrap();
+        assert!(
+            rm.contains("--overlay-scale: 1"),
+            "popovers must stop scaling"
+        );
+        let drawer = rm
+            .lines()
+            .find(|l| l.trim_start().starts_with(".drawer {"))
+            .expect("reduced motion must restyle the drawer");
+        assert!(
+            drawer.contains("translate: none"),
+            "drawers must stop sliding"
+        );
+    }
+
+    // M5b: a route change runs inside a view transition, but the transition's
+    // update callback must not hand `route()`'s promise back. `route()` is async
+    // (it awaits the book/library fetch), and a callback that returns it keeps
+    // the page frozen on the OLD frame until the fetch settles: the opposite of
+    // a transition. So the callback has a block body and returns nothing.
+    #[test]
+    fn route_transition_never_returns_the_route_promise() {
+        const APP_JS: &str = include_str!("static/app.js");
+        let calls: Vec<_> = APP_JS
+            .match_indices("document.startViewTransition(")
+            .collect();
+        assert_eq!(
+            calls.len(),
+            1,
+            "route changes must go through exactly one document.startViewTransition call"
+        );
+        let after = &APP_JS[calls[0].0 + "document.startViewTransition(".len()..];
+        let callback = &after[..after.find("});").expect("the callback must end with `});`")];
+        assert!(
+            callback.trim_start().starts_with("() => {"),
+            "the update callback needs a block body, never `() => route()` or a bare `route`: {callback}"
+        );
+        assert!(
+            callback.contains("route();"),
+            "the update callback must run route(): {callback}"
+        );
+        assert!(
+            !callback.contains("await ")
+                && callback.matches("return").count() == callback.matches("return;").count(),
+            "the update callback must not await or return a value (a returned promise \
+             freezes rendering through the fetch): {callback}"
+        );
+        assert!(
+            !APP_JS.contains("return document.startViewTransition"),
+            "never hand the ViewTransition object back to the hashchange listener"
+        );
+    }
+
+    // M5b: the CSS clamp for reduced motion uses `*`, which does not match
+    // `::view-transition-*`, so the group movement is dropped explicitly, and the
+    // JS skips the transition (and the cover morph with it) outright.
+    #[test]
+    fn view_transitions_respect_reduced_motion() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const APP_JS: &str = include_str!("static/app.js");
+        let start = APP_CSS
+            .rfind("@media (prefers-reduced-motion: reduce) {\n  *, *::before")
+            .expect("app.css must keep its global reduced-motion block");
+        let rm = css_block(&APP_CSS[start..], "@media (prefers-reduced-motion: reduce)").unwrap();
+        let group = css_rules(rm)
+            .into_iter()
+            .find(|(sels, _)| sels.iter().any(|s| s == "::view-transition-group(*)"))
+            .expect("reduced motion must restyle ::view-transition-group(*)");
+        assert!(
+            group.1.contains("animation: none"),
+            "reduced motion must stop the groups from moving: {}",
+            group.1
+        );
+
+        let guard = APP_JS
+            .find("function canViewTransition")
+            .expect("app.js must gate transitions in canViewTransition");
+        let body = &APP_JS[guard..guard + APP_JS[guard..].find("\n  }\n").unwrap()];
+        assert!(
+            body.contains("typeof document.startViewTransition")
+                && body.contains("reducedMotionEnabled()"),
+            "canViewTransition must feature-check the API and skip under reduced motion: {body}"
+        );
+    }
+
+    // M5b: the morph name is put on one element just before a transition and
+    // taken off after it, from JS. The same book can sit on screen twice (shelf
+    // plus grid), and two elements with one name abort the whole transition, so
+    // a name in markup or in a stylesheet rule would be a latent abort.
+    #[test]
+    fn cover_morph_name_is_never_static() {
+        const APP_CSS: &str = include_str!("static/app.css");
+        const APP_JS: &str = include_str!("static/app.js");
+        assert!(
+            !APP_CSS.contains("view-transition-name"),
+            "app.css must not declare a view-transition-name; app.js sets it just in time"
+        );
+        assert!(
+            !APP_JS.contains("view-transition-name"),
+            "app.js must not write a view-transition-name into markup or a style string; \
+             it sets `style.viewTransitionName` on one element, and clears it afterwards"
+        );
+        assert!(
+            APP_JS.contains(r#".style.viewTransitionName = """#),
+            "app.js must clear the name again once the transition is over"
+        );
+        for pseudo in [
+            "::view-transition-group(book-cover)",
+            "::view-transition-old(root)",
+            "::view-transition-new(root)",
+        ] {
+            assert!(
+                APP_CSS.contains(pseudo),
+                "app.css must style {pseudo} (260ms groups, 120ms root fade)"
+            );
+        }
     }
 
     // Finding 11: PUBLIC_SHELL_ASSETS is the single source of truth shared by

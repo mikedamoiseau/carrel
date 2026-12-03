@@ -136,7 +136,7 @@ test.describe("Define (dictionary lookup)", () => {
 
     await saveBtn.click();
     await expect(saveBtn).toBeDisabled();
-    await expect(saveBtn).toHaveText("Saved ✓");
+    await expect(saveBtn).toHaveText("Saved");
     // The button stays disabled — re-clicking to save a duplicate isn't
     // possible from the UI. (DB-level assertion that only one row was
     // written isn't reachable from Playwright against this harness; that

@@ -35,6 +35,8 @@ describe("BookCard", () => {
     expect(html).toContain("asset://localhost//covers/test.jpg");
     expect(html).toContain('loading="lazy"');
     expect(html).toContain('decoding="async"');
+    // The image lives in the one cover element (the card has no box around it).
+    expect(html).toMatch(/data-cover="true"[^>]*>\s*<img/);
   });
 
   it("renders placeholder when no cover path", () => {
@@ -80,5 +82,7 @@ describe("BookCard", () => {
     expect(html).toContain("Props Test");
     expect(html).toContain("Author");
     expect(html).toContain("pdf");
+    // Series and stars moved off the text block into the cover's hover overlay.
+    expect(html).toMatch(/data-cover-details="true".*My Series #2/);
   });
 });

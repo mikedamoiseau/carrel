@@ -60,14 +60,21 @@ test.describe("Reader page-image cache recovery", () => {
     await expect(page).toHaveURL(new RegExp(`#/book/${READER_BOOK_ID}/1/read`), { timeout: 10_000 });
 
     const pageImg = page.locator("#page-img");
-    // Recovery: the image ends up loaded (from the cache-busted URL) and the
-    // error box is never shown.
+    // Recovery: the image ends up loaded from the cache-busted URL and the
+    // error box is never shown. Poll on both together: right after the turn
+    // #page-img still holds the fully loaded page 0, so polling naturalWidth
+    // alone can pass on that stale image before the recovery swap lands.
     await expect
-      .poll(async () => pageImg.evaluate((img) => (img as HTMLImageElement).naturalWidth), { timeout: 15_000 })
-      .toBeGreaterThan(0);
+      .poll(
+        async () =>
+          pageImg.evaluate((img) => {
+            const i = img as HTMLImageElement;
+            return i.src.includes("__reload=") && i.naturalWidth > 0;
+          }),
+        { timeout: 15_000 },
+      )
+      .toBe(true);
     await expect(page.locator("#page-error")).toBeHidden();
-    const src = await pageImg.evaluate((img) => (img as HTMLImageElement).src);
-    expect(src).toContain("__reload=");
 
     // The mechanism was actually exercised, not sidestepped: at least one bare
     // load failed and the cache-busted retry ran.

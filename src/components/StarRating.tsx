@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { Icon } from "./Icon";
 
 interface StarRatingProps {
   value: number;
@@ -68,7 +69,7 @@ export default function StarRating({ value, onChange, size = "md" }: StarRatingP
           aria-label="Clear rating"
           title="Clear rating"
         >
-          ✕
+          <Icon name="x" size={10} />
         </button>
       )}
     </div>

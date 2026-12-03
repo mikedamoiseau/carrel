@@ -1,8 +1,27 @@
-/* Reader typography faces (web reader typography controls). Content-addressed
-   woff2 served by web_ui.rs; filenames carry a sha256 prefix. Variable faces
-   are split latin / latin-ext by unicode-range (values copied verbatim from
+/* Web faces: the reader typography faces (web reader typography controls) and
+   the Playfair Display headings face (M4b). Content-addressed woff2 served by
+   web_ui.rs; filenames carry a sha256 prefix. Variable faces are split latin /
+   latin-ext by unicode-range (values copied verbatim from
    @fontsource-variable/<name>/wght{,-italic}.css). OpenDyslexic ships as three
-   static faces (regular / bold / italic), no unicode-range. */
+   static faces (regular / bold / italic), no unicode-range. Every face is
+   SIL OFL 1.1 (see THIRD_PARTY_LICENSES.md); Playfair is
+   @fontsource-variable/playfair-display 5.3.0, normal only (no italic is used). */
+@font-face {
+  font-family: "Playfair Display Variable";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("/fonts/playfair-display-latin-normal-e0c764a8e9e1.woff2") format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "Playfair Display Variable";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("/fonts/playfair-display-latinext-normal-42898ad49a6b.woff2") format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
 @font-face {
   font-family: "Lora Variable";
   font-style: normal;
@@ -131,6 +150,9 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
+  /* Native controls (select, range, scrollbars) follow the palette: the OS
+     scheme by default, the manual choice when data-theme pins one. */
+  color-scheme: light dark;
   --paper:        #faf8f3;
   --surface:      #ffffff;
   --ink:          #2c2218;
@@ -150,6 +172,32 @@
      (src/index.css --animate-slide-in-left/right). */
   --ease-page-turn: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-page-turn: 0.22s;
+  /* View transitions (M5b): a group (the flying cover) takes 260ms on the same
+     ease-out-quint; the page behind cross-fades on a shorter beat. */
+  --dur-view-group: 0.26s;
+  --dur-view-root: 0.12s;
+  /* Overlay exits (M3c): the ease-in counterpart of --ease-page-turn, about
+     0.7x as long as the entrance. --overlay-scale is the size a popover or
+     dialog grows from / shrinks to; reduced motion sets it to 1 so only the
+     fade remains. */
+  --ease-exit: cubic-bezier(0.55, 0, 1, 0.45);
+  --overlay-scale: 0.97;
+  /* Book cover as an object (M4b; mirrors the desktop's --shadow-cover* and
+     --radius-cover in src/index.css): a layered warm shadow at rest, a deeper
+     one faded in on hover, and a 1px inner highlight drawn over the image.
+     --cover-lift-y is how far the cover rises on hover (a negative y offset);
+     reduced motion zeroes it. */
+  --radius-cover: 5px;
+  --cover-lift-y: -4px;
+  --shadow-cover:
+    0 1px 2px rgba(44, 34, 24, 0.12),
+    0 3px 8px -2px rgba(44, 34, 24, 0.14),
+    0 8px 18px -8px rgba(44, 34, 24, 0.16);
+  --shadow-cover-lift:
+    0 2px 4px rgba(44, 34, 24, 0.1),
+    0 10px 20px -4px rgba(44, 34, 24, 0.2),
+    0 22px 36px -12px rgba(44, 34, 24, 0.24);
+  --shadow-cover-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -167,10 +215,21 @@
     --error:        #e08074;
     --shadow:       rgba(0, 0, 0, 0.5);
     --chip-hover:   rgba(255, 255, 255, 0.12);
+    /* Deeper and denser: shadows read weakly on a dark paper. */
+    --shadow-cover:
+      0 1px 2px rgba(8, 5, 3, 0.4),
+      0 3px 8px -2px rgba(8, 5, 3, 0.45),
+      0 8px 18px -8px rgba(8, 5, 3, 0.5);
+    --shadow-cover-lift:
+      0 2px 4px rgba(8, 5, 3, 0.35),
+      0 10px 20px -4px rgba(8, 5, 3, 0.55),
+      0 22px 36px -12px rgba(8, 5, 3, 0.6);
+    --shadow-cover-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
   }
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --paper:        #1a1614;
   --surface:      #231f1b;
   --ink:          #e8e2d9;
@@ -184,9 +243,19 @@
   --error:        #e08074;
   --shadow:       rgba(0, 0, 0, 0.5);
   --chip-hover:   rgba(255, 255, 255, 0.12);
+  --shadow-cover:
+    0 1px 2px rgba(8, 5, 3, 0.4),
+    0 3px 8px -2px rgba(8, 5, 3, 0.45),
+    0 8px 18px -8px rgba(8, 5, 3, 0.5);
+  --shadow-cover-lift:
+    0 2px 4px rgba(8, 5, 3, 0.35),
+    0 10px 20px -4px rgba(8, 5, 3, 0.55),
+    0 22px 36px -12px rgba(8, 5, 3, 0.6);
+  --shadow-cover-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
 :root[data-theme="light"] {
+  color-scheme: light;
   --paper:        #faf8f3;
   --surface:      #ffffff;
   --ink:          #2c2218;
@@ -209,7 +278,7 @@
 html { overscroll-behavior: none; }
 
 body {
-  font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "DM Sans Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--paper);
   color: var(--ink);
   min-height: 100vh; /* fallback for browsers without dvh */
@@ -224,7 +293,7 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
-h1, h2, h3 { font-family: "Playfair Display", Georgia, serif; }
+h1, h2, h3 { font-family: "Playfair Display Variable", Georgia, serif; }
 
 /* R1-3: Focus indicators for keyboard navigation */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -299,7 +368,7 @@ body:not(:has(.header))::before {
 .header h1.nav-book-title { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; font-size: 0.95rem; font-weight: 600; line-height: 1.3; }
 .header input[type="search"] { flex: 1; padding: 8px 12px; background: var(--surface); border: 1px solid var(--warm-border); border-radius: var(--radius); color: var(--ink); font-size: 0.95rem; }
 .header input[type="search"]::placeholder { color: var(--ink-muted); }
-.header .back-btn { background: none; border: none; color: var(--ink); font-size: 1.2rem; cursor: pointer; padding: 4px 8px; border-radius: var(--radius); }
+.header .back-btn { background: none; border: none; color: var(--ink); cursor: pointer; padding: 4px 8px; border-radius: var(--radius); }
 .header .back-btn:hover { background: var(--warm-subtle); }
 .header select { padding: 6px 10px; background: var(--surface); border: 1px solid var(--warm-border); border-radius: var(--radius); color: var(--ink); font-size: 0.85rem; cursor: pointer; }
 
@@ -321,43 +390,66 @@ body:not(:has(.header))::before {
 .filter-panel-empty { padding: 10px 8px; color: var(--ink-muted); font-size: 0.85rem; }
 .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 6px 5px 12px; background: var(--accent-light); color: var(--accent); border-radius: 20px; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
-.chip-remove { background: none; border: none; color: inherit; cursor: pointer; font-size: 1rem; line-height: 1; padding: 2px 5px; border-radius: 50%; }
+.chip-remove { background: none; border: none; color: inherit; cursor: pointer; padding: 2px 5px; border-radius: 50%; }
 .chip-remove:hover { background: var(--chip-hover); }
 
 /* ── Book Grid ─────────────────────────────────── */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--gap); padding: var(--gap); }
+/* 148px minimum, as the desktop grid; the narrow-viewport block below drops it to
+   120px so a 320px phone still gets two columns. */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 20px var(--gap); padding: var(--gap); }
 /* Item 14: invisible IntersectionObserver target appended after the grid —
    loadNextPage() fires once it scrolls near the viewport (see
    setupInfiniteScroll() in app.js). No visual footprint of its own. */
 .library-sentinel { height: 1px; }
-.card { background: var(--surface); border: 1px solid var(--warm-border); border-radius: 12px; overflow: hidden; cursor: pointer; transition: transform 0.2s ease, box-shadow 0.2s ease; }
-/* Item D: the lift is a hover affordance — gated to a hovering fine pointer in
-   the @media block near the end of this file so a finger tap never triggers it. */
-.card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; background: var(--warm-subtle); display: block; }
+/* M4b: the cover is the object, not a card box. The card itself draws nothing
+   (no background, border, radius or clipping) and is the only hit target. The
+   cover wrapper `.cover-lift` rises on hover with the `translate` property; the
+   `.cover-obj` inside carries the radius, the layered shadow and a 1px inner
+   highlight. The deeper hover shadow sits on `.cover-lift::after` and fades by
+   opacity, so no box-shadow is ever animated. Hover rules are in the @media
+   block near the end of this file (hover-capable pointers only, Item D). */
+.card { cursor: pointer; }
+.cover-lift { position: relative; isolation: isolate; transition: translate 0.2s ease; }
+.cover-lift::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: var(--radius-cover); box-shadow: var(--shadow-cover-lift); opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.cover-obj { position: relative; border-radius: var(--radius-cover); overflow: hidden; background: var(--warm-subtle); box-shadow: var(--shadow-cover); }
+.cover-obj::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--shadow-cover-edge); pointer-events: none; }
+.cover-obj img { width: 100%; aspect-ratio: 2/3; object-fit: cover; background: var(--warm-subtle); display: block; }
 /* Item 10: shared placeholder for a missing/failed cover — one markup/style
    used everywhere a cover <img> can fail (grid card, shelf card, detail
    cover; see bindCoverFallback() in app.js), replacing the broken-image icon
    over a gray box with a styled surface + serif title. */
 .cover-placeholder { width: 100%; aspect-ratio: 2/3; background: var(--surface); border: 1px solid var(--warm-border); display: flex; align-items: center; justify-content: center; padding: 12px; text-align: center; }
-.cover-placeholder span { font-family: "Playfair Display", Georgia, serif; font-size: 0.85rem; color: var(--ink-muted); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.card .info { padding: 10px; }
+.cover-placeholder span { font-family: "Playfair Display Variable", Georgia, serif; font-size: 0.85rem; color: var(--ink-muted); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+/* Inside a cover the placeholder is the cover itself: the cover's radius and
+   shadow frame it, so its own border would double the edge. */
+.cover-obj .cover-placeholder { border: 0; }
+.card .info { padding: 10px 0 0; }
 /* The whole title wraps rather than ellipsizing (here and in .shelf-title):
    magazine issues share a long prefix ("Tout Comprendre Junior - Hors-série
    N°…") and differ only at the end. */
 .card .title { font-size: 0.85rem; font-weight: 600; overflow-wrap: break-word; }
-.card .author { font-size: 0.75rem; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
-.card .format { font-size: 0.65rem; color: var(--accent); text-transform: uppercase; margin-top: 4px; font-weight: 600; letter-spacing: 0.03em; }
 
 /* ── Shelves (Item 5) ──────────────────────────── */
 .shelf-section { margin-bottom: 8px; }
-.shelf-heading { font-size: 0.7rem; font-weight: 600; color: var(--ink-muted); text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 10px; padding: 0 var(--gap); }
-.shelf-heading.all-books-heading { margin-top: var(--gap); }
-.shelf-row { display: flex; gap: 12px; overflow-x: auto; padding: 0 var(--gap) 10px; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
-.shelf-card { flex: 0 0 130px; scroll-snap-align: start; background: var(--surface); border: 1px solid var(--warm-border); border-radius: 10px; overflow: hidden; cursor: pointer; transition: transform 0.2s ease, box-shadow 0.2s ease; }
-/* Item D: lift gated to a hovering fine pointer (see the @media block below). */
-.shelf-card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; background: var(--warm-subtle); display: block; }
-.shelf-title { font-size: 0.78rem; font-weight: 600; padding: 8px 8px 4px; overflow-wrap: break-word; }
-.shelf-progress { height: 3px; background: var(--warm-subtle); margin: 0 8px 8px; border-radius: 2px; overflow: hidden; }
+/* M4b: Playfair, sentence case, the desktop's text-lg (it replaced an uppercase
+   tracked 0.7rem micro-label). The UA bolds h2, so the weight is reset. */
+.shelf-heading { font-family: "Playfair Display Variable", Georgia, serif; font-size: 1.125rem; font-weight: 400; color: var(--ink); margin: 0 0 2px; padding: 0 var(--gap); }
+.shelf-heading.all-books-heading { margin-top: var(--gap); margin-bottom: 10px; }
+/* The rail scrolls on x, which clips y too, so the padding is the room a
+   lifted cover and its shadow need (the heading's margin gives the same back).
+   `scroll-padding-inline` keeps scroll-snap from pulling the first card flush
+   to x=0, off the heading's gutter. The leading fade covers the gutter only, so
+   at rest the first cover is not dimmed. The trailing fade is 48px: with the
+   scrollbar hidden it is the cue that the rail scrolls, and the 48px end
+   padding clears it so the last cover is not dimmed either. */
+.shelf-row { display: flex; gap: 12px; overflow-x: auto; padding: 8px 48px 20px var(--gap); scroll-snap-type: x mandatory; scroll-padding-inline: var(--gap); -webkit-overflow-scrolling: touch; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--gap), #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--gap), #000 calc(100% - 48px), transparent); }
+.shelf-row::-webkit-scrollbar { display: none; }
+.shelf-card { flex: 0 0 130px; scroll-snap-align: start; cursor: pointer; }
+.shelf-title { font-size: 0.78rem; font-weight: 600; padding-top: 8px; overflow-wrap: break-word; }
+/* Author line under a grid card or a shelf card. */
+.card .author, .shelf-author { font-size: 0.75rem; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+/* One thin progress line under the text (grid and shelf cards alike). */
+.shelf-progress { height: 2px; background: var(--warm-subtle); margin: 6px 0 0; border-radius: 1px; overflow: hidden; }
 .shelf-progress-fill { height: 100%; background: var(--accent); }
 
 /* ── Book Detail ───────────────────────────────── */
@@ -365,7 +457,7 @@ body:not(:has(.header))::before {
 .detail { max-width: 700px; margin: 0 auto; padding: var(--gap); padding-bottom: calc(var(--gap) + env(safe-area-inset-bottom)); }
 .detail .meta { display: flex; gap: var(--gap); margin-bottom: var(--gap); }
 .detail .cover { width: 200px; border-radius: var(--radius); flex-shrink: 0; }
-.detail .cover img { width: 100%; border-radius: var(--radius); border: 1px solid var(--warm-border); background: var(--warm-subtle); }
+.detail .cover img { width: 100%; aspect-ratio: auto 2 / 3; border-radius: var(--radius); border: 1px solid var(--warm-border); background: var(--warm-subtle); }
 .detail .cover .cover-placeholder { border-radius: var(--radius); padding: 20px; }
 .detail .cover .cover-placeholder span { font-size: 1rem; }
 .detail .info { min-width: 0; }
@@ -389,19 +481,18 @@ body:not(:has(.header))::before {
 .detail-progress-label { font-size: 0.8rem; color: var(--ink-muted); margin-top: 6px; }
 .detail .actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
 /* Offline mode: save-progress counter + saved-state label in the detail
-   actions row, and the "available offline" chip on grid-card covers. The
-   card needs position:relative for the chip's absolute anchor — it already
-   clips via overflow:hidden. */
+   actions row, and the "available offline" chip on grid-card covers. The chip
+   sits inside `.cover-obj` (position:relative, overflow:hidden), so it lifts
+   and clips with the cover. */
 .offline-save-progress { font-size: 0.85rem; color: var(--ink-muted); align-self: center; }
 .offline-saved-label { font-size: 0.85rem; color: var(--ink-muted); align-self: center; }
 .offline-usage { font-size: 0.78rem; color: var(--ink-muted); align-self: center; flex-basis: 100%; }
 .offline-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; margin: 0 0 12px; background: var(--accent-light); color: var(--ink); border-radius: var(--radius); font-size: 0.9rem; }
-.card { position: relative; }
-.offline-badge { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 0.75rem; line-height: 22px; text-align: center; pointer-events: none; }
+.offline-badge { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 /* Read-only "want to read" indicator — top-left so it never collides with the
-   top-right offline badge. A surface-colored disc keeps the emoji legible on
+   top-right offline badge. A surface-colored disc keeps the icon legible on
    any cover. */
-.want-badge { position: absolute; top: 8px; left: 8px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); font-size: 0.8rem; line-height: 22px; text-align: center; pointer-events: none; box-shadow: 0 1px 3px var(--shadow); }
+.want-badge { position: absolute; top: 8px; left: 8px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); color: var(--accent); display: flex; align-items: center; justify-content: center; pointer-events: none; box-shadow: 0 1px 3px var(--shadow); }
 .want-to-read-btn[aria-pressed="true"] { background: var(--accent-hover); color: var(--on-accent); }
 /* Row-level controls only (direct children): the accent primary, the "More"
    button, and the want-to-read toggle. Menu items nested in .detail-menu are
@@ -414,6 +505,13 @@ body:not(:has(.header))::before {
 /* Primary reading button (icon + label). */
 .detail-primary { display: inline-flex; align-items: center; gap: 8px; }
 .mi { width: 18px; height: 18px; flex-shrink: 0; }
+/* M6a: chrome icons from the shared Feather map (icon() in app.js). Block, so a
+   button's glyph line-height no longer sets its height; the auto inline margin
+   centres it in a button wider than the icon (a block child otherwise sits at
+   the start edge, unlike the text glyph it replaced). `.icon-inline` sits
+   beside a text label instead. */
+.icon { display: block; flex-shrink: 0; margin-inline: auto; }
+.icon-inline { display: inline-block; vertical-align: -0.2em; margin-inline: 0; }
 /* "More" overflow button + its popover menu. Mirrors the .filter-dropdown /
    .filter-panel anchoring pattern: relative wrapper, absolutely-positioned
    menu, re-centered under .actions on narrow screens so it can't clip. */
@@ -486,7 +584,7 @@ body:not(:has(.header))::before {
 .reader-stage img.page-img-incoming[hidden] { display: none; }
 
 .reader-chapter .reader-stage { display: block; overflow-y: auto; padding: var(--gap); }
-.reader-chapter .content { max-width: 700px; margin: 0 auto; font-family: "Lora", Georgia, serif; line-height: 1.7; }
+.reader-chapter .content { max-width: 700px; margin: 0 auto; font-family: "Lora Variable", Georgia, serif; line-height: 1.7; }
 .reader-chapter .content img { max-width: 100%; height: auto; }
 
 /* Item 12: page-turn / chapter-turn commit animation — same element (or its
@@ -532,7 +630,9 @@ body:not(:has(.header))::before {
 .reader-toolbar #page-label { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink-muted); font-size: 0.85rem; }
 .reader-toolbar input[type="range"] { flex: 1; accent-color: var(--accent); }
 
-.chrome-toggle-fab { position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); width: 40px; height: 40px; border-radius: 50%; background: var(--surface); border: 1px solid var(--warm-border); color: var(--ink-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px var(--shadow); z-index: 20; font-size: 1.2rem; }
+/* z-index 42: above the bottom chrome (41), whose toolbar box reaches under the
+   button, so the button stays tappable with or without a drawer open. */
+.chrome-toggle-fab { position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); width: 40px; height: 40px; border-radius: 50%; background: var(--surface); border: 1px solid var(--warm-border); color: var(--ink-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px var(--shadow); z-index: 42; }
 .chrome-toggle-fab:hover { color: var(--accent); border-color: var(--accent); }
 
 /* Aa typography popover (web reader typography controls). Anchored above the
@@ -558,7 +658,7 @@ body:not(:has(.header))::before {
 /* The author display:flex above outranks the UA [hidden]{display:none};
    restore it explicitly (same precedent as .detail-menu[hidden]). */
 .typo-panel[hidden] { display: none; }
-.reader-chrome-bottom { position: relative; }
+.reader-chrome-bottom { position: relative; z-index: 41; } /* above .drawer-backdrop (39): the toolbar stays clickable with a drawer open */
 .typo-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .typo-row-col { flex-direction: column; align-items: stretch; gap: 8px; }
 .typo-row-label { font-size: 0.85rem; font-weight: 600; color: var(--ink-muted); }
@@ -603,25 +703,51 @@ body:not(:has(.header))::before {
   display: inline-flex; align-items: center;
   min-height: 44px; padding: 6px 12px; color: var(--ink); white-space: nowrap;
 }
-.toc-panel {
+/* ── Side drawers ─────────────────────────────── */
+/* Contents, Bookmarks, Highlights and Saved words are one component: every
+   panel is `class="drawer"` and is addressed by its id (#toc-panel, ...) from JS
+   and the e2e specs; no per-panel class exists. `.open` toggles the slide. The
+   transition sits on the DESTINATION state so each direction gets its own
+   curve: 280ms ease-out-quint in, 180ms ease-in out. `visibility` is transitioned too, so the closed drawer stays rendered
+   (and therefore visible) for the whole exit and is then taken out of the
+   tab order and hit-testing. `translate`, not `transform`. */
+.drawer {
   position: fixed; top: 0; left: 0; height: 100%;
   width: min(320px, 85vw);
   display: flex; flex-direction: column;
   background: var(--surface); border-right: 1px solid var(--warm-border);
   box-shadow: 2px 0 16px var(--shadow);
-  transform: translateX(-100%); visibility: hidden;
-  transition: transform 0.2s ease, visibility 0.2s;
+  translate: -100% 0; visibility: hidden;
+  transition: translate 0.18s var(--ease-exit), visibility 0.18s;
   z-index: 40;
 }
-.toc-panel.open { transform: translateX(0); visibility: visible; }
-@media (prefers-reduced-motion: reduce) { .toc-panel { transition: none; } }
+.drawer.open {
+  translate: 0 0; visibility: visible;
+  transition: translate 0.28s var(--ease-page-turn), visibility 0.28s;
+}
+/* Dim layer behind an open drawer; a tap on it closes the drawer (the reader's
+   root click handler does the closing). It lives in #reader-root, below the
+   bottom chrome (which is raised above it, see .reader-chrome-bottom), so the
+   toolbar stays usable. Inert unless a drawer is open: pointer-events is off
+   in the closed state, so it never swallows a click then, and while a drawer
+   is leaving, taps already pass through. */
+.drawer-backdrop {
+  position: fixed; inset: 0; z-index: 39;
+  background: rgba(0, 0, 0, 0.32);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity 0.18s var(--ease-exit), visibility 0.18s;
+}
+#reader-root:has(.drawer.open) .drawer-backdrop {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  transition-duration: 0.28s; transition-timing-function: var(--ease-page-turn);
+}
 .toc-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 12px 16px; font-weight: 600; border-bottom: 1px solid var(--warm-border);
 }
 .toc-close {
   min-width: 44px; min-height: 44px; background: none; border: none;
-  color: var(--ink); font-size: 1.4rem; line-height: 1; cursor: pointer;
+  color: var(--ink); cursor: pointer;
 }
 .toc-list { list-style: none; margin: 0; padding: 8px 0; overflow-y: auto; flex: 1; }
 .toc-entry {
@@ -633,27 +759,13 @@ body:not(:has(.header))::before {
 .toc-entry.current { font-weight: 700; color: var(--accent); }
 
 /* ── Bookmarks drawer ──────────────────────────── */
-/* id beats `.reader-toolbar button` so the emoji trigger sizes consistently. */
-.reader-toolbar #bookmark-btn { font-size: 1rem; line-height: 1; }
-.bookmark-panel {
-  position: fixed; top: 0; left: 0; height: 100%;
-  width: min(320px, 85vw);
-  display: flex; flex-direction: column;
-  background: var(--surface); border-right: 1px solid var(--warm-border);
-  box-shadow: 2px 0 16px var(--shadow);
-  transform: translateX(-100%); visibility: hidden;
-  transition: transform 0.2s ease, visibility 0.2s;
-  z-index: 40;
-}
-.bookmark-panel.open { transform: translateX(0); visibility: visible; }
-@media (prefers-reduced-motion: reduce) { .bookmark-panel { transition: none; } }
 .bookmark-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 12px 16px; font-weight: 600; border-bottom: 1px solid var(--warm-border);
 }
 .bookmark-close {
   min-width: 44px; min-height: 44px; background: none; border: none;
-  color: var(--ink); font-size: 1.4rem; line-height: 1; cursor: pointer;
+  color: var(--ink); cursor: pointer;
 }
 .bookmark-add {
   margin: 12px 16px; padding: 10px 12px;
@@ -672,12 +784,12 @@ body:not(:has(.header))::before {
 .bookmark-pct { color: var(--ink-muted); font-size: 0.85rem; }
 .bookmark-del {
   flex: none; min-width: 32px; min-height: 32px; background: none; border: none;
-  color: var(--ink-muted); font-size: 1.2rem; line-height: 1; cursor: pointer;
+  color: var(--ink-muted); cursor: pointer;
 }
 .bookmark-del:hover, .bookmark-del:focus-visible { color: var(--accent); }
 .bookmark-rename {
   flex: none; min-width: 32px; min-height: 32px; background: none; border: none;
-  color: var(--ink-muted); font-size: 1rem; line-height: 1; cursor: pointer;
+  color: var(--ink-muted); cursor: pointer;
 }
 .bookmark-rename:hover, .bookmark-rename:focus-visible { color: var(--accent); }
 .bookmark-name-input {
@@ -706,20 +818,32 @@ body:not(:has(.header))::before {
    real content swaps in since shapes match the real grid/detail geometry. */
 @keyframes skeleton-shimmer { 0%, 100% { opacity: 0.4; } 50% { opacity: 0.7; } }
 .skeleton-cover, .skeleton-line { background: var(--warm-subtle); animation: skeleton-shimmer 1.5s ease-in-out infinite; }
-.skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--gap); padding: var(--gap); }
-.skeleton-card { background: var(--surface); border: 1px solid var(--warm-border); border-radius: 12px; overflow: hidden; }
-.skeleton-cover { aspect-ratio: 2/3; }
+.skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 20px var(--gap); padding: var(--gap); }
+/* Shaped like the real card (M4b): a bare cover, then two lines on the paper. */
+.skeleton-cover { aspect-ratio: 2/3; border-radius: var(--radius-cover); }
 .skeleton-line { height: 10px; border-radius: 4px; margin: 10px 10px 0; }
 .skeleton-line.short { width: 60%; margin-bottom: 10px; }
-.reader-skeleton { display: flex; align-items: center; justify-content: center; height: 100vh; height: 100dvh; padding: var(--gap); }
+/* The card skeleton's lines sit flush left under the bare cover, like the real
+   card's text; the detail skeleton (not a card) keeps the inset above. */
+.skeleton-card .skeleton-line { margin: 10px 0 0; }
+.skeleton-card .skeleton-line.short { margin-bottom: 10px; }
+/* The header stays (M5b), so the stage is what is left of the viewport. */
+.reader-skeleton { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+.reader-skeleton-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: var(--gap); }
 .reader-skeleton .skeleton-cover { width: 60%; max-width: 420px; aspect-ratio: 3/4; border-radius: 8px; }
 
 /* ── Toast (Item 10) ────────────────────────────── */
 /* Item B: base clears the home indicator (reader/login, where no tab bar lifts
    the toast); on tab-bar views the media-query rule lifts it above the bar. */
 .toast-container { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 200; display: flex; flex-direction: column; gap: 8px; max-width: calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
-.toast { background: var(--ink); color: var(--paper); padding: 10px 14px; border-radius: var(--radius); display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 24px var(--shadow); font-size: 0.85rem; }
-.toast-close { background: none; border: none; color: inherit; cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 2px; }
+.toast { background: var(--ink); color: var(--paper); padding: 10px 14px; border-radius: var(--radius); display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 24px var(--shadow); font-size: 0.85rem; transition: opacity 0.2s ease-out, translate 0.26s var(--ease-page-turn); }
+.toast-close { background: none; border: none; color: inherit; cursor: pointer; padding: 0 2px; }
+/* Toast enter/exit: rises in on the page-turn ease-out curve, sinks out faster
+   with an ease-in (exits should not linger). `translate` rather than
+   `transform`, so it can never fight a transform-based position. Browsers
+   without @starting-style simply show the toast without the entrance. */
+@starting-style { .toast { opacity: 0; translate: 0 8px; } }
+.toast.leaving { opacity: 0; translate: 0 8px; transition-duration: 0.16s; transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
 
 /* ── Stats ────────────────────────────────────── */
 .stats { max-width: 500px; margin: 0 auto; padding: var(--gap); }
@@ -747,6 +871,7 @@ body:not(:has(.header))::before {
 .collection-row { background: var(--surface); border-radius: var(--radius); padding: 14px 16px; display: flex; align-items: center; gap: 12px; cursor: pointer; border: 1px solid var(--warm-border); transition: border-color 0.15s; }
 .collection-row:hover { border-color: var(--accent); }
 .collection-icon { font-size: 1.2rem; flex-shrink: 0; }
+.collection-icon-series { display: flex; align-items: center; color: var(--ink-muted); }
 .collection-info { flex: 1; min-width: 0; }
 .collection-name { font-size: 0.9rem; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .collection-type { font-size: 0.7rem; color: var(--ink-muted); margin-top: 2px; }
@@ -887,7 +1012,27 @@ body:not(:has(.header))::before {
    finger tap never triggers it. Cards carry no .active variant, so relocating
    these two rules here changes nothing about the desktop cascade. */
 @media (hover: hover) and (pointer: fine) {
-  .card:hover, .shelf-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px -4px var(--shadow); }
+  .card:hover .cover-lift, .shelf-card:hover .cover-lift { translate: 0 var(--cover-lift-y); }
+  .card:hover .cover-lift::after, .shelf-card:hover .cover-lift::after { opacity: 1; }
+}
+/* Keyboard focus gets the same lift (a focus ring alone read as nothing on a
+   card with no box). :focus-visible never latches on a tap, so it needs no gate. */
+.card:focus-visible .cover-lift, .shelf-card:focus-visible .cover-lift { translate: 0 var(--cover-lift-y); }
+.card:focus-visible .cover-lift::after, .shelf-card:focus-visible .cover-lift::after { opacity: 1; }
+
+/* Touch press feedback: the counterpart of the lift above for devices that
+   can't hover. The pressed object sinks slightly, replacing iOS's grey tap
+   box (suppressed only on these elements; everything else keeps the native
+   highlight as its feedback). `scale` composes with any transform, so it
+   never disturbs translate-based layout. Hover-capable pointers don't get it,
+   so a desktop click doesn't wobble. */
+.card, .shelf-card, .collection-row, .btn-primary, .btn-secondary, .back-btn { -webkit-tap-highlight-color: transparent; }
+@media (hover: none) {
+  .card, .shelf-card { transition: scale 0.12s ease-out; }
+  .collection-row { transition: border-color 0.15s, scale 0.12s ease-out; }
+  .btn-primary, .btn-secondary, .back-btn { transition: scale 0.12s ease-out; }
+  .card:active, .shelf-card:active, .collection-row:active { scale: 0.97; }
+  .btn-primary:active, .btn-secondary:active, .back-btn:active { scale: 0.96; }
 }
 
 /* ── 44px minimum tap targets (Item E) ──────────── */
@@ -925,7 +1070,7 @@ body:not(:has(.header))::before {
 @media (max-width: 600px) {
   .detail .meta { flex-direction: column; align-items: center; text-align: center; }
   .detail .cover { width: 150px; }
-  .grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+  .grid, .skeleton-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
   .stats { padding: 12px; }
   .stat-cards { gap: 8px; }
   .stat-value { font-size: 1.1rem; }
@@ -967,13 +1112,97 @@ body:not(:has(.header))::before {
   .detail-menu { left: 50%; right: auto; transform: translateX(-50%); width: min(300px, calc(100vw - 24px)); max-width: none; }
 }
 
+/* ── Overlay motion (M3c) ───────────────────────── */
+/* Popovers, menus and dialogs fade and scale in from the edge they hang from
+   and out again a little faster (ease-in, ~0.7x). Only `opacity` and the
+   individual `scale` / `translate` properties animate, never `transform`:
+   several of these are centred with `transform: translateX(-50%)`, which an
+   animated `transform` would fight. Browsers without @starting-style or
+   `allow-discrete` just skip the animation. Reduced motion zeroes
+   --overlay-scale (below), which leaves the fade.
+
+   Toggled with `hidden`: the closed state (`[hidden]`) carries the exit timing
+   and `display: none`, and `display ... allow-discrete` holds it back until the
+   exit has played. The `.x[hidden] { display: none }` rules stay where each
+   panel is defined (an author `display:flex` beats the UA rule); this adds the
+   closed-state opacity/scale next to them. pointer-events is off while
+   leaving, so a closing menu can't be clicked. */
+.typo-panel, .filter-panel, .detail-menu, .profile-panel {
+  opacity: 1; scale: 1;
+  transition: opacity 0.18s var(--ease-page-turn), scale 0.18s var(--ease-page-turn), display 0.18s allow-discrete;
+}
+.typo-panel[hidden], .filter-panel[hidden], .detail-menu[hidden], .profile-panel[hidden] {
+  display: none; opacity: 0; scale: var(--overlay-scale); pointer-events: none;
+  transition-duration: 0.13s; transition-timing-function: var(--ease-exit);
+}
+@starting-style {
+  .typo-panel, .filter-panel, .detail-menu, .profile-panel { opacity: 0; scale: var(--overlay-scale); }
+}
+/* Grow from the corner the panel hangs from. */
+.typo-panel { transform-origin: bottom right; }
+.filter-panel { transform-origin: top left; }
+.detail-menu, .profile-panel { transform-origin: top right; }
+@media (max-width: 600px) {
+  .filter-panel, .detail-menu { transform-origin: top center; }
+}
+
+/* Created and removed by JS: fixed popovers (selection / edit / Define) and the
+   two centred overlays. app.js's dismissOverlay() adds `.leaving` and removes
+   the node once the exit has played. It also strips every id from the leaving
+   node, so these are styled by CLASS only (a guard test enforces it): an id
+   selector would stop matching the moment the exit began. */
+.popover {
+  transform-origin: top center;
+  transition: opacity 0.18s var(--ease-page-turn), scale 0.18s var(--ease-page-turn);
+}
+.shortcuts-overlay, .kids-overlay { transition: opacity 0.22s var(--ease-page-turn); }
+.shortcuts-panel, .kids-dialog { transition: scale 0.22s var(--ease-page-turn); }
+@starting-style {
+  .popover { opacity: 0; scale: var(--overlay-scale); }
+  .shortcuts-overlay, .kids-overlay { opacity: 0; }
+  .shortcuts-panel, .kids-dialog { scale: var(--overlay-scale); }
+}
+.popover.leaving {
+  opacity: 0; scale: var(--overlay-scale); pointer-events: none;
+  transition-duration: 0.15s; transition-timing-function: var(--ease-exit);
+}
+.shortcuts-overlay.leaving, .kids-overlay.leaving {
+  opacity: 0; pointer-events: none;
+  transition-duration: 0.15s; transition-timing-function: var(--ease-exit);
+}
+.shortcuts-overlay.leaving .shortcuts-panel, .kids-overlay.leaving .kids-dialog {
+  scale: var(--overlay-scale);
+  transition-duration: 0.15s; transition-timing-function: var(--ease-exit);
+}
+
 /* ── Reduced Motion (Item 10) ───────────────────── */
-/* Mirrors the desktop app's block in src/index.css — disables the skeleton
-   shimmer and every hover/transition animation in this file. */
+/* Mirrors the desktop app's block in src/index.css — stops the skeleton shimmer
+   and cuts every hover/transition animation in this file to ~0ms. The overlays
+   (M3c) are the exception by design: they keep a short opacity fade, minus the
+   movement (see the overlay block below). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+  /* Overlays (M3c): keep the opacity fade, drop the movement. Popovers and
+     dialogs stop scaling; drawers stop sliding and fade instead. The fade is
+     the one transition exempted from the 0.01ms rule above (between two
+     !important declarations the more specific selector wins); `visibility` /
+     `display` follow it, so nothing is left stuck shown or stuck hidden. */
+  :root { --overlay-scale: 1; }
+  /* Book covers (M4b): the hover lift is movement, so it is zeroed here and the
+     cover stays put. Unlike the overlays, the deeper hover shadow is NOT exempted
+     from the 0.01ms rule: `.cover-lift::after` is caught by `*::after`, so the
+     shadow appears at once rather than fading. */
+  :root { --cover-lift-y: 0px; }
+  .drawer { translate: none; opacity: 0; }
+  .drawer.open { opacity: 1; }
+  .drawer, .drawer.open { transition-property: opacity, visibility; }
+  .drawer, .drawer-backdrop,
+  .typo-panel, .filter-panel, .detail-menu, .profile-panel,
+  .popover, .shortcuts-overlay, .kids-overlay {
+    transition-duration: 0.12s !important;
   }
   /* Finding 10: an animation-duration of 0.01ms with `infinite` still keeps
      restarting forever — just very fast flickering, not actually stopped.
@@ -991,35 +1220,42 @@ body:not(:has(.header))::before {
   .reader-chapter .content.slide-in-right {
     animation: none;
   }
+  /* View transitions (M5b): `*` above does not match ::view-transition-*, so
+     the groups' movement is dropped here. app.js also skips the transition
+     under reduced motion; this covers one already running when the preference
+     flips. The opacity-only root fade may stay. */
+  ::view-transition-group(*) { animation: none; }
 }
 
 /* ── Highlights (spec 2026-07-23) ─────────────────────────────────────────
    Highlight marks: reset UA yellow; tint comes from the inline style. */
 .hl-mark { background-color: transparent; color: inherit; }
 
-/* Selection-create + mark-tap edit popovers (fixed, edge-clamped by JS). */
-#hl-popover, #hl-edit-popover {
-  position: fixed; z-index: 60; display: flex; align-items: center; gap: 4px;
-  padding: 4px 6px; border-radius: 10px;
+/* Popover family (.popover): the selection-create, mark-tap edit and Define
+   result popovers — fixed, edge-clamped by JS. Motion lives in the overlay-motion
+   section above; styled by class because dismissOverlay() strips ids. */
+.popover {
+  position: fixed; z-index: 60;
+  border-radius: 10px;
   background: var(--surface); border: 1px solid var(--warm-border);
   box-shadow: 0 4px 16px var(--shadow);
 }
+/* The two icon-button rows (selection / edit). */
+.popover-toolbar { display: flex; align-items: center; gap: 4px; padding: 4px 6px; }
 .hl-swatch {
   min-width: 44px; min-height: 44px; padding: 9px; /* 24px dot, 44px hit area */
   border: 2px solid var(--warm-border); border-radius: 50%; cursor: pointer;
   background-clip: content-box; /* padding stays transparent — dot reads as a circle */
 }
-#hl-note-btn, #hl-delete-btn, #hl-clear-btn, #hl-create-note-btn, #hl-define-btn {
+.popover-btn {
   min-width: 44px; min-height: 44px; background: none; border: none;
-  color: var(--ink); font-size: 1.1rem; line-height: 1; cursor: pointer;
+  color: var(--ink); cursor: pointer;
 }
 
-/* Define result popover (M2) — same visual family as #hl-popover above. */
-#dict-popover {
-  position: fixed; z-index: 60; max-width: min(320px, 85vw);
-  padding: 10px 12px; border-radius: 10px;
-  background: var(--surface); border: 1px solid var(--warm-border);
-  box-shadow: 0 4px 16px var(--shadow);
+/* Define result popover (M2) — same visual family as the .popover above. */
+.dict-popover {
+  max-width: min(320px, 85vw);
+  padding: 10px 12px;
   color: var(--ink); font-size: 0.9rem;
 }
 .dict-word { font-weight: 600; margin-bottom: 4px; }
@@ -1035,27 +1271,14 @@ body:not(:has(.header))::before {
 }
 .dict-save-btn:disabled { opacity: 0.6; cursor: default; }
 
-/* Highlights drawer (cloned from the bookmark drawer). */
-.reader-toolbar #hl-btn { font-size: 1rem; line-height: 1; }
-.hl-panel {
-  position: fixed; top: 0; left: 0; height: 100%;
-  width: min(320px, 85vw);
-  display: flex; flex-direction: column;
-  background: var(--surface); border-right: 1px solid var(--warm-border);
-  box-shadow: 2px 0 16px var(--shadow);
-  transform: translateX(-100%); visibility: hidden;
-  transition: transform 0.2s ease, visibility 0.2s;
-  z-index: 40;
-}
-.hl-panel.open { transform: translateX(0); visibility: visible; }
-@media (prefers-reduced-motion: reduce) { .hl-panel { transition: none; } }
+/* Highlights drawer (shares the .drawer rule set above). */
 .hl-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 12px 16px; font-weight: 600; border-bottom: 1px solid var(--warm-border);
 }
 .hl-close {
   min-width: 44px; min-height: 44px; background: none; border: none;
-  color: var(--ink); font-size: 1.4rem; line-height: 1; cursor: pointer;
+  color: var(--ink); cursor: pointer;
 }
 .hl-list { list-style: none; margin: 0; padding: 8px 0; overflow-y: auto; flex: 1; }
 .hl-entry {
@@ -1078,12 +1301,12 @@ body:not(:has(.header))::before {
 .hl-entry-chapter { color: var(--ink-muted); font-size: 0.85rem; }
 .hl-entry-delete {
   flex: none; min-width: 32px; min-height: 32px; background: none; border: none;
-  color: var(--ink-muted); font-size: 1.2rem; line-height: 1; cursor: pointer;
+  color: var(--ink-muted); cursor: pointer;
 }
 .hl-entry-delete:hover, .hl-entry-delete:focus-visible { color: var(--accent); }
 .hl-entry-note-btn {
   flex: none; min-width: 32px; min-height: 32px; background: none; border: none;
-  color: var(--ink-muted); font-size: 1rem; line-height: 1; cursor: pointer;
+  color: var(--ink-muted); cursor: pointer;
 }
 .hl-entry-note-btn:hover, .hl-entry-note-btn:focus-visible { color: var(--accent); }
 .hl-empty { padding: 16px; color: var(--ink-muted); }
@@ -1101,20 +1324,7 @@ body:not(:has(.header))::before {
   border: none; border-radius: var(--radius); cursor: pointer; font-weight: 600;
 }
 
-/* Saved-words (vocabulary) drawer (M4, cloned from the highlights drawer). */
-.reader-toolbar #vocab-btn { font-size: 1rem; line-height: 1; }
-.vocab-panel {
-  position: fixed; top: 0; left: 0; height: 100%;
-  width: min(320px, 85vw);
-  display: flex; flex-direction: column;
-  background: var(--surface); border-right: 1px solid var(--warm-border);
-  box-shadow: 2px 0 16px var(--shadow);
-  transform: translateX(-100%); visibility: hidden;
-  transition: transform 0.2s ease, visibility 0.2s;
-  z-index: 40;
-}
-.vocab-panel.open { transform: translateX(0); visibility: visible; }
-@media (prefers-reduced-motion: reduce) { .vocab-panel { transition: none; } }
+/* Saved-words (vocabulary) drawer (M4, shares the .drawer rule set above). */
 .vocab-head {
   display: flex; align-items: center; gap: 8px;
   padding: 12px 16px; font-weight: 600; border-bottom: 1px solid var(--warm-border);
@@ -1125,7 +1335,7 @@ body:not(:has(.header))::before {
 .vocab-see-all:hover, .vocab-see-all:focus-visible { text-decoration: underline; }
 .vocab-close {
   min-width: 44px; min-height: 44px; background: none; border: none;
-  color: var(--ink); font-size: 1.4rem; line-height: 1; cursor: pointer;
+  color: var(--ink); cursor: pointer;
 }
 .vocab-list { list-style: none; margin: 0; padding: 8px 0; overflow-y: auto; flex: 1; }
 .vocab-entry {
@@ -1143,7 +1353,7 @@ body:not(:has(.header))::before {
 .vocab-entry-meta { color: var(--ink-muted); font-size: 0.85rem; }
 .vocab-entry-delete {
   flex: none; min-width: 32px; min-height: 32px; background: none; border: none;
-  color: var(--ink-muted); font-size: 1.2rem; line-height: 1; cursor: pointer;
+  color: var(--ink-muted); cursor: pointer;
 }
 .vocab-entry-delete:hover, .vocab-entry-delete:focus-visible { color: var(--accent); }
 .vocab-empty { padding: 16px; color: var(--ink-muted); }
@@ -1203,10 +1413,40 @@ body:not(:has(.header))::before {
 .vocab-review-answers button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Parent-side Kids marking */
-.kids-series-toggle { background: none; border: 1px solid var(--border); border-radius: 14px; padding: 3px 10px; font-size: 0.75rem; color: var(--accent); cursor: pointer; }
+.kids-series-toggle { background: none; border: 1px solid var(--warm-border); border-radius: 14px; padding: 3px 10px; font-size: 0.75rem; color: var(--accent); cursor: pointer; }
 .kids-series-toggle[aria-pressed="true"] { background: var(--accent-light); }
 .kids-mark { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .kids-mark-opts { display: inline-flex; gap: 4px; }
-.kids-mark-opt { background: none; border: 1px solid var(--border); border-radius: 14px; padding: 4px 10px; font-size: 0.8rem; color: var(--text); cursor: pointer; }
+.kids-mark-opt { background: none; border: 1px solid var(--warm-border); border-radius: 14px; padding: 4px 10px; font-size: 0.8rem; color: var(--ink); cursor: pointer; }
 .kids-mark-opt[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .kids-mark-status { font-size: 0.8rem; color: inherit; }
+
+/* ── View transitions (M5b) ─────────────────────────────────────────────── */
+/* Route changes between the library, a book's detail and the reader run inside
+   document.startViewTransition (app.js). The page cross-fades in the root group;
+   a tapped cover is named `book-cover` by app.js just for the transition and
+   flies from its card to the detail's cover. The name is never written here or
+   in markup: the same book can be on screen twice (shelf + grid), and two
+   elements with one name abort the whole transition. */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-view-root);
+}
+
+::view-transition-group(book-cover) {
+  animation-duration: var(--dur-view-group);
+  animation-timing-function: var(--ease-page-turn);
+}
+
+/* The two snapshots fill the flying box whatever their own shape. */
+::view-transition-old(book-cover),
+::view-transition-new(book-cover) {
+  animation-duration: var(--dur-view-group);
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The flying snapshot is the cover image alone, which sits square-cornered
+   inside the card's rounded, clipping frame: round it as the frame does. */
+html[data-cover-morph] .cover-obj img { border-radius: inherit; }

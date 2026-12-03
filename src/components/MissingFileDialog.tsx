@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useFocusTrap } from "../lib/useFocusTrap";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 
 interface MissingFileDialogProps {
   /** Dismiss the dialog without removing the book. */
@@ -14,29 +16,35 @@ interface MissingFileDialogProps {
  * (moved or deleted). Offers two recovery actions: dismiss (back to library)
  * or remove the orphaned entry from the library.
  *
- * Controlled: the caller mounts it only while the missing-file condition holds.
+ * Controlled: the caller mounts it only while the missing-file condition
+ * holds, or drives `open` so the exit can play.
  */
-export default function MissingFileDialog({
+function MissingFileContent({
   onCancel,
   onRemove,
-}: MissingFileDialogProps) {
+  state,
+  onAnimationEnd,
+}: MissingFileDialogProps & PresenceProps) {
   const { t } = useTranslation();
-  const dialogRef = useFocusTrap(onCancel);
+  const dialogRef = useFocusTrap(onCancel, state === "open");
 
   return (
     <>
       <div
-        className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[90]"
+        {...presenceAttrs(state)}
+        className={`fixed inset-0 z-[90] ${SCRIM_CLASS}`}
         aria-hidden="true"
         onClick={onCancel}
       />
-      <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 pointer-events-none">
+      <div {...presenceAttrs(state)} className="fixed inset-0 z-[90] flex items-center justify-center p-4 pointer-events-none">
         <div
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label={t("reader.missingFileTitle")}
-          className="bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5 pointer-events-auto"
+          data-state={state}
+          className={`bg-surface rounded-2xl shadow-2xl w-full max-w-md border border-warm-border p-6 space-y-5 pointer-events-auto ${MODAL_CLASS}`}
+          onAnimationEnd={onAnimationEnd}
           onClick={(e) => e.stopPropagation()}
         >
           <h3 className="font-serif text-base font-semibold text-ink">
@@ -66,3 +74,5 @@ export default function MissingFileDialog({
     </>
   );
 }
+
+export default withPresence<MissingFileDialogProps>(MissingFileContent);

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { friendlyError, isLockRequired } from "../lib/errors";
 import ConfirmDialog from "./ConfirmDialog";
 import ProfileUnlockDialog from "./ProfileUnlockDialog";
+import { OVERLAY_EXIT_MS, POPOVER_CLASS, popoverAttrs, usePresence } from "../hooks/usePresence";
 
 interface Profile {
   name: string;
@@ -29,6 +30,7 @@ export default function ProfileSwitcher({ onSwitch }: ProfileSwitcherProps) {
   const [switching, setSwitching] = useState<string | null>(null);
   const [lockPrompt, setLockPrompt] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const { mounted, state, onAnimationEnd } = usePresence(open, OVERLAY_EXIT_MS);
 
   const loadProfiles = useCallback(async () => {
     try {
@@ -142,12 +144,13 @@ export default function ProfileSwitcher({ onSwitch }: ProfileSwitcherProps) {
   };
 
   // Don't show switcher if only default profile
-  if (profiles.length <= 1 && !open) {
+  if (profiles.length <= 1 && !mounted) {
     return (
       <button
         onClick={() => { loadProfiles(); setOpen(true); }}
         className="text-xs text-ink-muted hover:text-ink transition-colors ml-2"
         title={t("profiles.manageProfiles")}
+        aria-label={t("profiles.manageProfiles")}
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
           <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="1.5" />
@@ -174,8 +177,12 @@ export default function ProfileSwitcher({ onSwitch }: ProfileSwitcherProps) {
         </svg>
       </button>
 
-      {open && (
-        <div className="absolute top-full left-0 mt-1 w-52 bg-surface border border-warm-border rounded-xl shadow-lg z-50 py-1 animate-fade-in">
+      {mounted && (
+        <div
+          {...popoverAttrs(state)}
+          onAnimationEnd={onAnimationEnd}
+          className={`absolute top-full left-0 mt-1 w-52 bg-surface border border-warm-border rounded-xl shadow-lg z-50 py-1 ${POPOVER_CLASS}`}
+        >
           {profiles.map((p) => (
             <div
               key={p.name}
@@ -286,26 +293,24 @@ export default function ProfileSwitcher({ onSwitch }: ProfileSwitcherProps) {
         </div>
       )}
 
-      {pendingDelete && (
-        <ConfirmDialog
-          title={t("profiles.deleteConfirmTitle", { name: pendingDelete })}
-          message={t("profiles.deleteConfirmMessage")}
-          confirmLabel={t("profiles.deleteConfirm")}
-          confirmDisabled={deleting}
-          onConfirm={() => handleDelete(pendingDelete)}
-          onCancel={() => { setPendingDelete(null); setError(null); }}
-        >
-          {error && <p className="text-xs text-red-500">{error}</p>}
-        </ConfirmDialog>
-      )}
+      <ConfirmDialog
+        open={pendingDelete != null}
+        title={t("profiles.deleteConfirmTitle", { name: pendingDelete })}
+        message={t("profiles.deleteConfirmMessage")}
+        confirmLabel={t("profiles.deleteConfirm")}
+        confirmDisabled={deleting}
+        onConfirm={() => { if (pendingDelete) handleDelete(pendingDelete); }}
+        onCancel={() => { setPendingDelete(null); setError(null); }}
+      >
+        {error && <p className="text-xs text-red-500">{error}</p>}
+      </ConfirmDialog>
 
-      {lockPrompt && (
-        <ProfileUnlockDialog
-          profile={lockPrompt}
-          onUnlocked={handleUnlocked}
-          onCancel={() => setLockPrompt(null)}
-        />
-      )}
+      <ProfileUnlockDialog
+        open={lockPrompt != null}
+        profile={lockPrompt ?? ""}
+        onUnlocked={handleUnlocked}
+        onCancel={() => setLockPrompt(null)}
+      />
     </div>
   );
 }

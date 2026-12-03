@@ -1,7 +1,17 @@
-import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { useTranslation } from "react-i18next";
+import {
+  DRAWER_LEFT_CLASS,
+  DRAWER_SCRIM_CLASS,
+  OVERLAY_EXIT_MS,
+  POPOVER_CLASS,
+  popoverAttrs,
+  presenceAttrs,
+  useOpenSession,
+  usePresence,
+} from "../hooks/usePresence";
 import {
   getDraggedBookId,
   endDrag,
@@ -10,6 +20,7 @@ import {
   suppressNextOutsideClickClose,
   consumeSuppressOutsideClick,
 } from "../lib/dragState";
+import { Icon } from "./Icon";
 
 // ---- Types ----
 
@@ -164,6 +175,7 @@ function CollectionRow({
   const [isHovered, setIsHovered] = useState(false);
   const [shareMenu, setShareMenu] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const shareMenuPresence = usePresence(shareMenu, OVERLAY_EXIT_MS);
   const dragging = useSyncExternalStore(subscribe, isDragging);
 
   const copyToClipboard = async (text: string) => {
@@ -250,10 +262,18 @@ function CollectionRow({
             <path d="M9 1h4a2 2 0 012 2v10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
-        {shareMenu && (
+        {shareMenuPresence.mounted && (
           <>
-            <div className="fixed inset-0 z-30" onClick={(e) => { e.stopPropagation(); setShareMenu(false); }} />
-            <div className="absolute right-0 top-6 z-40 bg-surface border border-warm-border rounded-lg shadow-lg py-1 w-40 animate-fade-in">
+            <div
+              {...presenceAttrs(shareMenuPresence.state)}
+              className="fixed inset-0 z-30"
+              onClick={(e) => { e.stopPropagation(); setShareMenu(false); }}
+            />
+            <div
+              {...popoverAttrs(shareMenuPresence.state)}
+              onAnimationEnd={shareMenuPresence.onAnimationEnd}
+              className={`absolute right-0 top-6 z-40 bg-surface border border-warm-border rounded-lg shadow-lg py-1 w-40 ${POPOVER_CLASS}`}
+            >
               <button
                 className="w-full text-left px-3 py-1.5 text-xs text-ink hover:bg-warm-subtle transition-colors"
                 onClick={async (e) => {
@@ -754,11 +774,20 @@ export default function CollectionsSidebar({
   const [collectionsCollapsed, setCollectionsCollapsed] = useState(false);
   const [seriesCollapsed, setSeriesCollapsed] = useState(false);
 
+  // The sidebar slides out before it unmounts.
+  const { mounted, state, onAnimationEnd } = usePresence(open, OVERLAY_EXIT_MS);
+  // Keyed on the open session so rows and forms start fresh on every open,
+  // including a reopen that interrupts the exit.
+  const session = useOpenSession(open);
+
   // The parent keeps this component mounted while the sidebar is closed
   // (it renders `open={false}` rather than unmounting), so suggestion state
-  // would otherwise persist and reappear on reopen. Clear it on close.
-  useEffect(() => {
-    if (!open) {
+  // would otherwise persist and reappear on reopen. Reset it on open, not on
+  // close: clearing on close would swap the content while the sidebar is
+  // still sliding out, and it also covers a reopen that interrupts the exit.
+  // A layout effect, so the stale state never paints.
+  useLayoutEffect(() => {
+    if (open) {
       setShowSuggestions(false);
       setSuggestions([]);
       // Also drop any open create/edit form, so closing mid-edit (via outside
@@ -848,7 +877,7 @@ export default function CollectionsSidebar({
     return () => document.removeEventListener("click", handleClick, true);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const handleCreate = async (data: CreateCollectionData) => {
     await onCreate(data);
@@ -865,11 +894,15 @@ export default function CollectionsSidebar({
     <>
       <div
         aria-hidden="true"
-        className="fixed inset-0 bg-ink/30 z-10 animate-fade-in pointer-events-none"
+        {...presenceAttrs(state)}
+        className={`fixed inset-0 z-10 pointer-events-none ${DRAWER_SCRIM_CLASS}`}
       />
       <aside
+        key={session}
         ref={panelRef}
-        className="fixed left-0 top-0 bottom-0 w-[480px] max-w-[85vw] bg-surface border-r border-warm-border z-20 flex flex-col shadow-[4px_0_24px_-4px_rgba(44,34,24,0.12)] animate-slide-in-left"
+        {...presenceAttrs(state)}
+        onAnimationEnd={onAnimationEnd}
+        className={`fixed left-0 top-0 bottom-0 w-[480px] max-w-[85vw] bg-surface border-r border-warm-border z-20 flex flex-col shadow-[4px_0_24px_-4px_rgba(44,34,24,0.12)] ${DRAWER_LEFT_CLASS}`}
       >
         {formMode?.mode === "create" ? (
           <CollectionForm
@@ -948,14 +981,7 @@ export default function CollectionsSidebar({
                 }`}
                 onClick={() => { onSelect(null); onSelectSeries(null); }}
               >
-                <svg width="15" height="15" viewBox="0 0 20 20" fill="none" className="shrink-0">
-                  <path
-                    d="M3 5h14M3 10h14M3 15h14"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                <Icon name="menu" size={15} className="shrink-0" />
                 <span>{t("collections.allBooks")}</span>
               </button>
 
@@ -1068,8 +1094,9 @@ export default function CollectionsSidebar({
                         <button
                           onClick={() => handleDismissSuggestion(s)}
                           className="text-[11px] py-1 px-2 rounded text-ink-muted/40 hover:text-ink-muted transition-colors"
+                          aria-label={t("collections.dismissSuggestion", "Dismiss suggestion")}
                         >
-                          ✕
+                          <Icon name="x" size={12} />
                         </button>
                       </div>
                     </div>
@@ -1089,9 +1116,7 @@ export default function CollectionsSidebar({
                 onClick={() => setFormMode({ mode: "create" })}
                 className="w-full flex items-center justify-center gap-1.5 py-2 text-xs font-medium text-ink-muted bg-warm-subtle hover:bg-warm-border rounded-lg transition-colors"
               >
-                <svg width="13" height="13" viewBox="0 0 20 20" fill="none">
-                  <path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
+                <Icon name="plus" size={13} />
                 {t("collections.newCollection")}
               </button>
               <button

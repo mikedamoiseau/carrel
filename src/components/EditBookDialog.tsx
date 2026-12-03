@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import { friendlyError } from "../lib/errors";
 import StarRating from "./StarRating";
 import { useToast } from "./Toast";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 
 interface Tag {
   id: string;
@@ -40,7 +42,7 @@ interface EditBookDialogProps {
   onSaved: () => void;
 }
 
-export default function EditBookDialog({
+function EditBookContent({
   bookId,
   initialTitle,
   initialAuthor,
@@ -56,7 +58,9 @@ export default function EditBookDialog({
   isImported,
   onClose,
   onSaved,
-}: EditBookDialogProps) {
+  state,
+  onAnimationEnd,
+}: EditBookDialogProps & PresenceProps) {
   const { t } = useTranslation();
   const { addToast } = useToast();
   const [title, setTitle] = useState(initialTitle);
@@ -234,10 +238,12 @@ export default function EditBookDialog({
 
   return (
     <>
-      <div className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-50 animate-fade-in" onClick={onClose} />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+      <div {...presenceAttrs(state)} className={`fixed inset-0 z-50 ${SCRIM_CLASS}`} onClick={onClose} />
+      <div {...presenceAttrs(state)} className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
         <div
-          className="bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-sm pointer-events-auto animate-fade-in"
+          data-state={state}
+          className={`bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-sm pointer-events-auto ${MODAL_CLASS}`}
+          onAnimationEnd={onAnimationEnd}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="px-5 py-4 border-b border-warm-border">
@@ -507,3 +513,5 @@ export default function EditBookDialog({
     </>
   );
 }
+
+export default withPresence<EditBookDialogProps>(EditBookContent);

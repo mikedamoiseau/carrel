@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { formatDuration } from "../lib/utils";
 import ReadingHeatmap from "./ReadingHeatmap";
 import ReadingGoals from "./ReadingGoals";
+import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
+import { withPresence, type PresenceProps } from "./withPresence";
 
 interface ReadingStatsData {
   totalReadingTimeSecs: number;
@@ -22,7 +24,7 @@ interface ReadingStatsProps {
   onClose: () => void;
 }
 
-export default function ReadingStats({ onClose }: ReadingStatsProps) {
+function ReadingStatsContent({ onClose, state, onAnimationEnd }: ReadingStatsProps & PresenceProps) {
   const { t } = useTranslation();
   const [stats, setStats] = useState<ReadingStatsData | null>(null);
 
@@ -47,9 +49,13 @@ export default function ReadingStats({ onClose }: ReadingStatsProps) {
 
   return (
     <>
-      <div className="fixed inset-0 bg-ink/40 backdrop-blur-sm z-50 animate-fade-in" onClick={onClose} />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
-        <div className="bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-lg pointer-events-auto animate-fade-in max-h-[80vh] overflow-y-auto">
+      <div {...presenceAttrs(state)} className={`fixed inset-0 z-50 ${SCRIM_CLASS}`} onClick={onClose} />
+      <div {...presenceAttrs(state)} className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+        <div
+          data-state={state}
+          className={`bg-surface rounded-2xl shadow-xl border border-warm-border w-full max-w-lg pointer-events-auto ${MODAL_CLASS} max-h-[80vh] overflow-y-auto`}
+          onAnimationEnd={onAnimationEnd}
+        >
           <div className="px-5 py-4 border-b border-warm-border flex items-center justify-between">
             <h2 className="font-serif text-base font-semibold text-ink">{t("stats.title")}</h2>
             <button
@@ -127,3 +133,5 @@ function StatCard({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+export default withPresence<ReadingStatsProps>(ReadingStatsContent);
