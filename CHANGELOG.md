@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [3.3.1] - 2026-12-04
+
 ### Fixed
 - **The library refreshes when a plugin changes it.** A plugin that adds or
   removes tags or imports a book now updates the library view when it
