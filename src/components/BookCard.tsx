@@ -224,88 +224,94 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
       {/* Action buttons — siblings of the card button, in a layer that is exactly
           the cover's box (top-left, full width, 2:3) and lifts with it, so each
           corner position is the one it had inside the cover. Empty parts of the
-          layer let the click through to the card. Mounted only while
-          hovered/focused to keep off-hover cards light. */}
-      {interactive && !confirming && (
-        <div
-          data-cover-overlay
-          className={`absolute top-0 left-0 w-full aspect-[2/3] pointer-events-none ${COVER_LIFT_TRANSLATE_CLASS}`}
-        >
-          <div className={`pointer-events-auto absolute top-2 left-2 flex flex-col gap-1 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150`}>
-            {onWantToReadChange && (
-              <span className="w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 hover:bg-accent [&>button]:text-paper">
-                <WantToReadToggle
-                  bookId={id}
-                  value={wantToRead}
-                  onChange={(next) => onWantToReadChange(id, next)}
-                  onError={onWantToReadError}
-                />
-              </span>
-            )}
-            {onEdit && (
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); onEdit(id); }}
-                aria-label={t("bookCard.editLabel", { title })}
-                className="w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none"
-              >
-                <Icon name="pencil" size={10} />
-              </button>
-            )}
-            {onScanForMetadata && (
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); if (!isScanning) onScanForMetadata(id); }}
-                className={`w-6 h-6 rounded-full bg-ink/60 hover:bg-accent text-white flex items-center justify-center transition-opacity duration-150 ${isScanning ? "opacity-100" : COVER_REVEAL_CLASS}`}
-                title={t("bookCard.scanForMetadata")}
-                aria-label={t("bookCard.scanForMetadata")}
-                disabled={isScanning}
-              >
-                {isScanning ? (
-                  <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <Icon name="sparkles" size={12} />
-                )}
-              </button>
-            )}
-            {onInfo && (
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); onInfo(id); }}
-                aria-label={t("bookCard.detailsLabel", { title })}
-                className="w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none"
-              >
-                <Icon name="info" size={10} />
-              </button>
-            )}
-          </div>
+          layer let the click through to the card. The layer itself is always
+          mounted (one empty div) so its lift transitions in step with the
+          cover's; a layer mounted while the hover already matches would have
+          no earlier style to ease from and sit 4px off for the 200ms. Only its
+          buttons mount on demand, while hovered/focused, to keep off-hover
+          cards light. */}
+      <div
+        data-cover-overlay
+        className={`absolute top-0 left-0 w-full aspect-[2/3] pointer-events-none ${COVER_LIFT_TRANSLATE_CLASS}`}
+      >
+        {interactive && !confirming && (
+          <>
+            <div className={`absolute top-2 left-2 flex flex-col gap-1 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150`}>
+              {onWantToReadChange && (
+                <span className="pointer-events-auto w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 hover:bg-accent [&>button]:text-paper">
+                  <WantToReadToggle
+                    bookId={id}
+                    value={wantToRead}
+                    onChange={(next) => onWantToReadChange(id, next)}
+                    onError={onWantToReadError}
+                  />
+                </span>
+              )}
+              {onEdit && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onEdit(id); }}
+                  aria-label={t("bookCard.editLabel", { title })}
+                  className="pointer-events-auto w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none"
+                >
+                  <Icon name="pencil" size={10} />
+                </button>
+              )}
+              {onScanForMetadata && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); if (!isScanning) onScanForMetadata(id); }}
+                  className={`pointer-events-auto w-6 h-6 rounded-full bg-ink/60 hover:bg-accent text-white flex items-center justify-center transition-opacity duration-150 ${isScanning ? "opacity-100" : COVER_REVEAL_CLASS}`}
+                  title={t("bookCard.scanForMetadata")}
+                  aria-label={t("bookCard.scanForMetadata")}
+                  disabled={isScanning}
+                >
+                  {isScanning ? (
+                    <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <Icon name="sparkles" size={12} />
+                  )}
+                </button>
+              )}
+              {onInfo && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onInfo(id); }}
+                  aria-label={t("bookCard.detailsLabel", { title })}
+                  className="pointer-events-auto w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none"
+                >
+                  <Icon name="info" size={10} />
+                </button>
+              )}
+            </div>
 
-          {/* Delete button — bottom-right, separate */}
-          {onDelete && (
-            <button
-              type="button"
-              onClick={handleDeleteClick}
-              aria-label={t("bookCard.removeLabel", { title })}
-              className={`pointer-events-auto absolute bottom-2 right-2 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-red-600 focus:opacity-100 focus:outline-none`}
-            >
-              <Icon name="x" size={10} />
-            </button>
-          )}
+            {/* Delete button — bottom-right, separate */}
+            {onDelete && (
+              <button
+                type="button"
+                onClick={handleDeleteClick}
+                aria-label={t("bookCard.removeLabel", { title })}
+                className={`pointer-events-auto absolute bottom-2 right-2 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-red-600 focus:opacity-100 focus:outline-none`}
+              >
+                <Icon name="x" size={10} />
+              </button>
+            )}
 
-          {/* Remove from collection button — bottom-left, only when in a manual collection */}
-          {onRemoveFromCollection && (
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); onRemoveFromCollection(); }}
-              aria-label={t("bookCard.removeFromCollection")}
-              title={t("bookCard.removeFromCollection")}
-              className={`pointer-events-auto absolute bottom-2 left-2 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none`}
-            >
-              <Icon name="minus-circle" size={11} />
-            </button>
-          )}
-        </div>
-      )}
+            {/* Remove from collection button — bottom-left, only when in a manual collection */}
+            {onRemoveFromCollection && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onRemoveFromCollection(); }}
+                aria-label={t("bookCard.removeFromCollection")}
+                title={t("bookCard.removeFromCollection")}
+                className={`pointer-events-auto absolute bottom-2 left-2 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none`}
+              >
+                <Icon name="minus-circle" size={11} />
+              </button>
+            )}
+          </>
+        )}
+      </div>
 
       {/* Delete confirmation — rendered as a centered portal modal */}
       {confirmAsked && createPortal(

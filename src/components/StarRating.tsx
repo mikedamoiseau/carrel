@@ -31,6 +31,33 @@ export default function StarRating({ value, onChange, size = "md" }: StarRatingP
     }
   }
 
+  const starSvg = (star: number) => (
+    <svg viewBox="0 0 20 20" fill={star <= display ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5"
+      className={star <= display ? "text-amber-400" : "text-ink-muted/30"}
+    >
+      <path d="M10 1.5l2.47 5.01 5.53.8-4 3.9.94 5.49L10 14.26 5.06 16.7 6 11.21l-4-3.9 5.53-.8L10 1.5z" />
+    </svg>
+  );
+
+  // Read-only (a card's hover details, which sit inside the card's own
+  // button): one image with the rating as its label, not five disabled
+  // buttons, which may not nest in a button and read as dead controls.
+  if (!interactive) {
+    return (
+      <div
+        className="inline-flex items-center gap-0.5"
+        role="img"
+        aria-label={`Rating: ${value || 0} out of 5 stars`}
+      >
+        {[1, 2, 3, 4, 5].map((star) => (
+          <span key={star} aria-hidden="true" className={`${starSize} cursor-default`}>
+            {starSvg(star)}
+          </span>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div
       className="inline-flex items-center gap-0.5"
@@ -54,11 +81,7 @@ export default function StarRating({ value, onChange, size = "md" }: StarRatingP
           aria-label={`${star} star${star > 1 ? "s" : ""}`}
           aria-pressed={interactive ? star <= value : undefined}
         >
-          <svg viewBox="0 0 20 20" fill={star <= display ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5"
-            className={star <= display ? "text-amber-400" : "text-ink-muted/30"}
-          >
-            <path d="M10 1.5l2.47 5.01 5.53.8-4 3.9.94 5.49L10 14.26 5.06 16.7 6 11.21l-4-3.9 5.53-.8L10 1.5z" />
-          </svg>
+          {starSvg(star)}
         </button>
       ))}
       {interactive && value > 0 && (

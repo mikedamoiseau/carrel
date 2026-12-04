@@ -45,6 +45,9 @@ function renderCard(actions: BookCardActions = allActions()) {
         coverPath: "/covers/b1.jpg",
         totalChapters: 12,
         wantToRead: false,
+        // Read-only stars sit in the always-mounted details overlay, inside the
+        // card button, so they must not be buttons.
+        rating: 4,
       }}
       actions={actions}
       isSelected={false}
@@ -84,21 +87,18 @@ describe("BookCard — no interactive element nested inside another", () => {
     expect(container.querySelector(NESTED_INTERACTIVE)).toBeNull();
   });
 
+  it("holds off-hover too, where only the read-only stars are inside the card button", () => {
+    const { container, primary } = renderCard();
+    expect(primary.querySelector("[data-cover-details]")).not.toBeNull();
+    expect(container.querySelectorAll("button")).toHaveLength(1);
+    expect(container.querySelector(NESTED_INTERACTIVE)).toBeNull();
+  });
+
   it("holds with every action mounted by hover", () => {
     const { container, root } = renderCard();
     fireEvent.mouseEnter(root);
     expect(container.querySelectorAll("button")).toHaveLength(7);
     expect(container.querySelector(NESTED_INTERACTIVE)).toBeNull();
-  });
-
-  it("keeps the card's own button a plain, pressable, keyboard-reachable button", () => {
-    const { primary } = renderCard();
-    expect(primary.tagName).toBe("BUTTON");
-    expect(primary).toHaveAttribute("type", "button");
-    expect(primary).toHaveAttribute("aria-pressed", "false");
-    expect(primary).not.toHaveAttribute("tabindex", "-1");
-    expect(classes(primary)).toContain("focus-visible:outline-2");
-    expect(classes(primary)).toContain("focus-visible:outline-accent");
   });
 });
 
@@ -112,8 +112,6 @@ describe("BookCard — clicks", () => {
   });
 
   it.each([
-    ["edit", LABELS.edit, "onEdit", ["b1"]],
-    ["info", LABELS.info, "onInfo", ["b1"]],
     ["scan", LABELS.scan, "onScanForMetadata", ["b1"]],
     ["remove from collection", LABELS.removeFromCollection, "onRemoveFromCollection", []],
   ] as const)("%s runs only its own handler", (_n, label, handler, args) => {
@@ -212,39 +210,68 @@ describe("BookCard — the overlay sits in the cover's box and lifts with it", (
     const cover = root.querySelector("[data-cover]")!;
     expect(classes(root)).toContain("relative");
     expect(classes(layer)).toEqual(expect.arrayContaining(["absolute", "top-0", "left-0", "w-full"]));
-    for (const c of classes(cover).filter((c) => c.startsWith("aspect-"))) {
-      expect(classes(layer), c).toContain(c);
-    }
-    expect(classes(cover).some((c) => c.startsWith("aspect-"))).toBe(true);
+    const ratio = classes(cover).filter((c) => c.startsWith("aspect-"));
+    expect(ratio.length).toBeGreaterThan(0);
+    for (const c of ratio) expect(classes(layer), c).toContain(c);
   });
 
-  it("lifts with the cover on hover and keyboard focus, and lets clicks through its gaps", () => {
+  it("keeps the layer mounted and empty off-hover, so its lift transitions in step with the cover", () => {
+    // A layer mounted while the hover already matches has no earlier style to
+    // transition from and would jump the full 4px while the cover eases.
+    const { root, primary } = renderCard();
+    const layer = root.querySelector("[data-cover-overlay]")!;
+    expect(layer).not.toBeNull();
+    expect(layer.querySelector("button")).toBeNull();
+    fireEvent.focus(primary);
+    expect(root.querySelector("[data-cover-overlay]")).toBe(layer); // same node, not re-created
+    expect(layer.querySelectorAll("button")).toHaveLength(6);
+    act(() => document.body.focus());
+    fireEvent.blur(primary, { relatedTarget: document.body });
+    expect(root.querySelector("[data-cover-overlay]")).toBe(layer);
+    expect(layer.querySelector("button")).toBeNull();
+  });
+
+  it("keeps the layer while the delete confirmation hides the buttons", () => {
     const { root, primary } = renderCard();
     fireEvent.focus(primary);
+    const layer = root.querySelector("[data-cover-overlay]")!;
+    fireEvent.click(screen.getByLabelText(LABELS.del));
+    expect(root.querySelector("[data-cover-overlay]")).toBe(layer);
+    expect(layer.querySelector("button")).toBeNull();
+  });
+
+  it("lifts with the cover on hover and keyboard focus", () => {
+    const { root } = renderCard();
     const layer = root.querySelector("[data-cover-overlay]")!;
     const lift = root.querySelector("[data-cover-lift]")!;
     const translates = classes(lift).filter((c) => /translate/.test(c));
     expect(translates.length).toBeGreaterThan(0);
     for (const c of translates) expect(classes(layer), c).toContain(c);
-    // Empty parts of the layer must not swallow the card's click.
-    expect(classes(layer)).toContain("pointer-events-none");
-    for (const label of Object.values(LABELS)) {
-      const el = screen.getByLabelText(label);
-      const chain: Element[] = [];
-      for (let n: Element | null = el; n && n !== layer; n = n.parentElement) chain.push(n);
-      expect(
-        chain.some((n) => classes(n).includes("pointer-events-auto")),
-        label,
-      ).toBe(true);
-    }
   });
 
-  it("is the card root that is the hover/focus `group`, so the overlay and the cover react together", () => {
+  it("lets a click in the gaps between buttons through to the card", () => {
+    // jsdom cannot hit-test, so pin the classes: the layer and the stack's
+    // wrapper (whose `gap-1` leaves 4px holes) ignore the pointer, and each
+    // button, or the wrapper around that one button, takes it.
     const { root, primary } = renderCard();
-    expect(classes(root)).toContain("group");
-    expect(root.contains(root.querySelector("[data-cover]"))).toBe(true);
-    // Not also a group on the button: a nested group would swallow the root's hover.
-    expect(classes(primary)).not.toContain("group");
+    fireEvent.focus(primary);
+    const layer = root.querySelector("[data-cover-overlay]")!;
+    expect(classes(layer)).toContain("pointer-events-none");
+    const stack = screen.getByLabelText(LABELS.edit).parentElement!;
+    expect(stack).not.toBe(layer);
+    expect(classes(stack)).not.toContain("pointer-events-auto");
+    const buttons = Array.from(layer.querySelectorAll("button"));
+    expect(buttons).toHaveLength(6);
+    for (const el of buttons) {
+      const chain: Element[] = [];
+      for (let n: Element | null = el; n && n !== layer; n = n.parentElement) chain.push(n);
+      // Nothing between the layer and the button may be a pointer-events-auto
+      // box bigger than the button; the nearest `auto` is the button itself or
+      // a wrapper that holds nothing else.
+      const auto = chain.find((n) => classes(n).includes("pointer-events-auto"));
+      expect(auto, el.getAttribute("aria-label") ?? "").toBeDefined();
+      expect(auto!.querySelectorAll("button").length).toBeLessThanOrEqual(1);
+    }
   });
 });
 

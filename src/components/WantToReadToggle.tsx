@@ -27,7 +27,8 @@ export default function WantToReadToggle({
   const { t } = useTranslation();
   const [pending, setPending] = useState(false);
   const toggle = async (e: React.MouseEvent) => {
-    // The toggle is nested inside clickable cards; keep the click local.
+    // Keep the click local: it sits next to clickable surfaces (a book card's
+    // overlay layer, the detail modal's action row) and must not reach them.
     e.stopPropagation();
     // In-handler guard (replaces the native `disabled` attribute) so a click
     // while a write is in flight can't fire a second overlapping IPC call.

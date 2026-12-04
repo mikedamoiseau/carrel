@@ -18,7 +18,7 @@ export const COVER_MORPH_NAME = "cover-morph";
 /** Set on `<html>` while a cover morph runs, so `index.css` can scope its rules. */
 export const COVER_MORPH_ATTR = "data-cover-morph";
 
-/** On a grid card's button: which book the card shows. Only `BookCard` sets it. */
+/** On a grid card's root element (it contains the cover): which book the card shows. Only `BookCard` sets it. */
 export const BOOK_CARD_ATTR = "data-book-card";
 
 /** On the element of a card (`CoverFrame`) that holds its cover image. */

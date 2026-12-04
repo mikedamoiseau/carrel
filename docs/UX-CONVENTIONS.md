@@ -462,19 +462,24 @@ beneath it.
   `transition-all`. The lift is
   `motion-safe:` only, so Reduce motion never leaves it mid-lift. Keyboard
   focus does the same as hover: it needs both `group-focus-visible:` (the
-  button itself) and `group-has-[:focus-visible]:` (a control inside it),
-  because `:has()` never matches the element itself. Don't type that trio by
+  group itself, when it is the focusable button or link) and
+  `group-has-[:focus-visible]:` (a control inside it), because `:has()` never
+  matches the element itself. `BookCard`'s group is a non-focusable root, so
+  only the `:has()` variant fires there. Don't type that trio by
   hand: `COVER_REVEAL_CLASS` (`opacity-0` until hover or focus) and, for
   something mounted on demand, `COVER_REVEAL_STARTING_CLASS` carry it. Anything
   shown on hover must also appear on keyboard focus.
 - **A card's action buttons are siblings of its button, never inside it.** A
   `<button>` may not contain another, and assistive tech cannot reach a nested
   one. `BookCard` is a `relative group` root (carrying `data-book-card`) holding
-  the card's button (cover + text) and, while hovered or focused, a
+  the card's button (cover + text) and an always-mounted
   `data-cover-overlay` layer: `absolute top-0 left-0 w-full aspect-[2/3]`, the
-  cover's own box, `pointer-events-none` with `pointer-events-auto` on the
-  buttons, and carrying `COVER_LIFT_TRANSLATE_CLASS` (from `CoverFrame`) so it
-  lifts with the cover. The root owns the hover/focus state; its `onBlur` keeps
+  cover's own box, `pointer-events-none` with `pointer-events-auto` on each
+  button (not on the stack's wrapper, whose gaps would swallow clicks), and
+  carrying `COVER_LIFT_TRANSLATE_CLASS` (from `CoverFrame`) so it lifts with the
+  cover. It stays mounted, empty, off-hover so its lift eases in step with the
+  cover's (a layer mounted while the hover matches would jump 4px at once); only
+  its buttons mount on hover or focus. The root owns the hover/focus state; its `onBlur` keeps
   the layer mounted while focus moves between the card's button and an action
   button. The delete confirmation is a sibling of the button too (it is
   portalled, but React events still bubble to the card's React parent, and

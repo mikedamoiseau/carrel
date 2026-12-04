@@ -105,7 +105,6 @@ describe("BookCard — hover lift", () => {
     // siblings (BookCard.nesting.test.tsx), so the button cannot be it.
     const { card } = renderCard();
     expect(classes(card.parentElement!)).toContain("group");
-    expect(card.parentElement!.contains(card.querySelector("[data-cover]"))).toBe(true);
   });
 
   it("lifts an inner wrapper with the translate property, never the button", () => {
@@ -138,7 +137,8 @@ describe("BookCard — hover lift", () => {
     expect(tokens).toContain("after:shadow-(--shadow-cover-lift)");
     expect(tokens).toContain("after:opacity-0");
     expect(tokens).toContain("group-hover:after:opacity-100");
-    // The button itself focused (:has(:focus-visible) misses it) and a child focused.
+    // The group itself focused (:has(:focus-visible) misses it; it is the button for a
+    // card with no action buttons) and a descendant focused.
     expect(tokens).toContain("group-focus-visible:after:opacity-100");
     expect(tokens).toContain("group-has-[:focus-visible]:after:opacity-100");
     expect(tokens).toContain("after:transition-opacity");
@@ -149,8 +149,8 @@ describe("BookCard — hover lift", () => {
       { progress: 40, status: "active", format: "pdf", isImported: false },
       { onDelete: vi.fn(), onEdit: vi.fn(), onInfo: vi.fn(), onScanForMetadata: vi.fn(), onWantToReadChange: vi.fn() },
     );
-    fireEvent.focus(card); // mounts the hover-only buttons
-    expect(allClassTokens(card)).not.toContain("transition-all");
+    fireEvent.focus(card); // mounts the hover-only buttons, siblings of the card's button
+    expect(allClassTokens(card.parentElement!)).not.toContain("transition-all");
   });
 
   it("does not scale the image on hover (the cover lifts instead)", () => {
@@ -179,11 +179,11 @@ describe("BookCard — text under the cover", () => {
     expect(overlay).not.toBeNull();
     expect(card.querySelector("[data-cover]")!.contains(overlay)).toBe(true);
     expect(overlay).toHaveTextContent("1969");
-    expect(overlay.querySelector('[role="group"]')).not.toBeNull(); // the stars
+    expect(overlay.querySelector('[role="img"]')).not.toBeNull(); // the stars (read-only: one image)
     // ...and they are gone from the text block under the cover.
     const info = card.querySelector("[data-card-info]")!;
     expect(info).not.toHaveTextContent("1969");
-    expect(info.querySelector('[role="group"]')).toBeNull();
+    expect(info.querySelector('[role="img"]')).toBeNull();
   });
 
   it("shows the overlay on hover and on keyboard focus, so focus reveals what hover does", () => {
@@ -223,7 +223,7 @@ describe("BookCard — text under the cover", () => {
       { onDelete: vi.fn(), onEdit: vi.fn(), onInfo: vi.fn(), onScanForMetadata: vi.fn(), onWantToReadChange: vi.fn(), onRemoveFromCollection: vi.fn() },
     );
     fireEvent.focus(card);
-    const tooSmall = allClassTokens(card).filter((c) => {
+    const tooSmall = allClassTokens(card.parentElement!).filter((c) => {
       const px = /^text-\[(\d+(?:\.\d+)?)px\]$/.exec(c);
       if (px) return Number(px[1]) < 12;
       const rem = /^text-\[(\d+(?:\.\d+)?)rem\]$/.exec(c);

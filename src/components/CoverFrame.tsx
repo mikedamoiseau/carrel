@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
 import { COVER_ATTR } from "../lib/viewTransition";
 
-/** Hidden until the card is hovered or has keyboard focus: the button itself
- * (`group-focus-visible`) or a control inside it (`:has(:focus-visible)`, which
- * never matches the element itself). Needs a `group` ancestor. */
+/** Hidden until the card is hovered or has keyboard focus: the group itself
+ * (`group-focus-visible`, true only when the group is the focusable button or
+ * link, as on a card with no action buttons) or a control inside it
+ * (`:has(:focus-visible)`, which never matches the element itself, and is the
+ * only variant that fires for `BookCard`, whose group is a non-focusable root).
+ * Needs a `group` ancestor. */
 export const COVER_REVEAL_CLASS =
   "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-has-[:focus-visible]:opacity-100";
 
@@ -30,8 +33,9 @@ interface CoverFrameProps {
  * A book cover as an object: no card box, the `--radius-cover` radius, a layered warm shadow
  * and a 1px inner highlight drawn over the image.
  *
- * It must sit inside an ancestor with the `group` class (the card's button or
- * link). On hover, or when that ancestor or anything inside it has keyboard
+ * It must sit inside an ancestor with the `group` class: the card's button or
+ * link, or, for `BookCard` (whose action buttons are siblings of its button),
+ * the card's root. On hover, or when that ancestor or anything inside it has keyboard
  * focus (`:has(:focus-visible)` alone misses the ancestor itself),
  * the outer wrapper lifts with the `translate` property (never `transform`,
  * and only under `motion-safe`) while a deeper shadow fades in on its `::after`
