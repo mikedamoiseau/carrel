@@ -645,14 +645,8 @@ mod tests {
         rt.dispatch(&carrel_core::events::CarrelEvent::AppStarted)
             .unwrap();
 
-        // Delivery to listeners is on the runtime's own thread; poll briefly.
-        for _ in 0..100 {
-            if *seen.lock().unwrap() > 0 {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        // tauri's `Listeners::emit_filter` calls Rust listeners synchronously
+        // on the emitting thread, so the count is final once dispatch returns.
         assert_eq!(*seen.lock().unwrap(), 1);
     }
 }

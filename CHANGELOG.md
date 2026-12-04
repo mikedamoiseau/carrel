@@ -7,9 +7,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - **The library refreshes when a plugin changes it.** A plugin that adds or
-  removes tags or imports a book now updates the library view as soon as it
-  finishes, including while a book is open. Before, the library kept showing
-  the old tags until something else made it reload.
+  removes tags or imports a book now updates the library view when it
+  finishes, or when you return to the library if a book is open. Before, the
+  library kept showing the old tags until something else made it reload.
 - **Book cards' hover actions are now separate buttons.** Edit, details,
   scan, want-to-read, remove and delete used to sit inside the card's own
   button, which is invalid and made them hard to reach with a screen reader

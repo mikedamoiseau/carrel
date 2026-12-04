@@ -106,10 +106,13 @@ is a "function not found" error.
 loopback addresses, so a plugin can't reach your LAN or a metadata endpoint
 even if it lists one.
 
-**Library refresh:** when a run has added or removed a tag or imported a book,
-the desktop library view refreshes once the run ends, even if a book is open
-at the time (and even if the script then fails). Read-only runs change
-nothing on screen.
+**Library refresh:** a run that calls `add_tag`, `remove_tag` or
+`import_from_url` makes the desktop library refresh when the run ends (even if
+the script then fails), or when you return to it if a book is open. This
+happens even when nothing changed, such as a tag already on the book or a
+duplicate import. Runs that only read, notify, fetch or write files change
+nothing on screen. A burst of runs (for example one per book in a folder
+import) is merged into at most one refresh per second.
 
 **Book map:** `id`, `title`, `author`, `format`, `total_chapters`, `series`,
 `volume`, `language`, `rating` (missing optional fields are `()`).

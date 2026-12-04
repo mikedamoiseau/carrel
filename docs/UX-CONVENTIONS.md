@@ -260,7 +260,9 @@ that can happen while a book is open therefore has to survive that gap:
   `HostServices::library_changed` once per plugin run that wrote, the desktop
   shell emits the Tauri event `library-changed`, and
   `startLibraryChangeListener()` (`lib/libraryChanges.ts`, started by
-  `ScanEventsHost`) turns it into `notifyLibraryChanged()`. A new host
+  `ScanEventsHost`) turns it into `notifyLibraryChanged()`, at most once per
+  second (a bulk import runs the auto-tagger once per book, and each notify
+  reloads a visible Library in full). A new host
   function that writes to the library must set the runtime's write flag, or
   the Library will not hear about it.
 - **A listener for an app-wide event does not live in a Library effect.** A

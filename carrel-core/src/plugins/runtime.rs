@@ -1348,45 +1348,35 @@ mod tests {
         result.unwrap();
         assert_eq!(changes(&f), 1);
         rt.dispatch(&imported("b1")).unwrap();
-        assert_eq!(changes(&f), 2, "the flag must reset between invocations");
+        assert_eq!(changes(&f), 2, "each writing invocation signals on its own");
     }
 
     #[test]
     fn a_read_only_dispatch_after_a_writing_one_stays_silent() {
-        let f = fixture();
-        {
-            let conn = f.deps.pool.get().unwrap();
-            db::insert_book(&conn, &sample_book("b1", "Dune", "Herbert")).unwrap();
-        }
-        // Writes only for the BookImported event; AppStarted is read-only.
-        let rt = PluginRuntime::load(
+        // Writes only for the BookImported event (run_once's dispatch);
+        // AppStarted is read-only.
+        let (f, rt, result) = run_once(
             r#"fn on_event(event) {
                 if event.type == "BookImported" { add_tag(event.book_id, "x"); }
             }"#,
-            &perms(&[Permission::WriteTags]),
-            &[],
-            f.deps.clone(),
-        )
-        .unwrap();
-        rt.dispatch(&imported("b1")).unwrap();
+            &[Permission::WriteTags],
+        );
+        result.unwrap();
+        assert_eq!(changes(&f), 1);
         rt.dispatch(&CarrelEvent::AppStarted).unwrap();
         assert_eq!(changes(&f), 1);
     }
 
     #[test]
     fn successful_import_signals_the_library_once() {
-        let f = fixture();
-        let rt = PluginRuntime::load(
+        let (f, _rt, result) = run_once(
             r#"fn on_event(event) {
                 import_from_url("https://x.test/a.epub");
                 import_from_url("https://x.test/b.epub");
             }"#,
-            &perms(&[Permission::ImportBooks]),
-            &[],
-            f.deps.clone(),
-        )
-        .unwrap();
-        rt.dispatch(&imported("b1")).unwrap();
+            &[Permission::ImportBooks],
+        );
+        result.unwrap();
         assert_eq!(f.services.imports.lock().unwrap().len(), 2);
         assert_eq!(changes(&f), 1);
     }

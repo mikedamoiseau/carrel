@@ -30,27 +30,61 @@ export function subscribeLibraryChanges(fn: () => void): () => void {
   };
 }
 
-let unlisten: Array<() => void> = [];
+/**
+ * At most one change per window: a folder import runs the auto-tagger once per
+ * book, and every `notifyLibraryChanged()` makes a visible Library reload in
+ * full.
+ */
+export const LIBRARY_CHANGE_WINDOW_MS = 1000;
+
+let unlisten: (() => void) | null = null;
 let started = false;
+let windowTimer: ReturnType<typeof setTimeout> | null = null;
+let trailingPending = false;
+
+function openWindow() {
+  windowTimer = setTimeout(() => {
+    windowTimer = null;
+    if (trailingPending) {
+      trailingPending = false;
+      notifyLibraryChanged();
+      openWindow();
+    }
+  }, LIBRARY_CHANGE_WINDOW_MS);
+}
+
+/** First event of a burst notifies now; the rest collapse into one at the end. */
+function onBackendLibraryChanged() {
+  if (windowTimer !== null) {
+    trailingPending = true;
+    return;
+  }
+  notifyLibraryChanged();
+  openWindow();
+}
 
 /**
  * Turns the backend's `library-changed` event, emitted once after a plugin run
- * that tagged, untagged or imported, into `notifyLibraryChanged()`. Started
- * once from the always-mounted `ScanEventsHost`, never from a Library effect:
- * those are torn down while a book is open, which is when a plugin's write
- * would be missed. Safe to call again.
+ * that tagged, untagged or imported, into `notifyLibraryChanged()`, throttled
+ * to one per `LIBRARY_CHANGE_WINDOW_MS` (leading and trailing). Started once
+ * from the always-mounted `ScanEventsHost`, never from a Library effect: those
+ * are torn down while a book is open, which is when a plugin's write would be
+ * missed. Safe to call again.
  */
 export function startLibraryChangeListener() {
   if (started) return;
   started = true;
-  listen("library-changed", () => notifyLibraryChanged()).then((fn) => {
-    unlisten.push(fn);
+  listen("library-changed", onBackendLibraryChanged).then((fn) => {
+    unlisten = fn;
   });
 }
 
-/** Test seam: detaches the listener so it can be started again. */
+/** Test seam: detaches the listener and drops any pending change. */
 export function resetLibraryChangeListenerForTests() {
-  unlisten.forEach((fn) => fn());
-  unlisten = [];
+  unlisten?.();
+  unlisten = null;
   started = false;
+  if (windowTimer !== null) clearTimeout(windowTimer);
+  windowTimer = null;
+  trailingPending = false;
 }
