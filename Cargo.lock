@@ -854,7 +854,7 @@ dependencies = [
 
 [[package]]
 name = "carrel"
-version = "3.3.0"
+version = "3.3.1"
 dependencies = [
  "ammonia",
  "axum",
@@ -911,7 +911,7 @@ dependencies = [
 
 [[package]]
 name = "carrel-core"
-version = "3.3.0"
+version = "3.3.1"
 dependencies = [
  "ammonia",
  "argon2",
