@@ -48,6 +48,18 @@ describe("startLibraryChangeListener", () => {
     expect(getLibraryChangeCount()).toBe(before + 1);
   });
 
+  it("lets a later start retry when registering the listener failed", async () => {
+    listen.mockImplementationOnce(() => Promise.reject(new Error("ipc unavailable")));
+    startLibraryChangeListener();
+    // Let the rejection settle; it must be handled, not left unhandled.
+    await vi.runAllTimersAsync();
+    startLibraryChangeListener();
+    expect(listen.mock.calls.filter(([e]) => e === "library-changed")).toHaveLength(2);
+    const before = getLibraryChangeCount();
+    emitLibraryChanged();
+    expect(getLibraryChangeCount()).toBe(before + 1);
+  });
+
   it("collapses a burst into one immediate change and one at the end of the window", () => {
     startLibraryChangeListener();
     const before = getLibraryChangeCount();

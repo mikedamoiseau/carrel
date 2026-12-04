@@ -74,9 +74,17 @@ function onBackendLibraryChanged() {
 export function startLibraryChangeListener() {
   if (started) return;
   started = true;
-  listen("library-changed", onBackendLibraryChanged).then((fn) => {
-    unlisten = fn;
-  });
+  listen("library-changed", onBackendLibraryChanged).then(
+    (fn) => {
+      unlisten = fn;
+    },
+    (err) => {
+      // Not registered: let the next start try again rather than leave plugin
+      // writes unheard for the rest of the session.
+      started = false;
+      console.warn("library-changed listener failed to register", err);
+    },
+  );
 }
 
 /** Test seam: detaches the listener and drops any pending change. */
