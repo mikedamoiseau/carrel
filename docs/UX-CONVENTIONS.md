@@ -255,6 +255,14 @@ that can happen while a book is open therefore has to survive that gap:
   reads the count through `useSyncExternalStore` and reloads when it moved while
   it was hidden. A write that changes only reading progress needs nothing: the
   Library refreshes that on every return.
+- **A write made by the backend** (a plugin tagging or importing) has no
+  frontend caller to notify. `carrel-core` reports it through
+  `HostServices::library_changed` once per plugin run that wrote, the desktop
+  shell emits the Tauri event `library-changed`, and
+  `startLibraryChangeListener()` (`lib/libraryChanges.ts`, started by
+  `ScanEventsHost`) turns it into `notifyLibraryChanged()`. A new host
+  function that writes to the library must set the runtime's write flag, or
+  the Library will not hear about it.
 - **A listener for an app-wide event does not live in a Library effect.** A
   plain event, or a `listen()` from `@tauri-apps/api/event`, is missed while the
   Library is hidden. Keep the state in a module store that attaches its

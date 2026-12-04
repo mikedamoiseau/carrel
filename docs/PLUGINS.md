@@ -106,6 +106,11 @@ is a "function not found" error.
 loopback addresses, so a plugin can't reach your LAN or a metadata endpoint
 even if it lists one.
 
+**Library refresh:** when a run has added or removed a tag or imported a book,
+the desktop library view refreshes once the run ends, even if a book is open
+at the time (and even if the script then fails). Read-only runs change
+nothing on screen.
+
 **Book map:** `id`, `title`, `author`, `format`, `total_chapters`, `series`,
 `volume`, `language`, `rating` (missing optional fields are `()`).
 

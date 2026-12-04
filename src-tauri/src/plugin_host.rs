@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use serde::Serialize;
 use tauri::path::BaseDirectory;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_notification::NotificationExt;
 
 use carrel_core::activity::ActivityEvent;
@@ -22,7 +22,7 @@ use crate::commands::{log_event, AppState};
 use crate::db::DbPool;
 use crate::error::{CarrelError, CarrelResult};
 
-/// `HostServices` backed by the Tauri notification plugin.
+/// `HostServices` backed by the Tauri notification plugin and event bus.
 pub struct DesktopHostServices<R: tauri::Runtime> {
     app: AppHandle<R>,
 }
@@ -50,6 +50,15 @@ impl<R: tauri::Runtime> HostServices for DesktopHostServices<R> {
     fn import_from_url(&self, url: &str) -> Result<String, String> {
         let state = self.app.state::<AppState>();
         crate::commands::import_book_from_url(&state, url).map_err(|e| e.to_string())
+    }
+
+    /// Tells the frontend a plugin wrote to the library. The Library screen is
+    /// hidden while a book is open and cannot hear a plugin write otherwise;
+    /// `lib/libraryChanges.ts` turns this event into `notifyLibraryChanged()`.
+    fn library_changed(&self) {
+        if let Err(e) = self.app.emit("library-changed", ()) {
+            tracing::warn!(error = %e, "library-changed emit failed");
+        }
     }
 }
 
@@ -575,5 +584,75 @@ mod tests {
         // A non-write:files grant with no path must pass untouched.
         let grants = vec![(Permission::ReadLibrary, None)];
         assert!(validate_write_grants(&grants).is_ok());
+    }
+
+    /// A plugin write reaches the frontend as one `library-changed` event, so
+    /// the hidden Library knows to reload. Runs a real script through the real
+    /// runtime with the desktop services, so a broken bridge (or a runtime that
+    /// never calls it) fails here.
+    #[test]
+    fn plugin_tag_writes_emit_one_library_changed_event() {
+        use tauri::Listener;
+
+        let app = tauri::test::mock_app();
+        let seen = Arc::new(std::sync::Mutex::new(0usize));
+        let sink = Arc::clone(&seen);
+        app.handle().listen("library-changed", move |_| {
+            *sink.lock().unwrap() += 1;
+        });
+
+        let tmp = tempfile::tempdir().unwrap();
+        let pool = carrel_core::db::create_pool(&tmp.path().join("t.db")).unwrap();
+        {
+            let conn = pool.get().unwrap();
+            let book = carrel_core::models::Book {
+                id: "b1".into(),
+                title: "Dune".into(),
+                author: "Herbert".into(),
+                file_path: "b1.epub".into(),
+                cover_path: None,
+                total_chapters: 1,
+                added_at: 0,
+                format: carrel_core::models::BookFormat::Epub,
+                file_hash: None,
+                description: None,
+                genres: None,
+                rating: None,
+                isbn: None,
+                openlibrary_key: None,
+                enrichment_status: None,
+                series: None,
+                volume: None,
+                language: None,
+                publisher: None,
+                publish_year: None,
+                is_imported: true,
+                want_to_read: false,
+            };
+            carrel_core::db::insert_book(&conn, &book).unwrap();
+        }
+        let rt = PluginRuntime::load(
+            r#"fn on_event(event) { add_tag("b1", "a"); add_tag("b1", "b"); }"#,
+            &[(Permission::WriteTags, None)],
+            &[],
+            RuntimeDeps {
+                pool,
+                services: Arc::new(DesktopHostServices::new(app.handle().clone())),
+            },
+        )
+        .unwrap();
+
+        rt.dispatch(&carrel_core::events::CarrelEvent::AppStarted)
+            .unwrap();
+
+        // Delivery to listeners is on the runtime's own thread; poll briefly.
+        for _ in 0..100 {
+            if *seen.lock().unwrap() > 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert_eq!(*seen.lock().unwrap(), 1);
     }
 }
