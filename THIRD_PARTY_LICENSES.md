@@ -167,8 +167,124 @@ dependencies:
 
 Frontend dependencies (React, Tailwind CSS, DOMPurify, etc.) are documented
 in `package.json` / `pnpm-lock.yaml`. All ship under permissive licenses
-(MIT, BSD-3-Clause, Apache-2.0). Tailwind CSS icon sets and fonts bundled
-in the app are MIT or SIL Open Font Licensed.
+(MIT, BSD-3-Clause, Apache-2.0). The fonts and icon sets bundled in the app
+are named below. No icon-library package is a dependency: every icon is a
+path copied into Carrel's own source.
+
+---
+
+## Fonts (desktop and web UI)
+
+Every bundled font is licensed under the **SIL Open Font License, Version 1.1**
+(OFL-1.1), <https://openfontlicense.org/>. The OFL permits bundling and
+redistribution with software, provided each copy keeps the copyright notice and
+the license, and no modified version uses a Reserved Font Name. The full OFL
+text ships in each `@fontsource-variable/*` package's `LICENSE` file and in the
+`name` table of every OpenDyslexic file (license description, name ID 13).
+
+| Family | Copyright (as the license states it) | Reserved Font Name |
+|---|---|---|
+| DM Sans | Copyright 2014 The DM Sans Project Authors (<https://github.com/googlefonts/dm-fonts>) | none stated |
+| Literata | Copyright 2017 The Literata Project Authors (<https://github.com/googlefonts/literata>) | none stated |
+| Lora | Copyright 2011 The Lora Project Authors (<https://github.com/cyrealtype/Lora-Cyrillic>) | "Lora" |
+| Playfair Display | Copyright 2017 The Playfair Display Project Authors (<https://github.com/clauseggers/Playfair-Display>) | "Playfair Display" |
+| OpenDyslexic | Copyright (c) 2019-07-29, Abbie Gonzalez (<https://abbiecod.es>, support@abbiecod.es), with Reserved Font Name OpenDyslexic. Copyright (c) 12/2012 - 2019 | "OpenDyslexic" |
+
+- **Desktop app:** DM Sans, Literata, Lora and Playfair Display come from the
+  npm packages `@fontsource-variable/dm-sans`, `@fontsource-variable/literata`,
+  `@fontsource-variable/lora` and `@fontsource-variable/playfair-display`
+  (each declares `OFL-1.1` in its `package.json`), bundled into the app at
+  build time. OpenDyslexic (Regular, Bold, Italic, Bold Italic) is vendored as
+  `src/assets/fonts/OpenDyslexic-*.woff2` and declared in `src/index.css`.
+- **Web UI:** the embedded web server serves woff2 subsets of the same five
+  families from `src-tauri/src/web_server/static/fonts/` (the latin and
+  latin-ext splits of the Fontsource builds for the first four, and the four
+  OpenDyslexic faces). Each file's embedded font metadata carries the same
+  copyright line as above.
+- **OpenDyslexic license:** read from the font files themselves rather than
+  assumed. Older OpenDyslexic releases used a different (Bitstream
+  Vera-derived) license; the 2019 files Carrel bundles state OFL-1.1 in their
+  `name` table. Upstream: <https://opendyslexic.org/>.
+
+---
+
+## Icons
+
+Carrel's icons are SVG path data copied into its own source. Both sets below
+are MIT licensed, so their copyright and permission notices are reproduced here
+as the licenses require.
+
+### Feather
+
+- **Upstream:** <https://github.com/feathericons/feather>
+- **License:** MIT
+- **Copyright:** Copyright (c) 2013-2023 Cole Bemis
+- **How Carrel uses it:** the web UI's single icon map, `ICON_PATH` in
+  `src-tauri/src/web_server/static/app.js`, is built from Feather paths (24
+  grid, stroke 2, round caps). The desktop app's `src/components/Icon.tsx`
+  also carries Feather glyphs: `x` and `cloud` are identical to Feather's
+  geometry.
+
+```
+The MIT License (MIT)
+
+Copyright (c) 2013-2023 Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Heroicons
+
+- **Upstream:** <https://github.com/tailwindlabs/heroicons>
+- **License:** MIT
+- **Copyright:** Copyright (c) Tailwind Labs, Inc. (Heroicons v2); Copyright
+  (c) 2020 Refactoring UI Inc. (Heroicons v1)
+- **How Carrel uses it:** four glyphs in the desktop app's
+  `src/components/Icon.tsx` use Heroicons path data unchanged: `book-open` and
+  `sparkles` (v2, outline, 24 grid), and `check` and `pencil` (v1, outline).
+  The other glyphs in that file are Carrel's own drawings or adaptations whose
+  source is not recorded.
+
+```
+MIT License
+
+Copyright (c) Tailwind Labs, Inc.
+Copyright (c) 2020 Refactoring UI Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ---
 
