@@ -100,6 +100,11 @@ describe("findOffNormStrokeWidth", () => {
     expect(findOffNormStrokeWidth(src, "x.tsx")).toEqual([]);
   });
 
+  it("does not take animate-spin-slow, or animate-spin on a child, for a spinner", () => {
+    expect(findOffNormStrokeWidth(`<svg className="animate-spin-slow"><path strokeWidth="3"/></svg>`, "x.tsx")).toHaveLength(1);
+    expect(findOffNormStrokeWidth(`<svg><path className="animate-spin" strokeWidth="3"/></svg>`, "x.tsx")).toHaveLength(1);
+  });
+
   it("flags strokeWidth 3 outside an animate-spin SVG", () => {
     const src = `<svg className="text-red-500"><path strokeWidth="3"/></svg>`;
     expect(findOffNormStrokeWidth(src, "x.tsx")).toHaveLength(1);
@@ -342,6 +347,20 @@ describe("findUnkeptInlineSvg", () => {
     expect(scan(`<svg width="16"><path className="animate-spin" /></svg>`)).toEqual([1]);
   });
 
+  it("reads animate-spin as a whole class, not a prefix of another class", () => {
+    expect(scan(`<svg className="animate-spin-slow"><path/></svg>`)).toEqual([1]);
+    expect(scan(`<svg className="my-animate-spin"><path/></svg>`)).toEqual([1]);
+    expect(scan(`<svg className="shrink-0 animate-spin text-accent"><path/></svg>`)).toEqual([]);
+  });
+
+  it("lets only as many spinners through as the keep's max, so a new one must use <Spinner>", () => {
+    const max = INLINE_SVG_KEEPS.find((k) => k.name === "spinner")?.max ?? 0;
+    expect(max).toBeGreaterThan(0);
+    const spinner = `<svg className="animate-spin"><circle/></svg>\n`;
+    expect(scan(spinner.repeat(max))).toEqual([]);
+    expect(scan(spinner.repeat(max + 1))).toEqual([max + 1]);
+  });
+
   it("excuses exactly two Library sort carets, not a third", () => {
     const caret = `<svg width="8" height="5" viewBox="0 0 8 5"><path d="M4 0"/></svg>\n`;
     expect(scan(caret + caret, "screens/Library.tsx")).toEqual([]);
@@ -418,21 +437,18 @@ describe("repo icons", () => {
     // Not vacuous: the walk reached the whole component tree.
     expect(files).toBeGreaterThan(60);
     expect(findings.map((f) => `${f.file}:${f.line}`)).toEqual([]);
-    // Every keep is live: a keep that matches nothing is stale and must go.
-    expect(kept.get("spinner")).toBeGreaterThan(0);
-    expect(kept.get("sort-caret")).toBe(2);
-    expect(kept.get("progress-ring")).toBe(1);
+    // Every keep is exactly as big as its max: a keep that matches fewer
+    // svgs than it allows is stale slack, so lower the max (or drop the keep).
+    for (const k of INLINE_SVG_KEEPS) expect(kept.get(k.name), k.name).toBe(k.max);
   });
 
-  it("keeps each inline-svg exception named, reasoned and narrow", () => {
+  it("keeps each inline-svg exception named, reasoned and bounded", () => {
     expect(INLINE_SVG_KEEPS.map((k) => k.name).sort()).toEqual(["progress-ring", "sort-caret", "spinner"]);
     for (const k of INLINE_SVG_KEEPS) {
-      expect(k.reason.length).toBeGreaterThan(20);
-      // Only the spinner keep may span files; the others name theirs and a count.
-      if (k.name !== "spinner") {
-        expect(k.file).toBeTruthy();
-        expect(k.max).toBeGreaterThan(0);
-      }
+      expect(k.reason.length, k.name).toBeGreaterThan(20);
+      expect(k.max, k.name).toBeGreaterThan(0);
+      // Only the spinner keep spans files; the others name theirs.
+      if (k.name !== "spinner") expect(k.file, k.name).toBeTruthy();
     }
   });
 

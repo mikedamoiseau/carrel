@@ -55,36 +55,52 @@ values (`stroke: 1.5 | 2`), so a third weight fails `pnpm run type-check`; the
 `Spinner`. `Icon` has no per-use weight override on purpose.
 
 A glyph that was drawn on a 20 or 16 grid is re-expressed on the 24 grid
-(coordinates ×1.2 or ×1.5), so at a given `size` it spans the same pixels (the
-close X is the exception: `x` fills 50% of its box where one old form filled
-60%, so that one draws about 17% smaller). The stroke is in grid units, so a 2
+(coordinates ×1.2 or ×1.5), so at a given `size` it spans the same pixels, except
+where drifted copies of one glyph were merged into a single entry (the close X,
+the chevrons and a few others, listed below). The stroke is in grid units, so a 2
 on the 24 grid is thinner on screen than a 2 on the old 20 grid at the same size
 (1.5 px against 1.8 px at 18 px) — which also makes glyphs from the two grids
 match each other.
 
-Every desktop icon goes through `Icon`. The only inline `<svg>`s left in `src/`
-are the `animate-spin` spinners (which stay inline by convention; `<Spinner />`
-is for new ones), Library's two 8×5 solid sort carets (the ▲▼ in the sort
-header, a typographic marker rather than a glyph) and the reading-goal ring (a
-`stroke-dasharray` progress chart, not an icon). A tree-wide test in
-`uxConsistency.audit.test.ts` fails on any other `<svg>` in any
-`src/**/*.tsx` file outside `Icon.tsx` and tests. Its keep list is named data
-(`INLINE_SVG_KEEPS` in `uxConsistency.audit.ts`, each with a reason), and the
-file-bound keeps carry a count, so a third caret in Library or a second svg in
-the ring's file still fails. A close X is `<Icon name="x" />`; a second guard
-fails if one of its four old pasted path forms, or the book glyph's three,
-returns outside `Icon.tsx`. To add a glyph, add it to the map (weight 2, unless
-it is a book glyph), not inline.
+Every desktop icon goes through `Icon`. Twelve inline `<svg>`s are left in
+`src/`: nine `animate-spin` spinners (which stay inline by convention;
+`<Spinner />` is for new ones), Library's two 8×5 solid sort carets (the ▲▼ in
+the sort header, a typographic marker rather than a glyph) and the reading-goal
+ring (a `stroke-dasharray` progress chart, not an icon). A tree-wide test in
+`uxConsistency.audit.test.ts` fails on any other `<svg>` in any `src/**/*.tsx`
+file outside `Icon.tsx` and tests. Its keep list is named data
+(`INLINE_SVG_KEEPS` in `uxConsistency.audit.ts`, each with a reason and a
+`max`): the spinner keep allows nine, today's count, so a tenth inline spinner
+fails and the author reaches for `<Spinner />`; the file-bound keeps carry their
+file and count, so a third caret in Library or a second svg in the ring's file
+fails too. A close X is `<Icon name="x" />`; a second guard fails if one of its
+four old pasted path forms, or the book glyph's three, returns outside
+`Icon.tsx`. To add a glyph, add it to the map (weight 2, unless it is a book
+glyph), not inline.
 
-Folding the one-offs onto the shared entries moved a few glyphs by a little.
-Chrome drawn at weight 1.5 on a 20 grid (1.8 in 24-grid units) is now weight 2,
-a touch heavier; chrome drawn at 2 on a 20 grid (2.4) is a touch lighter. The
-chevrons, pencil, check, search and folder that had been redrawn per call site
-now use the one map entry, and a few of those entries span up to about 20% more
-of the box (a chevron that spanned half its box spans 60%). Box sizes were
-kept, so layout does not move. A filled bookmark now also carries the 2-unit
-stroke around its fill, about a pixel larger at 14 px. The trash can and the
-file icon each had two redrawn forms; each is now one entry.
+Folding the one-offs onto shared entries changed some glyphs, so a given icon can
+look different from before:
+
+- **Heavier.** Glyphs drawn on the 24 grid at weight 1.5 are now weight 2, a
+  third heavier: the catalog browser's key and sign-out, the profile switcher's
+  user and add-user, and the onboarding upload tray (28 px), file and folder
+  (20 px). Chrome drawn at 1.5 on a 20 grid (1.8 in 24-grid units) is about 11%
+  heavier; chrome drawn at 2 on a 20 grid (2.4) is a touch lighter.
+- **Larger or smaller.** The chevrons that had been redrawn per call site now use
+  the one entry, which spans 60% of the box where the copies spanned 50% (about
+  20% larger). The pencil draws up to about 20% larger, and the onboarding
+  completion check (28 px) about 12% smaller. The close X keeps its 50%-of-the-box
+  size (one old form filled 60%, so it draws about 17% smaller). Box sizes were
+  kept, so layout does not move.
+- **Merged drawings.** The trash can (the Collections sidebar's plain bin and
+  the Vocabulary panel's bin with a lid handle) is one entry, the Vocabulary
+  one. The file icon (the import menu's and the onboarding's) is one entry, and
+  the onboarding folder takes the map's `folder`. The tray-and-arrow glyph is
+  Feather's `upload`, used by the onboarding and by the highlights' share button;
+  the share button's own 20-grid drawing spanned 4.8 to 19.2 on the 24 grid and
+  the tray spans 3 to 21, about 25% wider.
+- **Filled.** A filled bookmark also carries the 2-unit stroke around its fill,
+  about a pixel larger at 14 px.
 
 Two more guards run over all of `src/`:
 

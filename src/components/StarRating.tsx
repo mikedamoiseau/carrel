@@ -7,13 +7,19 @@ interface StarRatingProps {
   size?: "sm" | "md";
 }
 
+// One box per size, as a px value for the glyph and as classes for its wrapper.
+// The class names are written out so Tailwind sees them.
+const STAR_BOX = {
+  sm: { px: 14, cls: "w-3.5 h-3.5" },
+  md: { px: 20, cls: "w-5 h-5" },
+} as const;
+
 export default function StarRating({ value, onChange, size = "md" }: StarRatingProps) {
   const [hovered, setHovered] = useState(0);
   const [focused, setFocused] = useState(0);
   const interactive = !!onChange;
   const display = hovered || focused || value;
-  const starSize = size === "sm" ? "w-3.5 h-3.5" : "w-5 h-5";
-  const starPx = size === "sm" ? 14 : 20; // the same box as `starSize`, in px
+  const { px: starPx, cls: starSize } = STAR_BOX[size];
   const starRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   function handleKeyDown(e: React.KeyboardEvent, star: number) {

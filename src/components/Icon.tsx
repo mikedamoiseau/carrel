@@ -9,9 +9,12 @@
 // weight from compiling, so `pnpm run type-check` is the guard. Glyphs that
 // were drawn on a 20 or 16 grid before this module existed are re-expressed
 // here ×1.2 / ×1.5, so at a given size they span the same pixels as they used
-// to. The one exception is the close X: its pasted forms did not all share a
-// size, so `x` is a single 50%-of-the-box X and the 60% form (the old
-// `M4 4l12 12M16 4L4 16`) draws about 17% smaller at the same size.
+// to. The exceptions are glyphs that had drifted into several copies, which are
+// now one entry whose proportions every call site takes: `x` is a single
+// 50%-of-the-box X (the old 60% form, `M4 4l12 12M16 4L4 16`, draws about 17%
+// smaller); the chevrons span 60% of the box where the per-site copies spanned
+// 50% (about 20% larger); and `trash`, `file` and `upload-tray` each merged two
+// drawings. docs/UX-CONVENTIONS.md lists the visible changes.
 
 import type { ReactElement } from "react";
 
@@ -104,12 +107,14 @@ const ICONS = {
   search: { stroke: 2, d: ["M18 11a7 7 0 11-14 0 7 7 0 0114 0z", "M21 21l-4.35-4.35"] },
   folder: { stroke: 2, d: ["M2 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"] },
   bookmark: { stroke: 2, d: ["M19 21l-7-3.5L5 21V5a2 2 0 012-2h10a2 2 0 012 2z"] },
+  // Three four-point stars of different sizes (Heroicons); `sparkle` below is the single one.
   sparkles: {
     stroke: 2,
     d: [
       "M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z",
     ],
   },
+  // One four-point star with straight edges: the "suggest" mark. `sparkles` is the three-star glyph.
   sparkle: { stroke: 2, d: ["M12 2.4l3 6.6L21.6 12l-6.6 3L12 21.6l-3-6.6L2.4 12l6.6-3z"] },
   "document-search": {
     stroke: 2,
@@ -174,8 +179,11 @@ const ICONS = {
     ],
   },
   grid: { stroke: 2, d: ["M3 3h7v7H3z", "M14 3h7v7h-7z", "M14 14h7v7h-7z", "M3 14h7v7H3z"] },
+  // Three upright bars, the third shorter: books on a shelf, a series row.
   series: { stroke: 2, d: ["M4.8 4.8h3.6v14.4H4.8zM10.8 4.8h3.6v14.4H10.8zM16.8 7.2h3.6v9.6h-3.6z"] },
+  // Three bars rising left to right, flat on a baseline: the reading-stats button.
   stats: { stroke: 2, d: ["M3.6 20.4V10.8h3.6v9.6H3.6zM10.2 20.4V6h3.6v14.4h-3.6zM16.8 20.4V1.2h3.6v19.2h-3.6z"] },
+  // A card with two text lines and a second card edge behind it: the vocabulary button.
   flashcards: {
     stroke: 2,
     d: [

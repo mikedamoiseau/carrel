@@ -399,8 +399,11 @@ SOFTWARE.
     outline with its points reordered to start at a different corner.
   - `x` has the same two strokes as Heroicons v1's `x`, as it does in Feather.
   - `key` is an adaptation of the Heroicons v2 outline `key`: its short arc
-    stroke (`M15.75 5.25a3 3 0 013 3`) is Heroicons', and the full-circle bow
-    and the straight shaft are redrawn (one of its three strokes matches).
+    stroke (`M15.75 5.25a3 3 0 013 3`) is Heroicons' exactly (the only one of
+    its three strokes that matches as drawn), and its bow is the same circle
+    (centre 15.75,8.25, radius 6), but closed as one contour where Heroicons
+    draws it as an open arc running into the shaft. The straight shaft is not
+    Heroicons': theirs is a stepped key bit.
 
 The two upstream `LICENSE` files (v2 "Copyright (c) Tailwind Labs, Inc.", v1
 "Copyright (c) 2020 Refactoring UI Inc.") are identical apart from their
