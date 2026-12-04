@@ -151,10 +151,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   Bookmarks, Highlights and Saved words drawers share one slide. A dimmed
   backdrop now sits behind an open drawer, and tapping it closes the drawer.
   With Reduce motion on, they fade without moving.
-- **Third-party licenses name the bundled fonts and icon sets.**
-  `THIRD_PARTY_LICENSES.md` now credits DM Sans, Literata, Lora, Playfair
-  Display and OpenDyslexic (SIL OFL 1.1) and the Feather and Heroicons icon
-  paths (MIT), with their copyright lines and license text.
+
+### Internal
+- **Documentation.** `THIRD_PARTY_LICENSES.md` now names the bundled fonts
+  (DM Sans, Literata, Lora, Playfair Display and OpenDyslexic, SIL OFL 1.1,
+  with the full license text) and credits the Feather (MIT), Heroicons (MIT)
+  and Lucide (ISC) icon paths, with their copyright lines and license text.
 
 ## [3.3.0] - 2026-11-24
 

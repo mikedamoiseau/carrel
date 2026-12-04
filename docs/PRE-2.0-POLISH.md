@@ -115,7 +115,8 @@ small per item.
 
 ## 5. Performance audit
 
-Library grid virtualization is in place (`VirtualizedBookGrid`, react-virtuoso) — the rest is measure-and-document.
+Library grid virtualization is in place (`VirtualizedBookGrid`,
+react-virtuoso) — the rest is measure-and-document.
 
 - [ ] **Cold-start time** — icon-click → interactive Library, with 0
   books and with 1k books. Acceptable? Record the number.
