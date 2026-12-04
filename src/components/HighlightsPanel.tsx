@@ -233,10 +233,7 @@ function HighlightsPanelContent({ bookId, onClose, onGoToChapter, onMutate, stat
                         aria-label={t("shareCard.entryLabel")}
                         title={t("shareCard.entryLabel")}
                       >
-                        <svg width="12" height="12" viewBox="0 0 20 20" fill="none">
-                          <path d="M10 3v9M10 3l-3 3M10 3l3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                          <path d="M4 11v4a1 1 0 001 1h10a1 1 0 001-1v-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
+                        <Icon name="upload-tray" size={12} />
                       </button>
                       <button
                         onClick={() => handleDeleteHighlight(h.id)}

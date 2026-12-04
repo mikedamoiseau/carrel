@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { LiveRegion } from "./LiveRegion";
+import { Icon } from "./Icon";
 
 interface BookmarkToastProps {
   bookmarkId: string;
@@ -68,9 +69,7 @@ export default function BookmarkToast({
       onMouseEnter={() => { hovering.current = true; clearTimeout(timerRef.current); }}
       onMouseLeave={() => { hovering.current = false; if (mode === "confirmed") timerRef.current = setTimeout(() => onDismiss(), 3000); }}
     >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-      </svg>
+      <Icon name="bookmark" size={14} filled />
       {mode === "confirmed" ? (
         <>
           Bookmark saved

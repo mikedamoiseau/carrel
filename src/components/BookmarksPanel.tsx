@@ -170,15 +170,7 @@ function BookmarksPanelContent({
                       }
                     >
                       <div className="flex items-center gap-2">
-                        <svg
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill="currentColor"
-                          className="text-accent shrink-0"
-                        >
-                          <path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-                        </svg>
+                        <Icon name="bookmark" size={14} filled className="text-accent shrink-0" />
                         <div className="flex-1 min-w-0">
                           {editingId === bm.id ? (
                             <input

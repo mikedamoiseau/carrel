@@ -6,7 +6,8 @@ import {
   findButtonOpensModal,
   findGlyphIcons,
   findIconOnlyButtonsWithoutLabel,
-  findInlineSvg,
+  findUnkeptInlineSvg,
+  INLINE_SVG_KEEPS,
   findMissingDarkVariants,
   findOffClusterDuration,
   findOffGridSpacing,
@@ -14,6 +15,7 @@ import {
   findSettingsSections,
   jsxTextNodes,
   scanTreeForGlyphIcons,
+  scanTreeForInlineSvg,
   scanTreeForMissingDarkVariants,
   scanTreeForRawBookGlyph,
   scanTreeForRawCloseX,
@@ -319,14 +321,47 @@ describe("repo dark-mode coverage", () => {
 // ---------------------------------------------------------------------------
 // Desktop icons (M6b) — `components/Icon.tsx` is the single source of glyphs.
 // ---------------------------------------------------------------------------
-describe("findInlineSvg", () => {
-  it("reports each <svg tag with its line", () => {
+describe("findUnkeptInlineSvg", () => {
+  const scan = (src: string, file = "components/X.tsx") => findUnkeptInlineSvg(src, file).map((f) => f.line);
+
+  it("reports each inline <svg with its line", () => {
     const src = `a\n<svg width="1">\n</svg>\n<svg/>`;
-    expect(findInlineSvg(src, "x.tsx").map((f) => f.line)).toEqual([2, 4]);
+    expect(scan(src)).toEqual([2, 4]);
   });
 
-  it("does not match an <Icon element", () => {
-    expect(findInlineSvg(`<Icon name="x" />`, "x.tsx")).toEqual([]);
+  it("does not match an <Icon or <Spinner element", () => {
+    expect(scan(`<Icon name="x" /><Spinner />`)).toEqual([]);
+  });
+
+  it("excuses a spinner in any file, by animate-spin on the svg's own tag", () => {
+    expect(scan(`<svg className="animate-spin" width="16"><circle/></svg>`)).toEqual([]);
+    expect(scan(`<svg width="16" className={\`animate-spin \${cls}\`}><circle/></svg>`, "screens/Y.tsx")).toEqual([]);
+  });
+
+  it("does not excuse an icon that merely mentions animate-spin below its tag", () => {
+    expect(scan(`<svg width="16"><path className="animate-spin" /></svg>`)).toEqual([1]);
+  });
+
+  it("excuses exactly two Library sort carets, not a third", () => {
+    const caret = `<svg width="8" height="5" viewBox="0 0 8 5"><path d="M4 0"/></svg>\n`;
+    expect(scan(caret + caret, "screens/Library.tsx")).toEqual([]);
+    expect(scan(caret + caret + caret, "screens/Library.tsx")).toEqual([3]);
+    // The same svg in any other file is not a caret keep.
+    expect(scan(caret, "components/Other.tsx")).toEqual([1]);
+  });
+
+  it("excuses exactly one ReadingGoalRing ring, not a second svg in that file", () => {
+    const ring = `<svg viewBox="0 0 20 20" className="w-24 h-24 -rotate-90"><circle/></svg>\n`;
+    const icon = `<svg viewBox="0 0 24 24"><path d="M0 0"/></svg>\n`;
+    expect(scan(ring, "components/ReadingGoalRing.tsx")).toEqual([]);
+    expect(scan(ring + ring, "components/ReadingGoalRing.tsx")).toEqual([2]);
+    expect(scan(ring + icon, "components/ReadingGoalRing.tsx")).toEqual([2]);
+    expect(scan(ring, "components/Other.tsx")).toEqual([1]);
+  });
+
+  it("reads past => and > inside the svg's attribute expressions", () => {
+    const src = `<svg onClick={() => a > b} className="animate-spin"><path/></svg>\n<svg onClick={() => a > b}><path/></svg>`;
+    expect(scan(src)).toEqual([2]);
   });
 });
 
@@ -377,42 +412,28 @@ describe("findIconOnlyButtonsWithoutLabel", () => {
   });
 });
 
-const MIGRATED_ICON_SURFACES = [
-  "screens/Library.tsx",
-  "components/BookCard.tsx",
-  "components/BookCardSlot.tsx",
-  "components/TagFilter.tsx",
-  "components/WantToReadToggle.tsx",
-  "components/ReaderPane.tsx",
-  "components/OverflowMenu.tsx",
-  "components/PrivateModeToggle.tsx",
-  // Their only inline svg was a pasted close X.
-  "components/ActivityLog.tsx",
-  "components/BookDetailModal.tsx",
-  "components/BookPickerModal.tsx",
-  "components/ComicExtractProgress.tsx",
-  "components/EditBookDialog.tsx",
-  "components/KeyboardShortcutsHelp.tsx",
-  "components/PageViewer.tsx",
-  "components/ReadingStats.tsx",
-  "components/ShareCardDialog.tsx",
-  "components/UpdateModal.tsx",
-  "components/WhatsNewBanner.tsx",
-  "components/WhatsNewModal.tsx",
-];
 describe("repo icons", () => {
-  it.each(MIGRATED_ICON_SURFACES)("%s draws every icon through <Icon>, with no inline svg", (rel) => {
-    const source = readFileSync(resolve(SRC, rel), "utf8");
-    // The one deliberate keep: the Library sort header's stacked ▲▼ carets, two
-    // 8x5 filled triangles that are a typographic marker, not a glyph.
-    const sortCarets = rel === "screens/Library.tsx" ? 2 : 0;
-    expect(findInlineSvg(source, rel)).toHaveLength(sortCarets);
-    if (sortCarets) expect(source.match(/viewBox="0 0 8 5"/g)).toHaveLength(sortCarets);
+  it("draws every icon through <Icon>: the only inline svgs are the named keeps", () => {
+    const { findings, files, kept } = scanTreeForInlineSvg(SRC);
+    // Not vacuous: the walk reached the whole component tree.
+    expect(files).toBeGreaterThan(60);
+    expect(findings.map((f) => `${f.file}:${f.line}`)).toEqual([]);
+    // Every keep is live: a keep that matches nothing is stale and must go.
+    expect(kept.get("spinner")).toBeGreaterThan(0);
+    expect(kept.get("sort-caret")).toBe(2);
+    expect(kept.get("progress-ring")).toBe(1);
   });
 
-  it.each(MIGRATED_ICON_SURFACES)("%s gives every icon-only button an aria-label", (rel) => {
-    const source = readFileSync(resolve(SRC, rel), "utf8");
-    expect(findIconOnlyButtonsWithoutLabel(source, rel)).toEqual([]);
+  it("keeps each inline-svg exception named, reasoned and narrow", () => {
+    expect(INLINE_SVG_KEEPS.map((k) => k.name).sort()).toEqual(["progress-ring", "sort-caret", "spinner"]);
+    for (const k of INLINE_SVG_KEEPS) {
+      expect(k.reason.length).toBeGreaterThan(20);
+      // Only the spinner keep may span files; the others name theirs and a count.
+      if (k.name !== "spinner") {
+        expect(k.file).toBeTruthy();
+        expect(k.max).toBeGreaterThan(0);
+      }
+    }
   });
 
   it("gives every icon-only button in the app an aria-label, not just a title", () => {

@@ -62,22 +62,29 @@ on the 24 grid is thinner on screen than a 2 on the old 20 grid at the same size
 (1.5 px against 1.8 px at 18 px) — which also makes glyphs from the two grids
 match each other.
 
-Not migrated yet: 52 inline `<svg>`s remain in 20 files. Of those, 9 are
-`animate-spin` spinners (which stay inline by convention) and 43 are one-off
-shapes in 19 files, all different from each other as written, some of them
-redrawn copies of a glyph the map already has. They should become
-`<Icon name="…" />`; the backlog entry
-`docs/backlog/desktop-inline-svgs-not-yet-on-icon.md` has the counts and the
-reason. Every close X already is `<Icon name="x" />`; a guard fails if one of the
-four old pasted path forms returns outside `Icon.tsx`. Source guards in
-`uxConsistency.audit.test.ts` hold Library, `BookCard`, `BookCardSlot`,
-`TagFilter`, `WantToReadToggle`, `ReaderPane`, `OverflowMenu`,
-`PrivateModeToggle` and twelve more files (`ActivityLog`, `BookDetailModal`,
-`BookPickerModal`, `ComicExtractProgress`, `EditBookDialog`,
-`KeyboardShortcutsHelp`, `PageViewer`, `ReadingStats`, `ShareCardDialog`,
-`UpdateModal`, `WhatsNewBanner`, `WhatsNewModal`) to no inline `<svg>`. The one
-exception is Library's two 8×5 solid sort carets (the ▲▼ in the sort header),
-which the guard allows by count and by their `viewBox="0 0 8 5"`.
+Every desktop icon goes through `Icon`. The only inline `<svg>`s left in `src/`
+are the `animate-spin` spinners (which stay inline by convention; `<Spinner />`
+is for new ones), Library's two 8×5 solid sort carets (the ▲▼ in the sort
+header, a typographic marker rather than a glyph) and the reading-goal ring (a
+`stroke-dasharray` progress chart, not an icon). A tree-wide test in
+`uxConsistency.audit.test.ts` fails on any other `<svg>` in any
+`src/**/*.tsx` file outside `Icon.tsx` and tests. Its keep list is named data
+(`INLINE_SVG_KEEPS` in `uxConsistency.audit.ts`, each with a reason), and the
+file-bound keeps carry a count, so a third caret in Library or a second svg in
+the ring's file still fails. A close X is `<Icon name="x" />`; a second guard
+fails if one of its four old pasted path forms, or the book glyph's three,
+returns outside `Icon.tsx`. To add a glyph, add it to the map (weight 2, unless
+it is a book glyph), not inline.
+
+Folding the one-offs onto the shared entries moved a few glyphs by a little.
+Chrome drawn at weight 1.5 on a 20 grid (1.8 in 24-grid units) is now weight 2,
+a touch heavier; chrome drawn at 2 on a 20 grid (2.4) is a touch lighter. The
+chevrons, pencil, check, search and folder that had been redrawn per call site
+now use the one map entry, and a few of those entries span up to about 20% more
+of the box (a chevron that spanned half its box spans 60%). Box sizes were
+kept, so layout does not move. A filled bookmark now also carries the 2-unit
+stroke around its fill, about a pixel larger at 14 px. The trash can and the
+file icon each had two redrawn forms; each is now one entry.
 
 Two more guards run over all of `src/`:
 

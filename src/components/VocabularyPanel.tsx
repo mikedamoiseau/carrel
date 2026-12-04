@@ -283,15 +283,7 @@ function WordRow({ word, onDelete, onJump }: { word: VocabularyWord; onDelete: (
           className="opacity-0 group-hover:opacity-100 p-1 text-ink-muted hover:text-red-500 transition-all shrink-0"
           aria-label={t("vocabulary.deleteLabel", { word: word.word })}
         >
-          <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-            <path
-              d="M4 6h12M8 6V4.5A1.5 1.5 0 019.5 3h1A1.5 1.5 0 0112 4.5V6m-6.5 0l.6 10.2a1.5 1.5 0 001.5 1.4h4.8a1.5 1.5 0 001.5-1.4L14.5 6"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <Icon name="trash" size={14} />
         </button>
       </div>
     </div>

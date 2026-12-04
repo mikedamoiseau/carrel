@@ -128,16 +128,7 @@ export function Accordion({
         <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
           {title}
         </h3>
-        <svg
-          width="12"
-          height="12"
-          viewBox="0 0 20 20"
-          fill="none"
-          aria-hidden="true"
-          className={`text-ink-muted/50 group-hover:text-ink-muted transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
-        >
-          <path d="M5 7.5L10 12.5L15 7.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Icon name="chevron-down" size={12} className={`text-ink-muted/50 group-hover:text-ink-muted transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
       </button>
       <div
         id={sectionId}
@@ -1382,13 +1373,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
         {/* Search / filter */}
         <div className="px-5 pt-4">
           <div className="relative">
-            <svg
-              width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true"
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted/60"
-            >
-              <circle cx="9" cy="9" r="5.5" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M13 13l4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
+            <Icon name="search" size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted/60" />
             <input
               type="text"
               value={settingsQuery}
@@ -1787,9 +1772,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
                   onClick={handleImportFont}
                   className="w-full text-left px-3 py-2 text-sm text-accent hover:bg-warm-subtle rounded-lg transition-colors flex items-center gap-2"
                 >
-                  <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-                    <path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  </svg>
+                  <Icon name="plus" size={14} />
                   {t("settings.addFont")}
                 </button>
                 <p className="px-3 text-[10px] text-ink-muted/60">

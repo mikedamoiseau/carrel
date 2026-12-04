@@ -146,10 +146,7 @@ export default function ImportButton({
                 onImportFiles();
               }}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" className="shrink-0 text-ink-muted">
-                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-                <path d="M14 2v6h6" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-              </svg>
+              <Icon name="file" size={15} className="shrink-0 text-ink-muted" />
               {t("import.addFiles")}
             </button>
             <button
@@ -171,10 +168,7 @@ export default function ImportButton({
                 openUrlDialog();
               }}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" className="shrink-0 text-ink-muted">
-                <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <Icon name="link" size={15} className="shrink-0 text-ink-muted" />
               {t("import.importFromUrl")}
             </button>
           </div>

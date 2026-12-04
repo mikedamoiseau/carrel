@@ -13,6 +13,7 @@ export default function StarRating({ value, onChange, size = "md" }: StarRatingP
   const interactive = !!onChange;
   const display = hovered || focused || value;
   const starSize = size === "sm" ? "w-3.5 h-3.5" : "w-5 h-5";
+  const starPx = size === "sm" ? 14 : 20; // the same box as `starSize`, in px
   const starRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   function handleKeyDown(e: React.KeyboardEvent, star: number) {
@@ -32,11 +33,12 @@ export default function StarRating({ value, onChange, size = "md" }: StarRatingP
   }
 
   const starSvg = (star: number) => (
-    <svg viewBox="0 0 20 20" fill={star <= display ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5"
+    <Icon
+      name="star"
+      size={starPx}
+      filled={star <= display}
       className={star <= display ? "text-amber-400" : "text-ink-muted/30"}
-    >
-      <path d="M10 1.5l2.47 5.01 5.53.8-4 3.9.94 5.49L10 14.26 5.06 16.7 6 11.21l-4-3.9 5.53-.8L10 1.5z" />
-    </svg>
+    />
   );
 
   // Read-only (a card's hover details, which sit inside the card's own

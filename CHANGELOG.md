@@ -123,8 +123,16 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   book details' scan button and the Collections suggestion's dismiss button now
   have screen-reader names. Close buttons across the app (dialogs, drawers,
   banners and the small remove and clear buttons) now share the same X, most of them a
-  little lighter in stroke than before. Three checks over the desktop source keep
-  glyphs, unlabelled icon-only buttons and pasted close-X svgs from coming back.
+  little lighter in stroke than before. The remaining icons come from the module
+  too: the header's stats, vocabulary and help buttons, the settings, search, plus,
+  chevron, pencil, trash, copy, folder, file, link, user and star glyphs scattered
+  across the panels, the sign-in key and sign-out icons in the catalog browser, the
+  bookmark marks and the rating stars. Where two copies of a glyph had drifted
+  apart (trash, file, chevrons, pencil), they now match, and a few drew a hair
+  heavier or larger than before. Only the loading spinners, the library sort carets
+  and the reading-goal ring are still drawn inline. Checks over the desktop source
+  keep glyphs, unlabelled icon-only buttons, pasted close-X svgs and any new inline
+  icon svg from coming back.
 - **Desktop book cards put the cover first.** The card box is gone: each book
   is now just its cover, a little rounded with a soft warm shadow and a fine
   inner edge, and the title, author and a thin progress line sit on the page

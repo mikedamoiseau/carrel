@@ -5,7 +5,7 @@
 // each file through them, so the production bundle never imports this module.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 
 /** 1-based line of the character at `index`. */
 function lineAt(source: string, index: number): number {
@@ -165,15 +165,89 @@ export function scanTreeForOffNormStrokeWidth(root: string): Finding[] {
 // Spinner. The guards below keep migrated files on <Icon>.
 // ---------------------------------------------------------------------------
 
-/** Every `<svg` tag — a surface migrated to <Icon> has none. */
-export function findInlineSvg(source: string, file: string): Finding[] {
+export interface InlineSvgKeep {
+  /** Short name, the key of the `kept` tally the tree scan returns. */
+  name: string;
+  /** The one file the keep belongs to, relative to `src/`, with `/` separators. Omit for a tree-wide keep. */
+  file?: string;
+  /** Text that must sit in the svg's own opening tag. */
+  marker: string;
+  /** At most this many svgs may use the keep; one more fails. Omit for no limit. */
+  max?: number;
+  /** Why this svg is not an `Icon`. */
+  reason: string;
+}
+
+// The only inline `<svg>`s left in `src/`. Every other desktop icon is an
+// `<Icon>`. A keep names the marker its svg must carry in its own tag and, for
+// the file-bound ones, the file and how many are allowed, so a third caret or a
+// second svg in the ring's file fails instead of riding on the first.
+export const INLINE_SVG_KEEPS: InlineSvgKeep[] = [
+  {
+    name: "spinner",
+    marker: "animate-spin",
+    reason: "Loading spinners stay inline by convention (stroke 3 or 4); new ones use <Spinner> from Icon.tsx.",
+  },
+  {
+    name: "sort-caret",
+    file: "screens/Library.tsx",
+    marker: 'viewBox="0 0 8 5"',
+    max: 2,
+    reason: "The sort header's stacked up/down carets: two 8x5 solid triangles, a typographic marker rather than a glyph.",
+  },
+  {
+    name: "progress-ring",
+    file: "components/ReadingGoalRing.tsx",
+    marker: "-rotate-90",
+    max: 1,
+    reason: "A data chart, not an icon: its arc is a stroke-dasharray progress value.",
+  },
+];
+
+/**
+ * Every `<svg` that is not covered by a keep in `keeps`: a desktop icon is an
+ * `<Icon>`, never pasted inline. `kept`, when given, tallies the svgs each keep
+ * excused, so a caller can tell a live keep from a stale one.
+ */
+export function findUnkeptInlineSvg(
+  source: string,
+  file: string,
+  kept: Map<string, number> = new Map(),
+  keeps: InlineSvgKeep[] = INLINE_SVG_KEEPS,
+): Finding[] {
   const out: Finding[] = [];
+  const normalised = file.split(sep).join("/");
   const re = /<svg\b/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(source)) !== null) {
+    const openTag = source.slice(m.index, endOfOpeningTag(source, m.index));
+    const keep = keeps.find(
+      (k) =>
+        (k.file === undefined || k.file === normalised) &&
+        openTag.includes(k.marker) &&
+        (k.max === undefined || (kept.get(k.name) ?? 0) < k.max),
+    );
+    if (keep) {
+      kept.set(keep.name, (kept.get(keep.name) ?? 0) + 1);
+      continue;
+    }
     out.push({ file, line: lineAt(source, m.index), match: "<svg" });
   }
   return out;
+}
+
+export function scanTreeForInlineSvg(root: string): {
+  findings: Finding[];
+  files: number;
+  kept: Map<string, number>;
+} {
+  const findings: Finding[] = [];
+  const kept = new Map<string, number>();
+  const files = collectSourceFiles(root).filter((f) => f.endsWith(".tsx") && relative(root, f) !== join("components", "Icon.tsx"));
+  for (const file of files) {
+    findings.push(...findUnkeptInlineSvg(readFileSync(file, "utf8"), relative(root, file), kept));
+  }
+  return { findings, files: files.length, kept };
 }
 
 // Path prefixes of the three book glyphs that were pasted across the app

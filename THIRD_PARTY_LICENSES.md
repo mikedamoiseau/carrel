@@ -357,7 +357,10 @@ published packages `feather-icons` 4.29.2, `heroicons` 2.2.0 and 1.0.6, and
     (Feather `smile`, identical in Lucide) are identical to Feather.
   - **Desktop `src/components/Icon.tsx`:** `cloud` is identical to Feather;
     `x` is identical to Feather (and to Lucide and Heroicons v1); `info` has
-    the same geometry as Feather's `info` (and Lucide's).
+    the same geometry as Feather's `info` (and Lucide's). `file` and `grid`
+    are identical to Feather's (Lucide draws both differently), and
+    `upload-tray` (Feather `upload`), `link` and `log-out` are identical to
+    Feather's and to Lucide's in all seven Lucide versions checked.
 
 ```
 The MIT License (MIT)
@@ -395,6 +398,9 @@ SOFTWARE.
   - `bookmark` is an adaptation of the Heroicons v1 outline bookmark: the same
     outline with its points reordered to start at a different corner.
   - `x` has the same two strokes as Heroicons v1's `x`, as it does in Feather.
+  - `key` is an adaptation of the Heroicons v2 outline `key`: its short arc
+    stroke (`M15.75 5.25a3 3 0 013 3`) is Heroicons', and the full-circle bow
+    and the straight shaft are redrawn (one of its three strokes matches).
 
 The two upstream `LICENSE` files (v2 "Copyright (c) Tailwind Labs, Inc.", v1
 "Copyright (c) 2020 Refactoring UI Inc.") are identical apart from their
@@ -439,8 +445,8 @@ SOFTWARE.
   redrawn; for those, the versions checked are named.
   - **Desktop `Icon.tsx`:** `book`, and `eye-off`. Both match Lucide 0.300.0,
     0.344.0 and 0.400.0 exactly and differ from the 0.439.0 and later versions checked.
-  - **Desktop `src/components/PrivateModeBar.tsx`:** the inline eye-off glyph,
-    the same older Lucide `eye-off` drawing as above.
+    (`PrivateModeBar` draws its eye-off through `Icon` too.) Lucide also draws
+    `upload-tray`, `link` and `log-out` the same as Feather; see *Feather* above.
   - **Web UI theme toggle (`themeIconSvg` in `app.js`):** the light-mode sun,
     identical in all seven Lucide versions compared. Feather's
     sun is drawn differently.
@@ -474,10 +480,15 @@ Feather, Heroicons or Lucide exactly in the comparison:
 - **Web UI:** the detail view's `play`, `restart`, cloud and `more` glyphs
   (`DETAIL_ICONS` in `app.js`), the A-to-Z sort glyph in the Collections and
   Vocabulary toolbars, and the system-theme half-filled circle.
-- **Desktop `Icon.tsx`:** the remaining 29 of its 39 glyphs, among them the
+- **Desktop `Icon.tsx`:** the remaining 40 of its 56 glyphs, among them the
   chevrons, arrows, `plus`, `minus`, `menu`, `search`, `folder`, `cog`, the
-  reader-toolbar glyphs and `download`. Some were drawn on a 20 or 16 grid and
-  re-expressed on the 24 grid (see `docs/UX-CONVENTIONS.md`).
+  reader-toolbar glyphs, `download`, and the one-off shapes that moved onto the
+  module from inline svgs: `star`, `sparkle`, `trash`, `copy`, `user`,
+  `user-plus`, `stats`, `series`, `flashcards`, `circle` and `help-circle`.
+  Some were drawn on a 20 or 16 grid and re-expressed on the 24 grid (see
+  `docs/UX-CONVENTIONS.md`). Of `help-circle`, only its plain radius-9 outer
+  circle coincides with an upstream stroke (the circle in Heroicons v2's
+  `question-mark-circle`); its question mark and dot match nothing.
 
 ---
 

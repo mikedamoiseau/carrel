@@ -692,6 +692,12 @@ describe("CatalogBrowser signed-in indicator and sign out", () => {
 
     await waitFor(() => expect(screen.getByLabelText('catalog.signedInAs:{"name":"A"}')).toBeInTheDocument());
     expect(screen.queryByLabelText('catalog.signedInAs:{"name":"B"}')).not.toBeInTheDocument();
+
+    // The badge is one labelled image wrapping a hidden icon, with the name as its tooltip.
+    const badge = screen.getByRole("img", { name: 'catalog.signedInAs:{"name":"A"}' });
+    expect(badge.getAttribute("title")).toBe('catalog.signedInAs:{"name":"A"}');
+    expect(badge.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(badge.querySelector("svg title")).toBeNull();
   });
 
   it("signs out and surfaces a keychain failure", async () => {

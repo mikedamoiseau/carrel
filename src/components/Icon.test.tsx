@@ -66,6 +66,57 @@ describe("Icon", () => {
     }
   });
 
+  it("draws every chrome glyph at weight 2: only the book glyphs are 1.5", () => {
+    const weights = new Map(
+      ICON_NAMES.map((name) => [name, svgOf(name).querySelector("path")?.getAttribute("stroke-width") ?? null] as const),
+    );
+    const light = [...weights].filter(([, w]) => w === "1.5").map(([n]) => n);
+    expect(light.sort()).toEqual(["book", "book-open"]);
+  });
+
+  // Glyphs that were inline svgs before the one-offs moved onto the module.
+  const ONE_OFFS = [
+    "circle",
+    "copy",
+    "file",
+    "flashcards",
+    "grid",
+    "help-circle",
+    "key",
+    "link",
+    "log-out",
+    "series",
+    "sparkle",
+    "star",
+    "stats",
+    "trash",
+    "upload-tray",
+    "user",
+    "user-plus",
+  ] as const;
+
+  it.each(ONE_OFFS)("has a %s glyph: a stroked outline at weight 2 on the 24 grid", (name) => {
+    const svg = svgOf(name);
+    expect(svg.getAttribute("viewBox")).toBe("0 0 24 24");
+    const paths = [...svg.querySelectorAll("path")];
+    expect(paths.length).toBeGreaterThan(0);
+    for (const path of paths) {
+      expect(path.getAttribute("stroke-width")).toBe("2");
+      expect(path.getAttribute("fill")).toBeNull();
+    }
+  });
+
+  it("keeps the one-off glyphs distinct from each other and from the older map entries", () => {
+    const shape = (name: IconName) => [...svgOf(name).querySelectorAll("path")].map((p) => p.getAttribute("d")).join("|");
+    const shapes = ICON_NAMES.map(shape);
+    expect(new Set(shapes).size).toBe(shapes.length);
+  });
+
+  it("fills the star when asked, so a rating can colour it", () => {
+    expect(svgOf("star").getAttribute("fill")).toBe("none");
+    expect(svgOf("star", { filled: true }).getAttribute("fill")).toBe("currentColor");
+  });
+
   it("rejects an unknown name at compile time", () => {
     // @ts-expect-error — "nope" is not an IconName
     const name: IconName = "nope";

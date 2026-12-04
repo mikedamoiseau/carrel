@@ -710,9 +710,7 @@ function CatalogBrowserContent({ onClose, onBookImported, state, onAnimationEnd 
                         ) : row.status === "failed" ? (
                           <Icon name="x" size={14} className="text-red-500 shrink-0" />
                         ) : (
-                          <svg width="14" height="14" viewBox="0 0 20 20" fill="none" className="text-accent shrink-0">
-                            <path d="M4 10l4 4 8-8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
+                          <Icon name="check" size={14} className="text-accent shrink-0" />
                         )}
                         <span className="text-ink truncate flex-1">{row.name}</span>
                         {row.status === "done" && (
@@ -822,13 +820,9 @@ function CatalogBrowserContent({ onClose, onBookImported, state, onAnimationEnd 
                       <p className="text-sm font-medium text-ink flex items-center gap-1.5">
                         <span className="truncate">{cat.name}</span>
                         {catalogAuth[cat.url] && (
-                          <svg
-                            width="11" height="11" viewBox="0 0 24 24" fill="none" className="text-accent shrink-0"
-                            role="img" aria-label={t("catalog.signedInAs", { name: cat.name })}
-                          >
-                            <title>{t("catalog.signedInAs", { name: cat.name })}</title>
-                            <path d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 11-12 0 6 6 0 0112 0zM3 21l6.75-6.75" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
+                          <span role="img" aria-label={t("catalog.signedInAs", { name: cat.name })} title={t("catalog.signedInAs", { name: cat.name })} className="inline-flex shrink-0">
+                            <Icon name="key" size={11} className="text-accent" />
+                          </span>
                         )}
                       </p>
                       <p className="text-[11px] text-ink-muted truncate">{cat.url}</p>
@@ -842,9 +836,7 @@ function CatalogBrowserContent({ onClose, onBookImported, state, onAnimationEnd 
                         aria-label={t("catalog.signOut", { name: cat.name })}
                         title={t("catalog.signOutTitle")}
                       >
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-                          <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
+                        <Icon name="log-out" size={12} />
                       </button>
                     )}
                     <button

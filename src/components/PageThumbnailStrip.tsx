@@ -374,9 +374,7 @@ export default function PageThumbnailStrip({
           </div>
         ) : (
           <div className="flex-1 w-full flex items-center justify-center text-ink-muted/40">
-            <svg width="12" height="12" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
+            <Icon name="circle" size={12} />
           </div>
         )}
         <span
