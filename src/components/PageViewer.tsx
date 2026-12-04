@@ -1569,9 +1569,7 @@ function PdfTextLayer({
             className="w-5 h-5 rounded-full hover:scale-125 transition-transform flex items-center justify-center text-white/60 hover:text-white"
             aria-label={t("reader.dismiss")}
           >
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
-              <path d="M12 4L4 12M4 4l8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={12} />
           </button>
         </div>,
         document.body,

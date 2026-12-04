@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { comicExtractProgressPercent } from "../lib/comicExtractProgress";
+import { Icon } from "./Icon";
 
 interface ComicExtractProgressProps {
   /** Pages extracted so far. */
@@ -57,9 +58,7 @@ export default function ComicExtractProgress({
         aria-label={t("reader.dismiss")}
         title={t("reader.dismiss")}
       >
-        <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-          <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        <Icon name="x" size={14} />
       </button>
     </div>
   );

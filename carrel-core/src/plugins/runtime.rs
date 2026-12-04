@@ -6,6 +6,7 @@
 //! by an operation budget and a wall-clock watchdog; a misbehaving script
 //! aborts its invocation, never the app.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -35,6 +36,13 @@ pub trait HostServices: Send + Sync {
     fn import_from_url(&self, _url: &str) -> Result<String, String> {
         Err("import is not available in this context".to_string())
     }
+
+    /// Called at most once per plugin invocation that wrote to the library
+    /// (tags added or removed, a book imported), after the script has
+    /// finished, whether it returned or failed: a write made before a throw
+    /// is still committed. The shell uses it to refresh whatever shows the
+    /// library. Default no-op keeps `carrel-core` UI-free.
+    fn library_changed(&self) {}
 }
 
 /// Everything host functions may need, injected at load time.
@@ -50,6 +58,20 @@ pub struct PluginRuntime {
     ast: AST,
     /// Reset before every dispatch; read by the engine's progress hook.
     invocation_start: Arc<Mutex<Instant>>,
+    /// Set by a host function once it has written to the library; taken (and
+    /// cleared) by the `swap` at the end of every dispatch. One signal per
+    /// invocation, however many writes: a plugin tagging 200 books must not
+    /// make the shell reload 200 times.
+    ///
+    /// Deliberately never cleared at the *start* of a dispatch. The manager
+    /// runs a runtime without holding its lock (`handle_event` and `run_now`
+    /// both snapshot the `Arc` first), so two dispatches of one plugin can
+    /// overlap, and a clear at the start of the second would erase a write the
+    /// first has already made. With only the end-of-run `swap`, every write is
+    /// followed by its own dispatch's swap, so at least one signal always lands
+    /// after it; an overlap can at worst produce one extra refresh.
+    wrote_library: Arc<AtomicBool>,
+    services: Arc<dyn HostServices>,
 }
 
 impl PluginRuntime {
@@ -97,6 +119,7 @@ impl PluginRuntime {
             }
         });
 
+        let wrote_library = Arc::new(AtomicBool::new(false));
         for (permission, params) in granted {
             register_host_fns(
                 &mut engine,
@@ -104,6 +127,7 @@ impl PluginRuntime {
                 params.as_deref(),
                 network_hosts,
                 &deps,
+                &wrote_library,
             );
         }
 
@@ -115,6 +139,8 @@ impl PluginRuntime {
             engine,
             ast,
             invocation_start,
+            wrote_library,
+            services: deps.services,
         })
     }
 
@@ -129,10 +155,18 @@ impl PluginRuntime {
         let mut scope = Scope::new();
         // Accept any return type — a script may end on an expression; we
         // simply ignore whatever `on_event` evaluates to.
-        self.engine
+        let result = self
+            .engine
             .call_fn::<Dynamic>(&mut scope, &self.ast, "on_event", (event_to_map(event),))
             .map(|_| ())
-            .map_err(|e| CarrelError::internal(format!("plugin dispatch error: {e}")))
+            .map_err(|e| CarrelError::internal(format!("plugin dispatch error: {e}")));
+
+        // Signal on failure too: a script that wrote and then threw, or ran
+        // out of budget, has still changed the library.
+        if self.wrote_library.swap(false, Ordering::SeqCst) {
+            self.services.library_changed();
+        }
+        result
     }
 }
 
@@ -145,6 +179,7 @@ fn register_host_fns(
     params: Option<&str>,
     network_hosts: &[String],
     deps: &RuntimeDeps,
+    wrote_library: &Arc<AtomicBool>,
 ) {
     match permission {
         Permission::ReadLibrary => {
@@ -188,6 +223,7 @@ fn register_host_fns(
         }
         Permission::WriteTags => {
             let pool = deps.pool.clone();
+            let wrote = Arc::clone(wrote_library);
             engine.register_fn(
                 "add_tag",
                 move |book_id: &str, name: &str| -> Result<(), Box<EvalAltResult>> {
@@ -197,19 +233,26 @@ fn register_host_fns(
                         None => {
                             let id = uuid::Uuid::new_v4().to_string();
                             db::get_or_create_tag(&conn, &id, name).map_err(host_err)?;
+                            // The new tag shows in the Library's tag list even
+                            // if attaching it below fails.
+                            wrote.store(true, Ordering::SeqCst);
                             id
                         }
                     };
-                    db::add_tag_to_book(&conn, book_id, &tag_id).map_err(host_err)
+                    db::add_tag_to_book(&conn, book_id, &tag_id).map_err(host_err)?;
+                    wrote.store(true, Ordering::SeqCst);
+                    Ok(())
                 },
             );
             let pool = deps.pool.clone();
+            let wrote = Arc::clone(wrote_library);
             engine.register_fn(
                 "remove_tag",
                 move |book_id: &str, name: &str| -> Result<(), Box<EvalAltResult>> {
                     let conn = pool.get().map_err(host_err)?;
                     if let Some(tag_id) = db::get_tag_by_name(&conn, name).map_err(host_err)? {
                         db::remove_tag_from_book(&conn, book_id, &tag_id).map_err(host_err)?;
+                        wrote.store(true, Ordering::SeqCst);
                     }
                     Ok(())
                 },
@@ -270,10 +313,13 @@ fn register_host_fns(
         }
         Permission::ImportBooks => {
             let services = Arc::clone(&deps.services);
+            let wrote = Arc::clone(wrote_library);
             engine.register_fn(
                 "import_from_url",
                 move |url: &str| -> Result<String, Box<EvalAltResult>> {
-                    services.import_from_url(url).map_err(host_err)
+                    let id = services.import_from_url(url).map_err(host_err)?;
+                    wrote.store(true, Ordering::SeqCst);
+                    Ok(id)
                 },
             );
         }
@@ -529,13 +575,21 @@ mod tests {
     use super::*;
     use crate::events::ImportSource;
     use crate::models::BookFormat;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     struct MockServices {
         notes: Mutex<Vec<(String, String)>>,
         imports: Mutex<Vec<String>>,
+        /// What `import_from_url` returns; `None` means succeed.
+        import_error: Mutex<Option<String>>,
+        library_changes: AtomicUsize,
     }
 
     impl HostServices for MockServices {
+        fn library_changed(&self) {
+            self.library_changes.fetch_add(1, Ordering::SeqCst);
+        }
+
         fn notify(&self, title: &str, body: &str) {
             self.notes
                 .lock()
@@ -545,7 +599,10 @@ mod tests {
 
         fn import_from_url(&self, url: &str) -> Result<String, String> {
             self.imports.lock().unwrap().push(url.to_string());
-            Ok(format!("book-for-{url}"))
+            match self.import_error.lock().unwrap().clone() {
+                Some(e) => Err(e),
+                None => Ok(format!("book-for-{url}")),
+            }
         }
     }
 
@@ -561,6 +618,8 @@ mod tests {
         let services = Arc::new(MockServices {
             notes: Mutex::new(Vec::new()),
             imports: Mutex::new(Vec::new()),
+            import_error: Mutex::new(None),
+            library_changes: AtomicUsize::new(0),
         });
         Fixture {
             deps: RuntimeDeps {
@@ -1139,5 +1198,202 @@ mod tests {
         let err = rt.dispatch(&imported("b1")).unwrap_err().to_string();
         assert!(err.contains("import_from_url"), "got: {err}");
         assert!(f.services.imports.lock().unwrap().is_empty());
+    }
+
+    // --- library_changed: one signal per invocation that wrote ---
+
+    /// Load `script` with `granted`, run it once for a book that exists, and
+    /// hand back the fixture and the dispatch result.
+    fn run_once(
+        script: &str,
+        granted: &[Permission],
+    ) -> (Fixture, PluginRuntime, CarrelResult<()>) {
+        let f = fixture();
+        {
+            let conn = f.deps.pool.get().unwrap();
+            db::insert_book(&conn, &sample_book("b1", "Dune", "Herbert")).unwrap();
+        }
+        let rt = PluginRuntime::load(script, &perms(granted), &[], f.deps.clone()).unwrap();
+        let result = rt.dispatch(&imported("b1"));
+        (f, rt, result)
+    }
+
+    fn changes(f: &Fixture) -> usize {
+        f.services.library_changes.load(Ordering::SeqCst)
+    }
+
+    #[test]
+    fn many_add_tag_calls_signal_the_library_once() {
+        let (f, _rt, result) = run_once(
+            r#"fn on_event(event) {
+                add_tag(event.book_id, "a");
+                add_tag(event.book_id, "b");
+                add_tag(event.book_id, "c");
+            }"#,
+            &[Permission::WriteTags],
+        );
+        result.unwrap();
+        assert_eq!(changes(&f), 1);
+    }
+
+    #[test]
+    fn remove_tag_signals_the_library() {
+        let f = fixture();
+        {
+            let conn = f.deps.pool.get().unwrap();
+            db::insert_book(&conn, &sample_book("b1", "Dune", "Herbert")).unwrap();
+            db::get_or_create_tag(&conn, "t1", "epic").unwrap();
+            db::add_tag_to_book(&conn, "b1", "t1").unwrap();
+        }
+        let rt = PluginRuntime::load(
+            r#"fn on_event(event) { remove_tag(event.book_id, "epic"); }"#,
+            &perms(&[Permission::WriteTags]),
+            &[],
+            f.deps.clone(),
+        )
+        .unwrap();
+        rt.dispatch(&imported("b1")).unwrap();
+        assert_eq!(changes(&f), 1);
+        let conn = f.deps.pool.get().unwrap();
+        assert!(db::get_book_tags(&conn, "b1").unwrap().is_empty());
+    }
+
+    #[test]
+    fn remove_tag_of_an_unknown_tag_wrote_nothing_and_stays_silent() {
+        let (f, _rt, result) = run_once(
+            r#"fn on_event(event) { remove_tag(event.book_id, "never-created"); }"#,
+            &[Permission::WriteTags],
+        );
+        result.unwrap();
+        assert_eq!(changes(&f), 0);
+    }
+
+    #[test]
+    fn read_only_script_stays_silent() {
+        let (f, _rt, result) = run_once(
+            r#"fn on_event(event) { find_books("Dune"); get_book(event.book_id); }"#,
+            &[Permission::ReadLibrary],
+        );
+        result.unwrap();
+        assert_eq!(changes(&f), 0);
+    }
+
+    #[test]
+    fn notify_only_script_stays_silent() {
+        let (f, _rt, result) = run_once(
+            r#"fn on_event(event) { notify("hi", "there"); }"#,
+            &[Permission::Notify],
+        );
+        result.unwrap();
+        assert_eq!(f.services.notes.lock().unwrap().len(), 1);
+        assert_eq!(changes(&f), 0);
+    }
+
+    #[test]
+    fn script_without_a_write_grant_stays_silent() {
+        let (f, _rt, result) = run_once(
+            r#"fn on_event(event) { add_tag(event.book_id, "x"); }"#,
+            &[Permission::ReadLibrary],
+        );
+        assert!(result.is_err());
+        assert_eq!(changes(&f), 0);
+    }
+
+    #[test]
+    fn write_then_throw_still_signals_once() {
+        let (f, _rt, result) = run_once(
+            r#"fn on_event(event) { add_tag(event.book_id, "x"); throw "x"; }"#,
+            &[Permission::WriteTags],
+        );
+        assert!(result.is_err());
+        let conn = f.deps.pool.get().unwrap();
+        assert_eq!(db::get_book_tags(&conn, "b1").unwrap().len(), 1);
+        assert_eq!(changes(&f), 1);
+    }
+
+    #[test]
+    fn write_then_budget_abort_still_signals_once() {
+        let (f, _rt, result) = run_once(
+            r#"fn on_event(event) {
+                add_tag(event.book_id, "x");
+                let n = 0;
+                loop { n += 1; }
+            }"#,
+            &[Permission::WriteTags],
+        );
+        assert!(result.is_err());
+        assert_eq!(changes(&f), 1);
+    }
+
+    #[test]
+    fn add_tag_that_creates_the_tag_then_fails_to_attach_still_signals() {
+        // Unknown book id: the tag row is created, then attaching it is
+        // refused by the foreign key. The new tag is already in the library.
+        let (f, _rt, result) = run_once(
+            r#"fn on_event(event) { add_tag("no-such-book", "x"); }"#,
+            &[Permission::WriteTags],
+        );
+        assert!(result.is_err());
+        let conn = f.deps.pool.get().unwrap();
+        assert!(db::get_tag_by_name(&conn, "x").unwrap().is_some());
+        assert_eq!(changes(&f), 1);
+    }
+
+    #[test]
+    fn each_dispatch_that_writes_signals_once() {
+        let (f, rt, result) = run_once(
+            r#"fn on_event(event) { add_tag(event.book_id, "x"); }"#,
+            &[Permission::WriteTags],
+        );
+        result.unwrap();
+        assert_eq!(changes(&f), 1);
+        rt.dispatch(&imported("b1")).unwrap();
+        assert_eq!(changes(&f), 2, "each writing invocation signals on its own");
+    }
+
+    #[test]
+    fn a_read_only_dispatch_after_a_writing_one_stays_silent() {
+        // Writes only for the BookImported event (run_once's dispatch);
+        // AppStarted is read-only.
+        let (f, rt, result) = run_once(
+            r#"fn on_event(event) {
+                if event.type == "BookImported" { add_tag(event.book_id, "x"); }
+            }"#,
+            &[Permission::WriteTags],
+        );
+        result.unwrap();
+        assert_eq!(changes(&f), 1);
+        rt.dispatch(&CarrelEvent::AppStarted).unwrap();
+        assert_eq!(changes(&f), 1);
+    }
+
+    #[test]
+    fn successful_import_signals_the_library_once() {
+        let (f, _rt, result) = run_once(
+            r#"fn on_event(event) {
+                import_from_url("https://x.test/a.epub");
+                import_from_url("https://x.test/b.epub");
+            }"#,
+            &[Permission::ImportBooks],
+        );
+        result.unwrap();
+        assert_eq!(f.services.imports.lock().unwrap().len(), 2);
+        assert_eq!(changes(&f), 1);
+    }
+
+    #[test]
+    fn failed_import_stays_silent() {
+        let f = fixture();
+        *f.services.import_error.lock().unwrap() = Some("boom".into());
+        let rt = PluginRuntime::load(
+            r#"fn on_event(event) { import_from_url("https://x.test/a.epub"); }"#,
+            &perms(&[Permission::ImportBooks]),
+            &[],
+            f.deps.clone(),
+        )
+        .unwrap();
+        assert!(rt.dispatch(&imported("b1")).is_err());
+        assert_eq!(f.services.imports.lock().unwrap().len(), 1);
+        assert_eq!(changes(&f), 0);
     }
 }

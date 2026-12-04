@@ -7,6 +7,7 @@ import ShareCardDialog from "./ShareCardDialog";
 import { DRAWER_RIGHT_CLASS, DRAWER_SCRIM_CLASS, presenceAttrs, useHeldWhileClosed } from "../hooks/usePresence";
 import { withPresence, type PresenceProps } from "./withPresence";
 import type { Book } from "../types";
+import { Icon } from "./Icon";
 
 interface Highlight {
   id: string;
@@ -153,9 +154,7 @@ function HighlightsPanelContent({ bookId, onClose, onGoToChapter, onMutate, stat
               className="p-1 text-ink-muted hover:text-ink transition-colors rounded"
               aria-label={t("highlights.closeLabel")}
             >
-              <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-                <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
+              <Icon name="x" size={18} />
             </button>
           </div>
         </div>
@@ -234,10 +233,7 @@ function HighlightsPanelContent({ bookId, onClose, onGoToChapter, onMutate, stat
                         aria-label={t("shareCard.entryLabel")}
                         title={t("shareCard.entryLabel")}
                       >
-                        <svg width="12" height="12" viewBox="0 0 20 20" fill="none">
-                          <path d="M10 3v9M10 3l-3 3M10 3l3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                          <path d="M4 11v4a1 1 0 001 1h10a1 1 0 001-1v-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
+                        <Icon name="upload-tray" size={12} />
                       </button>
                       <button
                         onClick={() => handleDeleteHighlight(h.id)}
@@ -248,9 +244,7 @@ function HighlightsPanelContent({ bookId, onClose, onGoToChapter, onMutate, stat
                         {deletingId === h.id ? (
                           <div className="w-3 h-3 border border-ink-muted/40 border-t-ink-muted rounded-full animate-spin" />
                         ) : (
-                          <svg width="12" height="12" viewBox="0 0 20 20" fill="none">
-                            <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                          </svg>
+                          <Icon name="x" size={12} />
                         )}
                       </button>
                     </div>

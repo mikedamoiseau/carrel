@@ -12,6 +12,12 @@ function lineAt(source: string, index: number): number {
   return source.slice(0, index).split("\n").length;
 }
 
+/** A path with `/` separators, so a keep names its file the same on every platform. */
+const posix = (path: string): string => path.split("\\").join("/");
+
+/** `Icon.tsx` is the one module that may hold glyph path data and the `Spinner` svg. */
+const isIconModule = (rel: string): boolean => posix(rel) === "components/Icon.tsx";
+
 export interface Finding {
   file: string;
   line: number;
@@ -133,18 +139,17 @@ export function findOffNormStrokeWidth(source: string, file: string): Finding[] 
   return out;
 }
 
+// A spinner is an svg whose own opening tag carries the whole class
+// `animate-spin`: not `animate-spin-slow`, and not a child element's class.
+// Both the stroke scanner and the inline-svg keep use this one definition.
+const SPINNER_CLASS = /(?<![\w-])animate-spin(?![\w-])/;
+
 function enclosingSvgIsSpinner(source: string, pos: number): boolean {
   // Find the nearest preceding "<svg" tag. We don't need a real parser:
   // there are no nested SVGs in this codebase.
-  const head = source.slice(0, pos);
-  const svgStart = head.lastIndexOf("<svg");
+  const svgStart = source.slice(0, pos).lastIndexOf("<svg");
   if (svgStart < 0) return false;
-  // Slice from "<svg" through the strokeWidth match — captures the opening
-  // tag's attributes plus any intervening JSX. If "animate-spin" appears
-  // anywhere in that slice (typically as a className on the svg element or
-  // a wrapping element), treat the match as a spinner.
-  const slice = source.slice(svgStart, pos);
-  return slice.includes("animate-spin");
+  return SPINNER_CLASS.test(source.slice(svgStart, endOfOpeningTag(source, svgStart)));
 }
 
 export function scanTreeForOffNormStrokeWidth(root: string): Finding[] {
@@ -162,40 +167,129 @@ export function scanTreeForOffNormStrokeWidth(root: string): Finding[] {
 // Desktop icons — `components/Icon.tsx` is the single source of glyphs. Its
 // stroke weights are typed `1.5 | 2`, so `pnpm run type-check` rejects a third
 // weight; the `strokeWidth=` scanner above still covers inline svgs and the
-// Spinner. The guards below keep migrated files on <Icon>.
+// Spinner. The guards below keep every desktop icon on <Icon>, tree-wide.
 // ---------------------------------------------------------------------------
 
-/** Every `<svg` tag — a surface migrated to <Icon> has none. */
-export function findInlineSvg(source: string, file: string): Finding[] {
+export interface InlineSvgKeep {
+  /** Short name, the key of the `kept` tally the tree scan returns. */
+  name: string;
+  /** The one file the keep belongs to, relative to `src/`, with `/` separators. Omit for a tree-wide keep. */
+  file?: string;
+  /** What the svg's own opening tag must match. */
+  marker: RegExp;
+  /** At most this many svgs may use the keep; one more fails. */
+  max: number;
+  /** Why this svg is not an `Icon`. */
+  reason: string;
+}
+
+// The only inline `<svg>`s left in `src/`. Every other desktop icon is an
+// `<Icon>`. A keep names the marker its svg must carry in its own tag and how
+// many may use it (the spinner's max is today's count, so a new spinner uses
+// `<Spinner>`), and the file-bound ones name their file, so a third caret or a
+// second svg in the ring's file fails instead of riding on the first.
+export const INLINE_SVG_KEEPS: InlineSvgKeep[] = [
+  {
+    name: "spinner",
+    marker: SPINNER_CLASS,
+    max: 9,
+    reason: "Loading spinners stay inline by convention (stroke 3 or 4); new ones use <Spinner> from Icon.tsx.",
+  },
+  {
+    name: "sort-caret",
+    file: "screens/Library.tsx",
+    marker: /viewBox="0 0 8 5"/,
+    max: 2,
+    reason: "The sort header's stacked up/down carets: two 8x5 solid triangles, a typographic marker rather than a glyph.",
+  },
+  {
+    name: "progress-ring",
+    file: "components/ReadingGoalRing.tsx",
+    marker: /-rotate-90/,
+    max: 1,
+    reason: "A data chart, not an icon: its arc is a stroke-dasharray progress value.",
+  },
+];
+
+/**
+ * Every `<svg` that is not covered by a keep in `INLINE_SVG_KEEPS`: a desktop
+ * icon is an `<Icon>`, never pasted inline. `kept`, when given, tallies the
+ * svgs each keep excused (across calls, if the same map is passed), so a caller
+ * can tell a live keep from a stale one.
+ */
+export function findUnkeptInlineSvg(source: string, file: string, kept: Map<string, number> = new Map()): Finding[] {
   const out: Finding[] = [];
+  const normalised = posix(file);
   const re = /<svg\b/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(source)) !== null) {
+    const openTag = source.slice(m.index, endOfOpeningTag(source, m.index));
+    const keep = INLINE_SVG_KEEPS.find(
+      (k) => (k.file === undefined || k.file === normalised) && k.marker.test(openTag) && (kept.get(k.name) ?? 0) < k.max,
+    );
+    if (keep) {
+      kept.set(keep.name, (kept.get(keep.name) ?? 0) + 1);
+      continue;
+    }
     out.push({ file, line: lineAt(source, m.index), match: "<svg" });
   }
   return out;
+}
+
+export function scanTreeForInlineSvg(root: string): {
+  findings: Finding[];
+  files: number;
+  kept: Map<string, number>;
+} {
+  const findings: Finding[] = [];
+  const kept = new Map<string, number>();
+  const files = collectSourceFiles(root).filter((f) => f.endsWith(".tsx") && !isIconModule(relative(root, f)));
+  for (const file of files) {
+    findings.push(...findUnkeptInlineSvg(readFileSync(file, "utf8"), relative(root, file), kept));
+  }
+  return { findings, files: files.length, kept };
 }
 
 // Path prefixes of the three book glyphs that were pasted across the app
 // before `Icon` existed.
 const RAW_BOOK_GLYPHS = ["M4 19.5v-15A2.5", "M6.5 2H20v20H6.5A2.5", "M12 6.042A8.967"];
 
-export function scanTreeForRawBookGlyph(root: string): Finding[] {
+/**
+ * Every occurrence of a `needles` string in a `.ts`/`.tsx` file under `root`,
+ * `Icon.tsx` excluded: the one module that may hold a glyph's path data.
+ */
+export function scanTreeForRawPaths(root: string, needles: string[]): Finding[] {
   const out: Finding[] = [];
   for (const file of collectSourceFiles(root)) {
     const rel = relative(root, file);
-    if (rel === join("components", "Icon.tsx")) continue;
+    if (isIconModule(rel)) continue;
     const source = readFileSync(file, "utf8");
-    for (const glyph of RAW_BOOK_GLYPHS) {
-      let at = source.indexOf(glyph);
+    for (const needle of needles) {
+      let at = source.indexOf(needle);
       while (at >= 0) {
-        out.push({ file: rel, line: lineAt(source, at), match: glyph });
-        at = source.indexOf(glyph, at + 1);
+        out.push({ file: rel, line: lineAt(source, at), match: needle });
+        at = source.indexOf(needle, at + 1);
       }
     }
   }
   return out;
 }
+
+export const scanTreeForRawBookGlyph = (root: string): Finding[] =>
+  scanTreeForRawPaths(root, RAW_BOOK_GLYPHS);
+
+// Path data of the close X as it was pasted across the app: the 20-grid form
+// (most of them), its 24-grid and 16-grid forms, and a fourth drawn the other
+// way round. The one X lives in `Icon.tsx` as `x`.
+const RAW_CLOSE_X_PATHS = [
+  "M15 5L5 15M5 5l10 10",
+  "M18 6L6 18M6 6l12 12",
+  "M12 4L4 12M4 4l8 8",
+  "M4 4l12 12M16 4L4 16",
+];
+
+export const scanTreeForRawCloseX = (root: string): Finding[] =>
+  scanTreeForRawPaths(root, RAW_CLOSE_X_PATHS);
 
 /** Index just past the `>` that closes the JSX opening tag starting at `start`. */
 function endOfOpeningTag(source: string, start: number): number {
@@ -515,7 +609,7 @@ export function findGlyphIcons(source: string, file: string, keeps: GlyphKeep[] 
     if (allGlyphs) flagTokens(body, i + 1, true);
     i = stop - 1;
   }
-  const normalised = file.split("\\").join("/");
+  const normalised = posix(file);
   const excused = (line: string, cp: number) =>
     keeps.some(
       (k) =>

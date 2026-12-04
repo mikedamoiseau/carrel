@@ -257,10 +257,7 @@ function CollectionRow({
           }}
           title={t("collections.exportCollection")}
         >
-          <svg width="13" height="13" viewBox="0 0 20 20" fill="none">
-            <path d="M13 3H7a2 2 0 00-2 2v10a2 2 0 002 2h6a2 2 0 002-2V5a2 2 0 00-2-2z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-            <path d="M9 1h4a2 2 0 012 2v10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Icon name="copy" size={13} />
         </button>
         {shareMenuPresence.mounted && (
           <>
@@ -322,9 +319,7 @@ function CollectionRow({
         onClick={(e) => { e.stopPropagation(); onEdit(); }}
         title={t("collections.editCollection")}
       >
-        <svg width="13" height="13" viewBox="0 0 20 20" fill="none">
-          <path d="M13.586 3.586a2 2 0 112.828 2.828l-9.5 9.5-3.5 1 1-3.5 9.172-9.828z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Icon name="pencil" size={13} />
       </button>
       )}
       {/* Delete button */}
@@ -337,15 +332,7 @@ function CollectionRow({
           setConfirmDelete(true);
         }}
       >
-        <svg width="13" height="13" viewBox="0 0 20 20" fill="none">
-          <path
-            d="M7 4h6M4 7h12M6 7l1 10h6l1-10"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <Icon name="trash" size={13} />
       </button>
       )}
     {copyFeedback && createPortal(
@@ -402,16 +389,7 @@ function Section({
         aria-controls={controlsId}
         className="w-full flex items-center gap-1.5 px-3 pt-2 pb-1 text-left transition-colors enabled:hover:text-ink disabled:cursor-default"
       >
-        <svg
-          aria-hidden="true"
-          width="10"
-          height="10"
-          viewBox="0 0 20 20"
-          fill="none"
-          className={`shrink-0 text-ink-muted transition-transform ${expanded ? "" : "-rotate-90"}`}
-        >
-          <path d="M5 8l5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Icon name="chevron-down" size={10} className={`shrink-0 text-ink-muted transition-transform ${expanded ? "" : "-rotate-90"}`} />
         <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{label}</span>
       </button>
       <div id={controlsId}>
@@ -495,9 +473,7 @@ function RuleRow({
         className="shrink-0 p-0.5 text-ink-muted hover:text-accent transition-colors"
         aria-label={t("collections.removeRule")}
       >
-        <svg width="13" height="13" viewBox="0 0 20 20" fill="none">
-          <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        <Icon name="x" size={13} />
       </button>
     </div>
   );
@@ -594,9 +570,7 @@ function CollectionForm({
           className="p-1 text-ink-muted hover:text-ink transition-colors rounded"
           aria-label={t("common.back")}
         >
-          <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-            <path d="M12 4l-6 6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Icon name="chevron-left" size={16} />
         </button>
         <h2 className="font-serif text-base font-semibold text-ink">{initial ? t("collections.editCollection") : t("collections.newCollection")}</h2>
       </div>
@@ -933,9 +907,7 @@ export default function CollectionsSidebar({
                 className="p-1 text-ink-muted hover:text-ink transition-colors rounded"
                 aria-label={t("collections.closeLabel")}
               >
-                <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-                  <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
+                <Icon name="x" size={18} />
               </button>
             </div>
 
@@ -962,9 +934,7 @@ export default function CollectionsSidebar({
                     title={t("collections.clearFilter")}
                     className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-ink-muted hover:text-ink transition-colors"
                   >
-                    <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-                      <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
+                    <Icon name="x" size={14} />
                   </button>
                 )}
               </div>
@@ -1033,9 +1003,7 @@ export default function CollectionsSidebar({
                         onSelectSeries(s.name);
                       }}
                     >
-                      <svg width="14" height="14" viewBox="0 0 20 20" fill="none" className="shrink-0">
-                        <path d="M4 4h3v12H4zM9 4h3v12H9zM14 6h3v8h-3z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                      </svg>
+                      <Icon name="series" size={14} className="shrink-0" />
                       <span className="flex-1 text-left truncate">{s.name}</span>
                       <span className="text-[10px] text-ink-muted/60 tabular-nums">{s.count}</span>
                     </button>
@@ -1057,9 +1025,7 @@ export default function CollectionsSidebar({
                     aria-label={t("collections.dismissSuggestions", "Dismiss suggestions")}
                     title={t("collections.dismissSuggestions", "Dismiss suggestions")}
                   >
-                    <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-                      <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
+                    <Icon name="x" size={14} />
                   </button>
                 </div>
                 <div className="space-y-2">
@@ -1130,9 +1096,7 @@ export default function CollectionsSidebar({
                     <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                   </svg>
                 ) : (
-                  <svg width="13" height="13" viewBox="0 0 20 20" fill="none">
-                    <path d="M10 2l2.5 5.5L18 10l-5.5 2.5L10 18l-2.5-5.5L2 10l5.5-2.5z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                  </svg>
+                  <Icon name="sparkle" size={13} />
                 )}
                 {t("collections.suggest", "Suggest Collections")}
               </button>

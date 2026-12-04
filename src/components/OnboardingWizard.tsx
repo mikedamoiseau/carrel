@@ -90,11 +90,7 @@ function ImportStep({
     <div className="text-center">
       <div className="mb-6 flex justify-center">
         <div className="w-16 h-16 rounded-2xl bg-accent-light flex items-center justify-center">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-accent">
-            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" y1="3" x2="12" y2="15" />
-          </svg>
+          <Icon name="upload-tray" size={28} className="text-accent" />
         </div>
       </div>
       <h2 id="onboarding-title" className="font-serif text-2xl font-semibold text-ink mb-2">
@@ -135,10 +131,7 @@ function ImportStep({
           onClick={onImport}
           className="flex items-center gap-3 px-4 py-3.5 bg-warm-subtle rounded-xl text-left hover:bg-warm-border transition-colors"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-ink shrink-0">
-            <path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z" />
-            <polyline points="13 2 13 9 20 9" />
-          </svg>
+          <Icon name="file" size={20} className="text-ink shrink-0" />
           <div>
             <div className="text-sm font-medium text-ink">{t("onboarding.import.addFiles")}</div>
             <div className="text-xs text-ink-muted">{t("onboarding.import.addFilesHint")}</div>
@@ -149,9 +142,7 @@ function ImportStep({
           onClick={onImportFolder}
           className="flex items-center gap-3 px-4 py-3.5 bg-warm-subtle rounded-xl text-left hover:bg-warm-border transition-colors"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-ink shrink-0">
-            <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" />
-          </svg>
+          <Icon name="folder" size={20} className="text-ink shrink-0" />
           <div>
             <div className="text-sm font-medium text-ink">{t("onboarding.import.importFolder")}</div>
             <div className="text-xs text-ink-muted">{t("onboarding.import.importFolderHint")}</div>
@@ -181,22 +172,14 @@ function TipsStep({ onComplete }: { onComplete: () => void }) {
     },
     {
       icon: (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent">
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
+        <Icon name="search" size={16} className="text-accent" />
       ),
       title: t("onboarding.tips.catalogs"),
       desc: t("onboarding.tips.catalogsDesc"),
     },
     {
       icon: (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-accent">
-          <rect x="3" y="3" width="7" height="7" />
-          <rect x="14" y="3" width="7" height="7" />
-          <rect x="3" y="14" width="7" height="7" />
-          <rect x="14" y="14" width="7" height="7" />
-        </svg>
+        <Icon name="grid" size={16} className="text-accent" />
       ),
       title: t("onboarding.tips.dragDrop"),
       desc: t("onboarding.tips.dragDropDesc"),
@@ -207,9 +190,7 @@ function TipsStep({ onComplete }: { onComplete: () => void }) {
     <div className="text-center">
       <div className="mb-6 flex justify-center">
         <div className="w-16 h-16 rounded-full bg-accent-light flex items-center justify-center">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-accent">
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
+          <Icon name="check" size={28} className="text-accent" />
         </div>
       </div>
       <h2 id="onboarding-title" className="font-serif text-2xl font-semibold text-ink mb-2">

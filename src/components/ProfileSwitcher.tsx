@@ -6,6 +6,7 @@ import { friendlyError, isLockRequired } from "../lib/errors";
 import ConfirmDialog from "./ConfirmDialog";
 import ProfileUnlockDialog from "./ProfileUnlockDialog";
 import { OVERLAY_EXIT_MS, POPOVER_CLASS, popoverAttrs, usePresence } from "../hooks/usePresence";
+import { Icon } from "./Icon";
 
 interface Profile {
   name: string;
@@ -152,11 +153,7 @@ export default function ProfileSwitcher({ onSwitch }: ProfileSwitcherProps) {
         title={t("profiles.manageProfiles")}
         aria-label={t("profiles.manageProfiles")}
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-          <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M4 21v-1a6 6 0 0112 0v1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          <path d="M20 11v4m-2-2h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
+        <Icon name="user-plus" size={14} />
       </button>
     );
   }
@@ -167,14 +164,9 @@ export default function ProfileSwitcher({ onSwitch }: ProfileSwitcherProps) {
         onClick={() => { setOpen(!open); if (!open) loadProfiles(); }}
         className="flex items-center gap-1.5 px-2 py-1 text-xs text-ink-muted hover:text-ink bg-warm-subtle hover:bg-warm-border rounded-lg transition-colors"
       >
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-          <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M4 21v-1a6 6 0 0112 0v1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
+        <Icon name="user" size={12} />
         {activeProfile}
-        <svg width="10" height="10" viewBox="0 0 20 20" fill="none" className={`transition-transform ${open ? "rotate-180" : ""}`}>
-          <path d="M5 7l5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Icon name="chevron-down" size={10} className={`transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
 
       {mounted && (
@@ -216,9 +208,7 @@ export default function ProfileSwitcher({ onSwitch }: ProfileSwitcherProps) {
                   className="opacity-0 group-hover:opacity-100 p-0.5 text-ink-muted hover:text-red-500 transition-all"
                   aria-label={t("profiles.deleteLabel", { name: p.name })}
                 >
-                  <svg width="12" height="12" viewBox="0 0 20 20" fill="none">
-                    <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  </svg>
+                  <Icon name="x" size={12} />
                 </button>
               )}
             </div>
@@ -284,9 +274,7 @@ export default function ProfileSwitcher({ onSwitch }: ProfileSwitcherProps) {
               onClick={() => setCreating(true)}
               className="w-full px-3 py-2 text-xs text-ink-muted hover:text-accent hover:bg-warm-subtle transition-colors text-left flex items-center gap-1.5"
             >
-              <svg width="12" height="12" viewBox="0 0 20 20" fill="none">
-                <path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
+              <Icon name="plus" size={12} />
               {t("profiles.newProfile")}
             </button>
           )}

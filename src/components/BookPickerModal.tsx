@@ -5,6 +5,7 @@ import type { BookGridItem } from "../types";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
 import { withPresence, type PresenceProps } from "./withPresence";
+import { Icon } from "./Icon";
 
 interface BookPickerModalProps {
   /** Currently-selected book in the pane that's being changed. Hidden
@@ -105,14 +106,7 @@ function BookPickerContent({
               className="p-1.5 text-ink-muted hover:text-ink hover:bg-warm-subtle rounded-lg transition-colors"
               aria-label={t("common.close")}
             >
-              <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
-                <path
-                  d="M4 4l12 12M16 4L4 16"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <Icon name="x" size={16} />
             </button>
           </div>
 

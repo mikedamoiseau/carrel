@@ -55,23 +55,52 @@ values (`stroke: 1.5 | 2`), so a third weight fails `pnpm run type-check`; the
 `Spinner`. `Icon` has no per-use weight override on purpose.
 
 A glyph that was drawn on a 20 or 16 grid is re-expressed on the 24 grid
-(coordinates ×1.2 or ×1.5), so at a given `size` it spans the same pixels. The
-stroke is in grid units, so a 2 on the 24 grid is thinner on screen than a 2 on
-the old 20 grid at the same size (1.5 px against 1.8 px at 18 px) — which also
-makes glyphs from the two grids match each other.
+(coordinates ×1.2 or ×1.5), so at a given `size` it spans the same pixels, except
+where drifted copies of one glyph were merged into a single entry (the close X,
+the chevrons and a few others, listed below). The stroke is in grid units, so a 2
+on the 24 grid is thinner on screen than a 2 on the old 20 grid at the same size
+(1.5 px against 1.8 px at 18 px) — which also makes glyphs from the two grids
+match each other.
 
-Not migrated yet: 83 inline `<svg>`s remain in 32 files. Of those, 9 are
-`animate-spin` spinners (which stay inline by convention), 31 are close-X copies
-in 21 files (the 20-grid `M15 5L5 15M5 5l10 10`, its 24- and 16-grid forms, and
-a fourth `M4 4l12 12M16 4L4 16`), and 43 are one-off shapes in 19 files, all
-different from each other as written, some of them redrawn copies of a glyph the
-map already has. They should become `<Icon name="x" />` and friends; the backlog
-entry `docs/backlog/desktop-inline-svgs-not-yet-on-icon.md` has the counts and
-the reason. Source guards in `uxConsistency.audit.test.ts` hold Library,
-`BookCard`, `BookCardSlot`, `TagFilter`, `WantToReadToggle`, `ReaderPane`,
-`OverflowMenu` and `PrivateModeToggle` to no inline `<svg>`. The one exception is
-Library's two 8×5 solid sort carets (the ▲▼ in the sort header), which the guard
-allows by count and by their `viewBox="0 0 8 5"`.
+Every desktop icon goes through `Icon`. Twelve inline `<svg>`s are left in
+`src/`: nine `animate-spin` spinners (which stay inline by convention;
+`<Spinner />` is for new ones), Library's two 8×5 solid sort carets (the ▲▼ in
+the sort header, a typographic marker rather than a glyph) and the reading-goal
+ring (a `stroke-dasharray` progress chart, not an icon). A tree-wide test in
+`uxConsistency.audit.test.ts` fails on any other `<svg>` in any `src/**/*.tsx`
+file outside `Icon.tsx` and tests. Its keep list is named data
+(`INLINE_SVG_KEEPS` in `uxConsistency.audit.ts`, each with a reason and a
+`max`): the spinner keep allows nine, today's count, so a tenth inline spinner
+fails and the author reaches for `<Spinner />`; the file-bound keeps carry their
+file and count, so a third caret in Library or a second svg in the ring's file
+fails too. A close X is `<Icon name="x" />`; a second guard fails if one of its
+four old pasted path forms, or the book glyph's three, returns outside
+`Icon.tsx`. To add a glyph, add it to the map (weight 2, unless it is a book
+glyph), not inline.
+
+Folding the one-offs onto shared entries changed some glyphs, so a given icon can
+look different from before:
+
+- **Heavier.** Glyphs drawn on the 24 grid at weight 1.5 are now weight 2, a
+  third heavier: the catalog browser's key and sign-out, the profile switcher's
+  user and add-user, and the onboarding upload tray (28 px), file and folder
+  (20 px). Chrome drawn at 1.5 on a 20 grid (1.8 in 24-grid units) is about 11%
+  heavier; chrome drawn at 2 on a 20 grid (2.4) is a touch lighter.
+- **Larger or smaller.** The chevrons that had been redrawn per call site now use
+  the one entry, which spans 60% of the box where the copies spanned 50% (about
+  20% larger). The pencil draws up to about 20% larger, and the onboarding
+  completion check (28 px) about 12% smaller. The close X keeps its 50%-of-the-box
+  size (one old form filled 60%, so it draws about 17% smaller). Box sizes were
+  kept, so layout does not move.
+- **Merged drawings.** The trash can (the Collections sidebar's plain bin and
+  the Vocabulary panel's bin with a lid handle) is one entry, the Vocabulary
+  one. The file icon (the import menu's and the onboarding's) is one entry, and
+  the onboarding folder takes the map's `folder`. The tray-and-arrow glyph is
+  Feather's `upload`, used by the onboarding and by the highlights' share button;
+  the share button's own 20-grid drawing spanned 4.8 to 19.2 on the 24 grid and
+  the tray spans 3 to 21, about 25% wider.
+- **Filled.** A filled bookmark also carries the 2-unit stroke around its fill,
+  about a pixel larger at 14 px.
 
 Two more guards run over all of `src/`:
 
@@ -255,6 +284,16 @@ that can happen while a book is open therefore has to survive that gap:
   reads the count through `useSyncExternalStore` and reloads when it moved while
   it was hidden. A write that changes only reading progress needs nothing: the
   Library refreshes that on every return.
+- **A write made by the backend** (a plugin tagging or importing) has no
+  frontend caller to notify. `carrel-core` reports it through
+  `HostServices::library_changed` once per plugin run that wrote, the desktop
+  shell emits the Tauri event `library-changed`, and
+  `startLibraryChangeListener()` (`lib/libraryChanges.ts`, started by
+  `ScanEventsHost`) turns it into `notifyLibraryChanged()`, at most once per
+  second (a bulk import runs the auto-tagger once per book, and each notify
+  reloads a visible Library in full). A new host
+  function that writes to the library must set the runtime's write flag, or
+  the Library will not hear about it.
 - **A listener for an app-wide event does not live in a Library effect.** A
   plain event, or a `listen()` from `@tauri-apps/api/event`, is missed while the
   Library is hidden. Keep the state in a module store that attaches its
@@ -457,15 +496,33 @@ beneath it.
   transitions".
 - **Hover** lifts the wrapper with the `translate` property (never
   `transform`) and fades a deeper `--shadow-cover-lift` shadow in on its
-  `::after` with opacity. The card's button is the `group` and never moves, so
-  its hit target stays put. No `transition-all`. The lift is
+  `::after` with opacity. The `group` (the card's root, or the link/button of
+  a card with no action buttons) never moves, so its hit target stays put. No
+  `transition-all`. The lift is
   `motion-safe:` only, so Reduce motion never leaves it mid-lift. Keyboard
   focus does the same as hover: it needs both `group-focus-visible:` (the
-  button itself) and `group-has-[:focus-visible]:` (a control inside it),
-  because `:has()` never matches the element itself. Don't type that trio by
+  group itself, when it is the focusable button or link) and
+  `group-has-[:focus-visible]:` (a control inside it), because `:has()` never
+  matches the element itself. `BookCard`'s group is a non-focusable root, so
+  only the `:has()` variant fires there. Don't type that trio by
   hand: `COVER_REVEAL_CLASS` (`opacity-0` until hover or focus) and, for
   something mounted on demand, `COVER_REVEAL_STARTING_CLASS` carry it. Anything
   shown on hover must also appear on keyboard focus.
+- **A card's action buttons are siblings of its button, never inside it.** A
+  `<button>` may not contain another, and assistive tech cannot reach a nested
+  one. `BookCard` is a `relative group` root (carrying `data-book-card`) holding
+  the card's button (cover + text) and an always-mounted
+  `data-cover-overlay` layer: `absolute top-0 left-0 w-full aspect-[2/3]`, the
+  cover's own box, `pointer-events-none` with `pointer-events-auto` on each
+  button (not on the stack's wrapper, whose gaps would swallow clicks), and
+  carrying `COVER_LIFT_TRANSLATE_CLASS` (from `CoverFrame`) so it lifts with the
+  cover. It stays mounted, empty, off-hover so its lift eases in step with the
+  cover's (a layer mounted while the hover matches would jump 4px at once); only
+  its buttons mount on hover or focus. The root owns the hover/focus state; its
+  `onBlur` keeps those buttons mounted while focus moves between the card's
+  button and an action button. The delete confirmation is a sibling of the button too (it is
+  portalled, but React events still bubble to the card's React parent, and
+  the button's `onClick` opens the book).
 - **Hover details** (stars, metadata pills) live in the cover's bottom overlay,
   always mounted so they stay reachable without a mouse.
 - **A shelf rail needs room.** `overflow-x-auto` clips on y too, so a rail of

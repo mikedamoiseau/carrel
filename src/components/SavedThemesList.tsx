@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { SavedTheme } from "../lib/savedThemes";
 import { LiveRegion } from "./LiveRegion";
+import { Icon } from "./Icon";
 
 interface SavedThemesListProps {
   themes: SavedTheme[];
@@ -269,15 +270,7 @@ export default function SavedThemesList({
                   className="p-0.5 text-ink-muted hover:text-ink transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 rounded"
                   aria-label={t("common.edit") + " " + theme.name}
                 >
-                  <svg width="12" height="12" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <path
-                      d="M13.5 3.5l3 3L7 16H4v-3L13.5 3.5z"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
+                  <Icon name="pencil" size={12} />
                 </button>
                 {/* Delete button */}
                 <button
@@ -286,14 +279,7 @@ export default function SavedThemesList({
                   className="p-0.5 text-ink-muted hover:text-red-500 transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 rounded"
                   aria-label={t("common.remove") + " " + theme.name}
                 >
-                  <svg width="12" height="12" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <path
-                      d="M15 5L5 15M5 5l10 10"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                    />
-                  </svg>
+                  <Icon name="x" size={12} />
                 </button>
               </span>
             )}
@@ -375,9 +361,7 @@ export default function SavedThemesList({
           onClick={openSaveForm}
           className="mt-1 w-full text-left px-2 py-1.5 text-sm text-ink-muted hover:text-ink border border-dashed border-warm-border hover:border-accent rounded-lg transition-colors flex items-center gap-2"
         >
-          <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
+          <Icon name="plus" size={14} />
           {t("settings.saveAsTheme")}
         </button>
       )}

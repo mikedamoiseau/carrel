@@ -26,7 +26,15 @@ vi.mock("@tauri-apps/api/core", () => ({
   }),
   convertFileSrc: (s: string) => s,
 }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
+// The app-wide listeners attach once per module load, from the always-mounted
+// shell, so these handlers are kept for the whole file rather than per test.
+const eventHandlers = new Map<string, Array<(e: { payload: unknown }) => void>>();
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn((event: string, handler: (e: { payload: unknown }) => void) => {
+    eventHandlers.set(event, [...(eventHandlers.get(event) ?? []), handler]);
+    return Promise.resolve(() => {});
+  }),
+}));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({ onDragDropEvent: () => Promise.resolve(() => {}) }),
@@ -183,6 +191,24 @@ describe("Library stays alive while the reader is open", () => {
     await settle();
     // Once, not again for every effect that re-runs on show.
     expect(issued.slice(mark).filter((c) => c.cmd === "get_library_grid")).toHaveLength(1);
+  });
+
+  it("reloads on return when a plugin wrote to the library while reading", async () => {
+    render(<App />);
+    await screen.findAllByTestId("grid-item");
+    await settle();
+
+    goTo("/reader/b1");
+    await screen.findByTestId("reader");
+    // A plugin tags or imports in the backend, which emits this event; nothing
+    // in the frontend made the write.
+    ipc.get_library_grid = () => Promise.resolve([BOOKS[1]]);
+    act(() => eventHandlers.get("library-changed")?.forEach((h) => h({ payload: null })));
+    goTo("/");
+
+    await waitFor(() =>
+      expect(screen.getAllByTestId("grid-item").map((n) => n.textContent)).toEqual(["Emma"]),
+    );
   });
 
   it("reloads when the library is changed while it is showing", async () => {

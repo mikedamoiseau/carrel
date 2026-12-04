@@ -102,9 +102,7 @@ export default function OpdsPresetPicker({
           className="p-1 text-ink-muted hover:text-ink rounded"
           aria-label={t("common.back")}
         >
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-            <path d="M12 5l-7 5 7 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Icon name="chevron-left" size={18} />
         </button>
         <h3 className="font-serif text-sm font-semibold text-ink">{t("catalog.presets.title")}</h3>
       </div>

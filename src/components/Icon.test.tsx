@@ -66,6 +66,20 @@ describe("Icon", () => {
     }
   });
 
+  it("draws every chrome glyph at weight 2: only the book glyphs are 1.5", () => {
+    const weights = new Map(
+      ICON_NAMES.map((name) => [name, svgOf(name).querySelector("path")?.getAttribute("stroke-width") ?? null] as const),
+    );
+    const light = [...weights].filter(([, w]) => w === "1.5").map(([n]) => n);
+    expect(light.sort()).toEqual(["book", "book-open"]);
+  });
+
+  it("keeps every glyph distinct: no two names draw the same shape", () => {
+    const shape = (name: IconName) => [...svgOf(name).querySelectorAll("path")].map((p) => p.getAttribute("d")).join("|");
+    const shapes = ICON_NAMES.map(shape);
+    expect(new Set(shapes).size).toBe(shapes.length);
+  });
+
   it("rejects an unknown name at compile time", () => {
     // @ts-expect-error — "nope" is not an IconName
     const name: IconName = "nope";

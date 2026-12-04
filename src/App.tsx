@@ -221,9 +221,7 @@ function AppShell() {
             className="p-2 text-ink-muted hover:text-ink transition-colors duration-150 rounded-lg hover:bg-warm-subtle focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
             aria-label="Reading stats"
           >
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-              <path d="M3 17V9h3v8H3zM8.5 17V5h3v12h-3zM14 17V1h3v16h-3z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-            </svg>
+            <Icon name="stats" size={18} />
           </button>
           )}
           {!adminHidden && (vocabState.enabled || vocabState.count > 0) && (
@@ -233,11 +231,7 @@ function AppShell() {
               aria-label={t("vocabulary.title")}
               title={t("vocabulary.title")}
             >
-              <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-                <rect x="3" y="5" width="12" height="9" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-                <path d="M6 9h6M6 11.5h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <path d="M17 7v7a1.5 1.5 0 01-1.5 1.5H7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
+              <Icon name="flashcards" size={18} />
             </button>
           )}
           {!adminHidden && (
@@ -261,17 +255,7 @@ function AppShell() {
             aria-label="User guide"
             title="User guide"
           >
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-              <circle cx="10" cy="10" r="7.5" stroke="currentColor" strokeWidth="1.5" />
-              <path
-                d="M7.6 7.8a2.4 2.4 0 114.15 1.65c-.5.5-1.15.85-1.15 1.85"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <circle cx="10" cy="14" r="0.9" fill="currentColor" />
-            </svg>
+            <Icon name="help-circle" size={18} />
           </a>
           {!adminHidden && (
           <button
@@ -279,18 +263,7 @@ function AppShell() {
             className="p-2 text-ink-muted hover:text-ink transition-colors duration-150 rounded-lg hover:bg-warm-subtle focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
             aria-label="Open settings"
           >
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-              <path
-                d="M10 12.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z"
-                stroke="currentColor"
-                strokeWidth="1.5"
-              />
-              <path
-                d="M16.2 12.3a1.3 1.3 0 00.26 1.43l.05.05a1.58 1.58 0 11-2.23 2.23l-.05-.05a1.3 1.3 0 00-1.43-.26 1.3 1.3 0 00-.79 1.19v.14a1.58 1.58 0 01-3.16 0v-.07a1.3 1.3 0 00-.85-1.19 1.3 1.3 0 00-1.43.26l-.05.05a1.58 1.58 0 11-2.23-2.23l.05-.05a1.3 1.3 0 00.26-1.43 1.3 1.3 0 00-1.19-.79h-.14a1.58 1.58 0 010-3.16h.07a1.3 1.3 0 001.19-.85 1.3 1.3 0 00-.26-1.43l-.05-.05a1.58 1.58 0 112.23-2.23l.05.05a1.3 1.3 0 001.43.26h.06a1.3 1.3 0 00.79-1.19v-.14a1.58 1.58 0 013.16 0v.07a1.3 1.3 0 00.79 1.19 1.3 1.3 0 001.43-.26l.05-.05a1.58 1.58 0 112.23 2.23l-.05.05a1.3 1.3 0 00-.26 1.43v.06a1.3 1.3 0 001.19.79h.14a1.58 1.58 0 010 3.16h-.07a1.3 1.3 0 00-1.19.79z"
-                stroke="currentColor"
-                strokeWidth="1.5"
-              />
-            </svg>
+            <Icon name="cog" size={18} />
           </button>
           )}
         </nav>

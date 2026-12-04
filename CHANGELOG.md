@@ -6,6 +6,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- **The library refreshes when a plugin changes it.** A plugin that adds or
+  removes tags or imports a book now updates the library view when it
+  finishes, or when you return to the library if a book is open. Before, the
+  library kept showing the old tags until something else made it reload.
+- **Book cards' hover actions are now separate buttons.** Edit, details,
+  scan, want-to-read, remove and delete used to sit inside the card's own
+  button, which is invalid and made them hard to reach with a screen reader
+  (and made the console warn). They now sit beside it, in the same place.
+  A card's read-only star rating is now announced as one image instead of
+  five disabled buttons. Clicking outside the delete confirmation no longer
+  opens the book behind it.
 - **Desktop library stays smooth under the mouse.** Moving the pointer over
   the library no longer re-renders the whole screen, and the Continue
   reading / Want to read rows above the grid are no longer rebuilt on every
@@ -110,8 +121,20 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   select toggle, the book card's scan-for-metadata button, the tag filter's chip
   remove buttons, the What's new close button, the profile manager button, the
   book details' scan button and the Collections suggestion's dismiss button now
-  have screen-reader names. Two checks over the desktop source keep glyphs and
-  unlabelled icon-only buttons from coming back.
+  have screen-reader names. Close buttons across the app (dialogs, drawers,
+  banners and the small remove and clear buttons) now share the same X, most of them a
+  little lighter in stroke than before. The remaining icons come from the module
+  too: the header's stats, vocabulary and help buttons, and the settings, search,
+  plus, chevron, pencil, trash, copy, folder, file, link and user glyphs scattered
+  across the panels, the sign-in key and sign-out icons in the catalog browser, the
+  bookmark marks and the rating stars. Where copies of a glyph had drifted apart
+  (trash, file, share tray, chevrons, pencil), they now match, and some icons are
+  noticeably heavier or larger than before: the key, sign-out, profile and
+  onboarding icons that were drawn at a lighter weight, the highlights' share
+  arrow, the chevrons and the pencil. Only the loading spinners, the library sort
+  carets and the reading-goal ring are still drawn inline. Checks over the desktop
+  source keep glyphs, unlabelled icon-only buttons, pasted close-X svgs and any new
+  inline icon svg from coming back.
 - **Desktop book cards put the cover first.** The card box is gone: each book
   is now just its cover, a little rounded with a soft warm shadow and a fine
   inner edge, and the title, author and a thin progress line sit on the page
@@ -151,6 +174,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   Bookmarks, Highlights and Saved words drawers share one slide. A dimmed
   backdrop now sits behind an open drawer, and tapping it closes the drawer.
   With Reduce motion on, they fade without moving.
+
+### Internal
+- **Documentation.** `THIRD_PARTY_LICENSES.md` now names the bundled fonts
+  (DM Sans, Literata, Lora, Playfair Display and OpenDyslexic, SIL OFL 1.1,
+  with the full license text) and credits the Feather (MIT), Heroicons (MIT)
+  and Lucide (ISC) icon paths, with their copyright lines and license text.
 
 ## [3.3.0] - 2026-11-24
 
