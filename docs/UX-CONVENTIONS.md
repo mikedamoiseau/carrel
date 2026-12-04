@@ -60,18 +60,22 @@ stroke is in grid units, so a 2 on the 24 grid is thinner on screen than a 2 on
 the old 20 grid at the same size (1.5 px against 1.8 px at 18 px) — which also
 makes glyphs from the two grids match each other.
 
-Not migrated yet: 83 inline `<svg>`s remain in 32 files. Of those, 9 are
-`animate-spin` spinners (which stay inline by convention), 31 are close-X copies
-in 21 files (the 20-grid `M15 5L5 15M5 5l10 10`, its 24- and 16-grid forms, and
-a fourth `M4 4l12 12M16 4L4 16`), and 43 are one-off shapes in 19 files, all
-different from each other as written, some of them redrawn copies of a glyph the
-map already has. They should become `<Icon name="x" />` and friends; the backlog
-entry `docs/backlog/desktop-inline-svgs-not-yet-on-icon.md` has the counts and
-the reason. Source guards in `uxConsistency.audit.test.ts` hold Library,
-`BookCard`, `BookCardSlot`, `TagFilter`, `WantToReadToggle`, `ReaderPane`,
-`OverflowMenu` and `PrivateModeToggle` to no inline `<svg>`. The one exception is
-Library's two 8×5 solid sort carets (the ▲▼ in the sort header), which the guard
-allows by count and by their `viewBox="0 0 8 5"`.
+Not migrated yet: 52 inline `<svg>`s remain in 20 files. Of those, 9 are
+`animate-spin` spinners (which stay inline by convention) and 43 are one-off
+shapes in 19 files, all different from each other as written, some of them
+redrawn copies of a glyph the map already has. They should become
+`<Icon name="…" />`; the backlog entry
+`docs/backlog/desktop-inline-svgs-not-yet-on-icon.md` has the counts and the
+reason. Every close X already is `<Icon name="x" />`; a guard fails if one of the
+four old pasted path forms returns outside `Icon.tsx`. Source guards in
+`uxConsistency.audit.test.ts` hold Library, `BookCard`, `BookCardSlot`,
+`TagFilter`, `WantToReadToggle`, `ReaderPane`, `OverflowMenu`,
+`PrivateModeToggle` and twelve more files (`ActivityLog`, `BookDetailModal`,
+`BookPickerModal`, `ComicExtractProgress`, `EditBookDialog`,
+`KeyboardShortcutsHelp`, `PageViewer`, `ReadingStats`, `ShareCardDialog`,
+`UpdateModal`, `WhatsNewBanner`, `WhatsNewModal`) to no inline `<svg>`. The one
+exception is Library's two 8×5 solid sort carets (the ▲▼ in the sort header),
+which the guard allows by count and by their `viewBox="0 0 8 5"`.
 
 Two more guards run over all of `src/`:
 

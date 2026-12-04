@@ -121,8 +121,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   select toggle, the book card's scan-for-metadata button, the tag filter's chip
   remove buttons, the What's new close button, the profile manager button, the
   book details' scan button and the Collections suggestion's dismiss button now
-  have screen-reader names. Two checks over the desktop source keep glyphs and
-  unlabelled icon-only buttons from coming back.
+  have screen-reader names. Close buttons across the app (dialogs, drawers,
+  banners and the small remove and clear buttons) now share the same X, a little
+  lighter in stroke than before. Three checks over the desktop source keep
+  glyphs, unlabelled icon-only buttons and pasted close-X svgs from coming back.
 - **Desktop book cards put the cover first.** The card box is gone: each book
   is now just its cover, a little rounded with a soft warm shadow and a fine
   inner edge, and the title, author and a thin progress line sit on the page

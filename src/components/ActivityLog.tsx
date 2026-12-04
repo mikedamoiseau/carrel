@@ -164,14 +164,7 @@ function ActivityLogContent({ onClose, state, onAnimationEnd }: ActivityLogProps
               className="p-1 text-ink-muted hover:text-ink transition-colors rounded focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
               aria-label={t("activity.closeLabel")}
             >
-              <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-                <path
-                  d="M15 5L5 15M5 5l10 10"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <Icon name="x" size={18} />
             </button>
           </div>
 

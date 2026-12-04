@@ -32,9 +32,7 @@ export default function WhatsNewBanner({ version, summary, onClickCta, onDismiss
         className="shrink-0 p-1 rounded opacity-80 hover:opacity-100 transition-opacity"
         aria-label={t("reader.dismiss")}
       >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-          <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        <Icon name="x" size={14} />
       </button>
     </div>
   );

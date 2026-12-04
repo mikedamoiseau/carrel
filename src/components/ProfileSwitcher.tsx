@@ -6,6 +6,7 @@ import { friendlyError, isLockRequired } from "../lib/errors";
 import ConfirmDialog from "./ConfirmDialog";
 import ProfileUnlockDialog from "./ProfileUnlockDialog";
 import { OVERLAY_EXIT_MS, POPOVER_CLASS, popoverAttrs, usePresence } from "../hooks/usePresence";
+import { Icon } from "./Icon";
 
 interface Profile {
   name: string;
@@ -216,9 +217,7 @@ export default function ProfileSwitcher({ onSwitch }: ProfileSwitcherProps) {
                   className="opacity-0 group-hover:opacity-100 p-0.5 text-ink-muted hover:text-red-500 transition-all"
                   aria-label={t("profiles.deleteLabel", { name: p.name })}
                 >
-                  <svg width="12" height="12" viewBox="0 0 20 20" fill="none">
-                    <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  </svg>
+                  <Icon name="x" size={12} />
                 </button>
               )}
             </div>

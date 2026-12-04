@@ -14,6 +14,7 @@ import {
 } from "../lib/quoteCard";
 import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
 import { withPresence, type PresenceProps } from "./withPresence";
+import { Icon } from "./Icon";
 
 interface ShareCardDialogProps {
   quote: string;
@@ -222,9 +223,7 @@ function ShareCardContent({ quote, title, author, coverPath, initialMode, onClos
               className="p-1 text-ink-muted hover:text-ink transition-colors rounded"
               aria-label={t("common.close")}
             >
-              <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-                <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
+              <Icon name="x" size={18} />
             </button>
           </div>
 

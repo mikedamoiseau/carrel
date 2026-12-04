@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { blobUrlFromBytes } from "../lib/pageWire";
+import { Icon } from "./Icon";
 
 const THUMB_WIDTH = 80;
 const THUMB_HEIGHT = 112;
@@ -369,9 +370,7 @@ export default function PageThumbnailStrip({
           />
         ) : errored ? (
           <div className="flex-1 w-full flex items-center justify-center text-red-400/80 dark:text-red-400/70 animate-fade-in motion-reduce:animate-none">
-            <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M4 4l12 12M16 4L4 16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={14} />
           </div>
         ) : (
           <div className="flex-1 w-full flex items-center justify-center text-ink-muted/40">

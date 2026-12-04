@@ -61,9 +61,7 @@ function WhatsNewDialog({ release, onClose, state, onAnimationEnd }: WhatsNewMod
             aria-label={t("common.close")}
             className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-warm-subtle transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={16} />
           </button>
         </div>
 

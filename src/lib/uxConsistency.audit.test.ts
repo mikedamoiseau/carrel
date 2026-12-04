@@ -16,6 +16,7 @@ import {
   scanTreeForGlyphIcons,
   scanTreeForMissingDarkVariants,
   scanTreeForRawBookGlyph,
+  scanTreeForRawCloseX,
   scanTreeForOffClusterDuration,
   scanTreeForOffGridSpacing,
   scanTreeForOffNormStrokeWidth,
@@ -385,6 +386,19 @@ const MIGRATED_ICON_SURFACES = [
   "components/ReaderPane.tsx",
   "components/OverflowMenu.tsx",
   "components/PrivateModeToggle.tsx",
+  // Their only inline svg was a pasted close X.
+  "components/ActivityLog.tsx",
+  "components/BookDetailModal.tsx",
+  "components/BookPickerModal.tsx",
+  "components/ComicExtractProgress.tsx",
+  "components/EditBookDialog.tsx",
+  "components/KeyboardShortcutsHelp.tsx",
+  "components/PageViewer.tsx",
+  "components/ReadingStats.tsx",
+  "components/ShareCardDialog.tsx",
+  "components/UpdateModal.tsx",
+  "components/WhatsNewBanner.tsx",
+  "components/WhatsNewModal.tsx",
 ];
 describe("repo icons", () => {
   it.each(MIGRATED_ICON_SURFACES)("%s draws every icon through <Icon>, with no inline svg", (rel) => {
@@ -409,6 +423,11 @@ describe("repo icons", () => {
       findIconOnlyButtonsWithoutLabel(readFileSync(f, "utf8"), relative(SRC, f)).map((x) => `${x.file}:${x.line}`),
     );
     expect(unlabelled).toEqual([]);
+  });
+
+  it("keeps the close X in Icon.tsx only, in all four forms it was pasted in", () => {
+    const findings = scanTreeForRawCloseX(SRC);
+    expect(findings.map((f) => `${f.file}:${f.line}`)).toEqual([]);
   });
 
   it("keeps the book glyph in Icon.tsx only", () => {

@@ -495,9 +495,7 @@ function RuleRow({
         className="shrink-0 p-0.5 text-ink-muted hover:text-accent transition-colors"
         aria-label={t("collections.removeRule")}
       >
-        <svg width="13" height="13" viewBox="0 0 20 20" fill="none">
-          <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        <Icon name="x" size={13} />
       </button>
     </div>
   );
@@ -933,9 +931,7 @@ export default function CollectionsSidebar({
                 className="p-1 text-ink-muted hover:text-ink transition-colors rounded"
                 aria-label={t("collections.closeLabel")}
               >
-                <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-                  <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
+                <Icon name="x" size={18} />
               </button>
             </div>
 
@@ -962,9 +958,7 @@ export default function CollectionsSidebar({
                     title={t("collections.clearFilter")}
                     className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-ink-muted hover:text-ink transition-colors"
                   >
-                    <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-                      <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
+                    <Icon name="x" size={14} />
                   </button>
                 )}
               </div>
@@ -1057,9 +1051,7 @@ export default function CollectionsSidebar({
                     aria-label={t("collections.dismissSuggestions", "Dismiss suggestions")}
                     title={t("collections.dismissSuggestions", "Dismiss suggestions")}
                   >
-                    <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-                      <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
+                    <Icon name="x" size={14} />
                   </button>
                 </div>
                 <div className="space-y-2">

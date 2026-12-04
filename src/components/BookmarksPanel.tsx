@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import { DRAWER_RIGHT_CLASS, DRAWER_SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
 import { withPresence, type PresenceProps } from "./withPresence";
+import { Icon } from "./Icon";
 
 interface Bookmark {
   id: string;
@@ -141,14 +142,7 @@ function BookmarksPanelContent({
             className="p-1 text-ink-muted hover:text-ink transition-colors rounded"
             aria-label={t("bookmarks.closeLabel")}
           >
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-              <path
-                d="M15 5L5 15M5 5l10 10"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
+            <Icon name="x" size={18} />
           </button>
         </div>
 
@@ -243,19 +237,7 @@ function BookmarksPanelContent({
                           className="opacity-0 group-hover:opacity-100 p-0.5 text-ink-muted hover:text-red-500 transition-all shrink-0"
                           aria-label={t("bookmarks.deleteLabel")}
                         >
-                          <svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 20 20"
-                            fill="none"
-                          >
-                            <path
-                              d="M15 5L5 15M5 5l10 10"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                            />
-                          </svg>
+                          <Icon name="x" size={12} />
                         </button>
                       </div>
                     </div>

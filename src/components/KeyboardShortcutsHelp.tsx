@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
 import { withPresence, type PresenceProps } from "./withPresence";
+import { Icon } from "./Icon";
 
 interface ShortcutGroup {
   title: string;
@@ -63,9 +64,7 @@ function KeyboardShortcutsContent({ context, onClose, state, onAnimationEnd }: K
               className="p-1 text-ink-muted hover:text-ink transition-colors rounded"
               aria-label={t("common.close")}
             >
-              <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-                <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
+              <Icon name="x" size={18} />
             </button>
           </div>
           <div className="px-5 py-4 space-y-5">

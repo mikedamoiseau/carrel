@@ -7,6 +7,7 @@ import { boxIntervalDays, matchesVocabularyQuery, vocabularyPosLabelKey, type Vo
 import ConfirmDialog from "./ConfirmDialog";
 import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
 import { withPresence, type PresenceProps } from "./withPresence";
+import { Icon } from "./Icon";
 
 // A generous cap on how many due cards one review session pulls at once —
 // the table is small (personal vocabulary, not a bulk import), so this is
@@ -142,9 +143,7 @@ function VocabularyPanelContent({ onClose, state, onAnimationEnd }: VocabularyPa
               className="p-1 text-ink-muted hover:text-ink transition-colors rounded"
               aria-label={t("common.close")}
             >
-              <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-                <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
+              <Icon name="x" size={18} />
             </button>
           </div>
 

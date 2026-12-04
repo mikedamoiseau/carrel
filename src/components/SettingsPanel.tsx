@@ -1375,9 +1375,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
             className="p-1 text-ink-muted hover:text-ink transition-colors rounded focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
             aria-label={t("settings.closeLabel")}
           >
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-              <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Icon name="x" size={18} />
           </button>
         </div>
 
@@ -1406,9 +1404,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
                 aria-label={t("common.clear")}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink text-xs"
               >
-                <svg width="14" height="14" viewBox="0 0 20 20" fill="none">
-                  <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
+                <Icon name="x" size={14} />
               </button>
             )}
           </div>
@@ -1779,9 +1775,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
                         className="opacity-0 group-hover:opacity-100 p-0.5 text-ink-muted hover:text-red-500 transition-all shrink-0"
                         aria-label={t("common.remove") + " " + font.name}
                       >
-                        <svg width="12" height="12" viewBox="0 0 20 20" fill="none">
-                          <path d="M15 5L5 15M5 5l10 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                        </svg>
+                        <Icon name="x" size={12} />
                       </button>
                     )}
                   </div>
