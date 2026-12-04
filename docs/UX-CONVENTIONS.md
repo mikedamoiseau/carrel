@@ -457,8 +457,9 @@ beneath it.
   transitions".
 - **Hover** lifts the wrapper with the `translate` property (never
   `transform`) and fades a deeper `--shadow-cover-lift` shadow in on its
-  `::after` with opacity. The card's button is the `group` and never moves, so
-  its hit target stays put. No `transition-all`. The lift is
+  `::after` with opacity. The `group` (the card's root, or the link/button of
+  a card with no action buttons) never moves, so its hit target stays put. No
+  `transition-all`. The lift is
   `motion-safe:` only, so Reduce motion never leaves it mid-lift. Keyboard
   focus does the same as hover: it needs both `group-focus-visible:` (the
   button itself) and `group-has-[:focus-visible]:` (a control inside it),
@@ -466,6 +467,18 @@ beneath it.
   hand: `COVER_REVEAL_CLASS` (`opacity-0` until hover or focus) and, for
   something mounted on demand, `COVER_REVEAL_STARTING_CLASS` carry it. Anything
   shown on hover must also appear on keyboard focus.
+- **A card's action buttons are siblings of its button, never inside it.** A
+  `<button>` may not contain another, and assistive tech cannot reach a nested
+  one. `BookCard` is a `relative group` root (carrying `data-book-card`) holding
+  the card's button (cover + text) and, while hovered or focused, a
+  `data-cover-overlay` layer: `absolute top-0 left-0 w-full aspect-[2/3]`, the
+  cover's own box, `pointer-events-none` with `pointer-events-auto` on the
+  buttons, and carrying `COVER_LIFT_TRANSLATE_CLASS` (from `CoverFrame`) so it
+  lifts with the cover. The root owns the hover/focus state; its `onBlur` keeps
+  the layer mounted while focus moves between the card's button and an action
+  button. The delete confirmation is a sibling of the button too (it is
+  portalled, but React events still bubble to the card's React parent, and
+  the button's `onClick` opens the book).
 - **Hover details** (stars, metadata pills) live in the cover's bottom overlay,
   always mounted so they stay reachable without a mouse.
 - **A shelf rail needs room.** `overflow-x-auto` clips on y too, so a rail of

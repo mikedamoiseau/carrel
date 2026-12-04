@@ -12,6 +12,14 @@ export const COVER_REVEAL_CLASS =
 export const COVER_REVEAL_STARTING_CLASS =
   "group-hover:starting:opacity-0 group-focus-visible:starting:opacity-0 group-has-[:focus-visible]:starting:opacity-0";
 
+/** The lift itself: `translate` only, behind `motion-safe`, on hover and on
+ * keyboard focus (see `COVER_REVEAL_CLASS` for why both focus variants).
+ * Something that must travel with the cover but cannot live inside it, like
+ * the card's action buttons (they may not nest in the card's button), carries
+ * the same classes so the two lift together. */
+export const COVER_LIFT_TRANSLATE_CLASS =
+  "transition-[translate] duration-200 motion-safe:group-hover:-translate-y-1 motion-safe:group-focus-visible:-translate-y-1 motion-safe:group-has-[:focus-visible]:-translate-y-1";
+
 interface CoverFrameProps {
   children: ReactNode;
   /** Extra classes for the cover itself (e.g. a selection ring). */
@@ -37,7 +45,7 @@ export default function CoverFrame({ children, className = "" }: CoverFrameProps
   return (
     <div
       data-cover-lift
-      className="relative isolate transition-[translate] duration-200 motion-safe:group-hover:-translate-y-1 motion-safe:group-focus-visible:-translate-y-1 motion-safe:group-has-[:focus-visible]:-translate-y-1 after:content-[''] after:absolute after:inset-0 after:-z-10 after:rounded-cover after:shadow-(--shadow-cover-lift) after:opacity-0 after:pointer-events-none after:transition-opacity after:duration-200 group-hover:after:opacity-100 group-focus-visible:after:opacity-100 group-has-[:focus-visible]:after:opacity-100"
+      className={`relative isolate ${COVER_LIFT_TRANSLATE_CLASS} after:content-[''] after:absolute after:inset-0 after:-z-10 after:rounded-cover after:shadow-(--shadow-cover-lift) after:opacity-0 after:pointer-events-none after:transition-opacity after:duration-200 group-hover:after:opacity-100 group-focus-visible:after:opacity-100 group-has-[:focus-visible]:after:opacity-100`}
     >
       <div
         {...{ [COVER_ATTR]: true }}

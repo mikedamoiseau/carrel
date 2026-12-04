@@ -98,11 +98,14 @@ describe("BookCard — the cover is the object, not a boxed card", () => {
 });
 
 describe("BookCard — hover lift", () => {
-  it("is the `group` the cover's hover and focus variants key off", () => {
+  it("sits in the `group` the cover's hover and focus variants key off", () => {
     // Without it the lift, the shadow fade, the details overlay and the
-    // action buttons all stop responding to hover and focus.
+    // action buttons all stop responding to hover and focus. The group is the
+    // card's root, the button's parent: the action buttons are the button's
+    // siblings (BookCard.nesting.test.tsx), so the button cannot be it.
     const { card } = renderCard();
-    expect(classes(card)).toContain("group");
+    expect(classes(card.parentElement!)).toContain("group");
+    expect(card.parentElement!.contains(card.querySelector("[data-cover]"))).toBe(true);
   });
 
   it("lifts an inner wrapper with the translate property, never the button", () => {

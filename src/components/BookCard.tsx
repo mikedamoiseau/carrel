@@ -5,7 +5,7 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { formatMetadataPills, type ReadingStatus } from "../lib/utils";
 import StarRating from "./StarRating";
 import WantToReadToggle from "./WantToReadToggle";
-import CoverFrame, { COVER_REVEAL_CLASS, COVER_REVEAL_STARTING_CLASS } from "./CoverFrame";
+import CoverFrame, { COVER_LIFT_TRANSLATE_CLASS, COVER_REVEAL_CLASS, COVER_REVEAL_STARTING_CLASS } from "./CoverFrame";
 import { MODAL_CLASS, SCRIM_CLASS, presenceAttrs } from "../hooks/usePresence";
 import { BOOK_CARD_ATTR } from "../lib/viewTransition";
 import { withPresence, type PresenceProps } from "./withPresence";
@@ -80,123 +80,158 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
   };
 
   return (
-    <button
-      type="button"
+    // The root, not the card's button, is the hover/focus `group` and owns the
+    // `interactive` state, because the overlay actions are siblings of that
+    // button (a button may not contain another). The action buttons would
+    // otherwise be invalid DOM that assistive tech cannot reach separately.
+    <div
       {...{ [BOOK_CARD_ATTR]: id }}
-      onClick={onClick}
-      aria-pressed={isSelected}
       onMouseEnter={() => setInteractive(true)}
       onMouseLeave={() => setInteractive(false)}
       onFocus={() => setInteractive(true)}
       onBlur={(e) => {
+        // Focus moving between the card button and an overlay button stays inside.
         if (!e.currentTarget.contains(e.relatedTarget as Node)) setInteractive(false);
       }}
-      className="w-full h-full group text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+      className="relative w-full h-full group"
     >
-      {/* Cover — 2:3 aspect ratio, the one object on the card */}
-      <CoverFrame className={isSelected ? "ring-2 ring-accent ring-offset-2 ring-offset-paper" : ""}>
-        {coverSrc ? (
-          <img
-            src={coverSrc}
-            alt={t("bookCard.coverAlt", { title })}
-            loading="lazy"
-            decoding="async"
-            className="w-full h-full object-cover animate-fade-in"
-          />
-        ) : (
-          <div className="flex flex-col items-center justify-center w-full h-full gap-3">
-            {/* Decorative spine lines */}
-            <div className="flex flex-col gap-1.5 w-10">
-              <div className="h-px bg-warm-border w-full" />
-              <div className="h-px bg-warm-border w-3/4" />
-              <div className="h-px bg-warm-border w-full" />
-            </div>
-            <Icon name="book" size={32} className="text-ink-muted opacity-50" />
-          </div>
-        )}
-
-        {/* Hover details: stars + metadata pills, shown on hover and on
-            keyboard focus. Always mounted (small, static text) so they stay
-            reachable without a mouse; the corner buttons sit below them. */}
-        {((rating != null && rating > 0) || pills.length > 0) && (
-          <div
-            data-cover-details
-            className={`absolute inset-x-0 bottom-0 flex flex-col items-start gap-1.5 px-2 pt-8 pb-10 bg-gradient-to-t from-black/75 via-black/45 to-transparent text-white ${COVER_REVEAL_CLASS} transition-opacity duration-150 pointer-events-none`}
-          >
-            {rating != null && rating > 0 && <StarRating value={Math.round(rating)} size="sm" />}
-            {pills.length > 0 && (
-              <div className="flex flex-wrap gap-1">
-                {pills.map((pill) => (
-                  <span
-                    key={pill.label}
-                    className="text-xs leading-tight bg-white/20 text-white px-1.5 py-0.5 rounded-full"
-                  >
-                    {pill.label}
-                  </span>
-                ))}
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={isSelected}
+        className="w-full h-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+      >
+        {/* Cover — 2:3 aspect ratio, the one object on the card */}
+        <CoverFrame className={isSelected ? "ring-2 ring-accent ring-offset-2 ring-offset-paper" : ""}>
+          {coverSrc ? (
+            <img
+              src={coverSrc}
+              alt={t("bookCard.coverAlt", { title })}
+              loading="lazy"
+              decoding="async"
+              className="w-full h-full object-cover animate-fade-in"
+            />
+          ) : (
+            <div className="flex flex-col items-center justify-center w-full h-full gap-3">
+              {/* Decorative spine lines */}
+              <div className="flex flex-col gap-1.5 w-10">
+                <div className="h-px bg-warm-border w-full" />
+                <div className="h-px bg-warm-border w-3/4" />
+                <div className="h-px bg-warm-border w-full" />
               </div>
-            )}
-          </div>
-        )}
+              <Icon name="book" size={32} className="text-ink-muted opacity-50" />
+            </div>
+          )}
 
-        {/* Bottom-left badges: format + linked (horizontal) */}
-        {!confirming && ((format && format !== "epub") || isImported === false) && (
-          <div className="absolute bottom-2 left-2 flex items-center gap-1">
-            {format && format !== "epub" && (
-              <span className="bg-ink/80 text-paper text-xs font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded">
-                {format}
-              </span>
-            )}
-            {isImported === false && (
-              <span
-                className="bg-ink/80 text-paper text-xs px-1.5 py-0.5 rounded flex items-center gap-0.5"
-                title={t("bookCard.linkedBadge")}
-              >
-                <Icon name="external-link" size={9} />
-              </span>
-            )}
-          </div>
-        )}
-
-        {/* Progress / reading-status badge */}
-        {progress != null && progress > 0 && !confirming && (() => {
-          const bg =
-            status === "active" ? "bg-status-active"
-            : status === "paused" ? "bg-status-paused"
-            : status === "finished" ? "bg-accent"
-            : "bg-ink/70";
-          const label =
-            status === "finished" ? t("bookCard.statusFinished", { defaultValue: "Finished" })
-            : status === "active" ? t("bookCard.statusActive", { defaultValue: "Active — {{p}}%", p: progress })
-            : status === "paused" ? t("bookCard.statusPaused", { defaultValue: "Paused — {{p}}%", p: progress })
-            : t("bookCard.progressRead", { defaultValue: "{{p}}% read", p: progress });
-          return (
-            <span
-              className={`absolute top-2 right-2 inline-flex items-center gap-1 text-paper text-xs font-medium px-2 py-0.5 rounded-full ${bg}`}
-              title={label}
-              aria-label={label}
+          {/* Hover details: stars + metadata pills, shown on hover and on
+              keyboard focus. Always mounted (small, static text) so they stay
+              reachable without a mouse; the corner buttons sit below them. */}
+          {((rating != null && rating > 0) || pills.length > 0) && (
+            <div
+              data-cover-details
+              className={`absolute inset-x-0 bottom-0 flex flex-col items-start gap-1.5 px-2 pt-8 pb-10 bg-gradient-to-t from-black/75 via-black/45 to-transparent text-white ${COVER_REVEAL_CLASS} transition-opacity duration-150 pointer-events-none`}
             >
-              {status === "finished" ? (
-                <Icon name="check" size={11} />
-              ) : (
-                <>
-                  {status === "active" && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-paper" aria-hidden="true" />
-                  )}
-                  {status === "paused" && (
-                    <Icon name="pause" size={9} />
-                  )}
-                  {progress}%
-                </>
+              {rating != null && rating > 0 && <StarRating value={Math.round(rating)} size="sm" />}
+              {pills.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {pills.map((pill) => (
+                    <span
+                      key={pill.label}
+                      className="text-xs leading-tight bg-white/20 text-white px-1.5 py-0.5 rounded-full"
+                    >
+                      {pill.label}
+                    </span>
+                  ))}
+                </div>
               )}
-            </span>
-          );
-        })()}
+            </div>
+          )}
 
-        {/* Metadata action buttons — top-left, vertical stack.
-            Mounted only while hovered/focused to keep off-hover cards light. */}
-        {interactive && !confirming && (
-          <div className={`absolute top-2 left-2 flex flex-col gap-1 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150`}>
+          {/* Bottom-left badges: format + linked (horizontal) */}
+          {!confirming && ((format && format !== "epub") || isImported === false) && (
+            <div className="absolute bottom-2 left-2 flex items-center gap-1">
+              {format && format !== "epub" && (
+                <span className="bg-ink/80 text-paper text-xs font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded">
+                  {format}
+                </span>
+              )}
+              {isImported === false && (
+                <span
+                  className="bg-ink/80 text-paper text-xs px-1.5 py-0.5 rounded flex items-center gap-0.5"
+                  title={t("bookCard.linkedBadge")}
+                >
+                  <Icon name="external-link" size={9} />
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Progress / reading-status badge */}
+          {progress != null && progress > 0 && !confirming && (() => {
+            const bg =
+              status === "active" ? "bg-status-active"
+              : status === "paused" ? "bg-status-paused"
+              : status === "finished" ? "bg-accent"
+              : "bg-ink/70";
+            const label =
+              status === "finished" ? t("bookCard.statusFinished", { defaultValue: "Finished" })
+              : status === "active" ? t("bookCard.statusActive", { defaultValue: "Active — {{p}}%", p: progress })
+              : status === "paused" ? t("bookCard.statusPaused", { defaultValue: "Paused — {{p}}%", p: progress })
+              : t("bookCard.progressRead", { defaultValue: "{{p}}% read", p: progress });
+            return (
+              <span
+                className={`absolute top-2 right-2 inline-flex items-center gap-1 text-paper text-xs font-medium px-2 py-0.5 rounded-full ${bg}`}
+                title={label}
+                aria-label={label}
+              >
+                {status === "finished" ? (
+                  <Icon name="check" size={11} />
+                ) : (
+                  <>
+                    {status === "active" && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-paper" aria-hidden="true" />
+                    )}
+                    {status === "paused" && (
+                      <Icon name="pause" size={9} />
+                    )}
+                    {progress}%
+                  </>
+                )}
+              </span>
+            );
+          })()}
+        </CoverFrame>
+
+        {/* Info area — sits on the paper under the cover */}
+        <div data-card-info className="pt-2.5">
+          <p className="text-sm font-semibold text-ink truncate leading-snug" title={title}>
+            {title}
+          </p>
+          <p className="text-xs text-ink-muted truncate mt-0.5" title={author}>
+            {author}
+          </p>
+          {progress != null && progress > 0 && (
+            <div data-progress-line className="mt-2 h-0.5 rounded-full bg-warm-subtle overflow-hidden">
+              <div
+                className="h-full rounded-full bg-accent animate-progress-fill"
+                style={{ "--progress-width": `${progress}%` } as React.CSSProperties}
+              />
+            </div>
+          )}
+        </div>
+      </button>
+
+      {/* Action buttons — siblings of the card button, in a layer that is exactly
+          the cover's box (top-left, full width, 2:3) and lifts with it, so each
+          corner position is the one it had inside the cover. Empty parts of the
+          layer let the click through to the card. Mounted only while
+          hovered/focused to keep off-hover cards light. */}
+      {interactive && !confirming && (
+        <div
+          data-cover-overlay
+          className={`absolute top-0 left-0 w-full aspect-[2/3] pointer-events-none ${COVER_LIFT_TRANSLATE_CLASS}`}
+        >
+          <div className={`pointer-events-auto absolute top-2 left-2 flex flex-col gap-1 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150`}>
             {onWantToReadChange && (
               <span className="w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 hover:bg-accent [&>button]:text-paper">
                 <WantToReadToggle
@@ -244,65 +279,47 @@ export default function BookCard({ book, actions, isScanning, isSelected }: Book
               </button>
             )}
           </div>
-        )}
 
-        {/* Delete button — bottom-right, separate */}
-        {onDelete && interactive && !confirming && (
-          <button
-            type="button"
-            onClick={handleDeleteClick}
-            aria-label={t("bookCard.removeLabel", { title })}
-            className={`absolute bottom-2 right-2 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-red-600 focus:opacity-100 focus:outline-none`}
-          >
-            <Icon name="x" size={10} />
-          </button>
-        )}
+          {/* Delete button — bottom-right, separate */}
+          {onDelete && (
+            <button
+              type="button"
+              onClick={handleDeleteClick}
+              aria-label={t("bookCard.removeLabel", { title })}
+              className={`pointer-events-auto absolute bottom-2 right-2 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-red-600 focus:opacity-100 focus:outline-none`}
+            >
+              <Icon name="x" size={10} />
+            </button>
+          )}
 
-        {/* Remove from collection button — bottom-left, only when in a manual collection */}
-        {onRemoveFromCollection && interactive && !confirming && (
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onRemoveFromCollection(); }}
-            aria-label={t("bookCard.removeFromCollection")}
-            title={t("bookCard.removeFromCollection")}
-            className={`absolute bottom-2 left-2 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none`}
-          >
-            <Icon name="minus-circle" size={11} />
-          </button>
-        )}
+          {/* Remove from collection button — bottom-left, only when in a manual collection */}
+          {onRemoveFromCollection && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onRemoveFromCollection(); }}
+              aria-label={t("bookCard.removeFromCollection")}
+              title={t("bookCard.removeFromCollection")}
+              className={`pointer-events-auto absolute bottom-2 left-2 ${COVER_REVEAL_CLASS} ${COVER_REVEAL_STARTING_CLASS} transition-opacity duration-150 w-6 h-6 flex items-center justify-center rounded-full bg-ink/60 text-paper hover:bg-accent focus:opacity-100 focus:outline-none`}
+            >
+              <Icon name="minus-circle" size={11} />
+            </button>
+          )}
+        </div>
+      )}
 
-        {/* Delete confirmation — rendered as a centered portal modal */}
-        {confirmAsked && createPortal(
-          <DeleteConfirmModal
-            open={confirming}
-            title={title}
-            author={author}
-            coverSrc={coverSrc}
-            onConfirm={handleConfirm}
-            onCancel={handleCancel}
-          />,
-          document.body,
-        )}
-      </CoverFrame>
-
-      {/* Info area — sits on the paper under the cover */}
-      <div data-card-info className="pt-2.5">
-        <p className="text-sm font-semibold text-ink truncate leading-snug" title={title}>
-          {title}
-        </p>
-        <p className="text-xs text-ink-muted truncate mt-0.5" title={author}>
-          {author}
-        </p>
-        {progress != null && progress > 0 && (
-          <div data-progress-line className="mt-2 h-0.5 rounded-full bg-warm-subtle overflow-hidden">
-            <div
-              className="h-full rounded-full bg-accent animate-progress-fill"
-              style={{ "--progress-width": `${progress}%` } as React.CSSProperties}
-            />
-          </div>
-        )}
-      </div>
-    </button>
+      {/* Delete confirmation — rendered as a centered portal modal */}
+      {confirmAsked && createPortal(
+        <DeleteConfirmModal
+          open={confirming}
+          title={title}
+          author={author}
+          coverSrc={coverSrc}
+          onConfirm={handleConfirm}
+          onCancel={handleCancel}
+        />,
+        document.body,
+      )}
+    </div>
   );
 }
 

@@ -6,6 +6,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
+- **Book cards' hover actions are now separate buttons.** Edit, details,
+  scan, want-to-read, remove and delete used to sit inside the card's own
+  button, which is invalid and made them hard to reach with a screen reader
+  (and made the console warn). They now sit beside it, in the same place.
+  Clicking outside the delete confirmation no longer opens the book behind it.
 - **Desktop library stays smooth under the mouse.** Moving the pointer over
   the library no longer re-renders the whole screen, and the Continue
   reading / Want to read rows above the grid are no longer rebuilt on every
