@@ -518,9 +518,9 @@ beneath it.
   carrying `COVER_LIFT_TRANSLATE_CLASS` (from `CoverFrame`) so it lifts with the
   cover. It stays mounted, empty, off-hover so its lift eases in step with the
   cover's (a layer mounted while the hover matches would jump 4px at once); only
-  its buttons mount on hover or focus. The root owns the hover/focus state; its `onBlur` keeps
-  the layer mounted while focus moves between the card's button and an action
-  button. The delete confirmation is a sibling of the button too (it is
+  its buttons mount on hover or focus. The root owns the hover/focus state; its
+  `onBlur` keeps those buttons mounted while focus moves between the card's
+  button and an action button. The delete confirmation is a sibling of the button too (it is
   portalled, but React events still bubble to the card's React parent, and
   the button's `onClick` opens the book).
 - **Hover details** (stars, metadata pills) live in the cover's bottom overlay,
