@@ -6,9 +6,12 @@
 // Stroke weight is declared per icon, not per call site: the conventions
 // assign weight by icon family (1.5 outline, 2 filled-edge), so a glyph looks
 // the same wherever it appears. The `stroke: 1.5 | 2` type below keeps a third
-// weight from compiling, so `pnpm run type-check` is the guard. Glyphs that were drawn on a 20 or 16 grid before this
-// module existed are re-expressed here ×1.2 / ×1.5, so at a given size they
-// span the same pixels as they used to.
+// weight from compiling, so `pnpm run type-check` is the guard. Glyphs that
+// were drawn on a 20 or 16 grid before this module existed are re-expressed
+// here ×1.2 / ×1.5, so at a given size they span the same pixels as they used
+// to. The one exception is the close X: its pasted forms did not all share a
+// size, so `x` is a single 50%-of-the-box X and the 60% form (the old
+// `M4 4l12 12M16 4L4 16`) draws about 17% smaller at the same size.
 
 import type { ReactElement } from "react";
 

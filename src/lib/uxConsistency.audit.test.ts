@@ -432,7 +432,7 @@ describe("repo icons", () => {
 
   it("keeps the book glyph in Icon.tsx only", () => {
     const findings = scanTreeForRawBookGlyph(SRC);
-    expect(findings).toEqual([]);
+    expect(findings.map((f) => `${f.file}:${f.line}`)).toEqual([]);
   });
 });
 

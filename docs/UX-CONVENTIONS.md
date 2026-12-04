@@ -55,10 +55,12 @@ values (`stroke: 1.5 | 2`), so a third weight fails `pnpm run type-check`; the
 `Spinner`. `Icon` has no per-use weight override on purpose.
 
 A glyph that was drawn on a 20 or 16 grid is re-expressed on the 24 grid
-(coordinates ×1.2 or ×1.5), so at a given `size` it spans the same pixels. The
-stroke is in grid units, so a 2 on the 24 grid is thinner on screen than a 2 on
-the old 20 grid at the same size (1.5 px against 1.8 px at 18 px) — which also
-makes glyphs from the two grids match each other.
+(coordinates ×1.2 or ×1.5), so at a given `size` it spans the same pixels (the
+close X is the exception: `x` fills 50% of its box where one old form filled
+60%, so that one draws about 17% smaller). The stroke is in grid units, so a 2
+on the 24 grid is thinner on screen than a 2 on the old 20 grid at the same size
+(1.5 px against 1.8 px at 18 px) — which also makes glyphs from the two grids
+match each other.
 
 Not migrated yet: 52 inline `<svg>`s remain in 20 files. Of those, 9 are
 `animate-spin` spinners (which stay inline by convention) and 43 are one-off

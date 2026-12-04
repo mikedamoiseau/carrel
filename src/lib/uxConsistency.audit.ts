@@ -180,22 +180,29 @@ export function findInlineSvg(source: string, file: string): Finding[] {
 // before `Icon` existed.
 const RAW_BOOK_GLYPHS = ["M4 19.5v-15A2.5", "M6.5 2H20v20H6.5A2.5", "M12 6.042A8.967"];
 
-export function scanTreeForRawBookGlyph(root: string): Finding[] {
+/**
+ * Every occurrence of a `needles` string in a `.ts`/`.tsx` file under `root`,
+ * `Icon.tsx` excluded: the one module that may hold a glyph's path data.
+ */
+export function scanTreeForRawPaths(root: string, needles: string[]): Finding[] {
   const out: Finding[] = [];
   for (const file of collectSourceFiles(root)) {
     const rel = relative(root, file);
     if (rel === join("components", "Icon.tsx")) continue;
     const source = readFileSync(file, "utf8");
-    for (const glyph of RAW_BOOK_GLYPHS) {
-      let at = source.indexOf(glyph);
+    for (const needle of needles) {
+      let at = source.indexOf(needle);
       while (at >= 0) {
-        out.push({ file: rel, line: lineAt(source, at), match: glyph });
-        at = source.indexOf(glyph, at + 1);
+        out.push({ file: rel, line: lineAt(source, at), match: needle });
+        at = source.indexOf(needle, at + 1);
       }
     }
   }
   return out;
 }
+
+export const scanTreeForRawBookGlyph = (root: string): Finding[] =>
+  scanTreeForRawPaths(root, RAW_BOOK_GLYPHS);
 
 // Path data of the close X as it was pasted across the app: the 20-grid form
 // (most of them), its 24-grid and 16-grid forms, and a fourth drawn the other
@@ -207,22 +214,8 @@ const RAW_CLOSE_X_PATHS = [
   "M4 4l12 12M16 4L4 16",
 ];
 
-export function scanTreeForRawCloseX(root: string): Finding[] {
-  const out: Finding[] = [];
-  for (const file of collectSourceFiles(root)) {
-    const rel = relative(root, file);
-    if (rel === join("components", "Icon.tsx")) continue;
-    const source = readFileSync(file, "utf8");
-    for (const d of RAW_CLOSE_X_PATHS) {
-      let at = source.indexOf(d);
-      while (at >= 0) {
-        out.push({ file: rel, line: lineAt(source, at), match: d });
-        at = source.indexOf(d, at + 1);
-      }
-    }
-  }
-  return out;
-}
+export const scanTreeForRawCloseX = (root: string): Finding[] =>
+  scanTreeForRawPaths(root, RAW_CLOSE_X_PATHS);
 
 /** Index just past the `>` that closes the JSX opening tag starting at `start`. */
 function endOfOpeningTag(source: string, start: number): number {
