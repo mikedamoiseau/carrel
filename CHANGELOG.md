@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [3.3.2] - 2026-12-10
+
 ### Security
 - **`serde_json` upgraded from 1.0.149 to 1.0.157.** This fixes three
   advisories published on 2026-12-06: RUSTSEC-2026-0650 (parsing untrusted
