@@ -110,3 +110,41 @@ test.describe("Long titles at phone width", () => {
     expect(box!.width).toBeGreaterThanOrEqual(fontSize * 8 - 1);
   });
 });
+
+// Comics imported from a file name have titles with no spaces
+// ("L_univers_des_Schtroumpfs_T02_2012"). `overflow-wrap: break-word` breaks
+// such a word when it would overflow, but does not lower the title's
+// min-content width, so a flex item at its default `min-width: auto` grew to
+// fit the whole word: on an iPad the Continue reading shelf showed one cover
+// twice the size of the rest, and a longer one larger than the screen.
+test.describe("Unbroken titles on the shelf (iPad)", () => {
+  test.use({ viewport: { width: 810, height: 1080 } });
+
+  const unbroken = ["L_univers_des_Schtroumpfs_T02_2012", "Les_Schtroumpfs_et_le_village_des_filles_T01_2017"];
+
+  test("a title with no spaces does not widen its shelf card", async ({ page }) => {
+    await page.route(/\/api\/books\/continue-reading\?/, async (route) => {
+      const resp = await route.fetch();
+      const books = await resp.json();
+      unbroken.forEach((t, i) => (books[i].title = t));
+      await route.fulfill({ response: resp, json: books });
+    });
+    await page.goto("/");
+    const row = page.locator(".shelf-section", { hasText: "Continue reading" }).locator(".shelf-row");
+    await expect(row.locator(".shelf-title").first()).toHaveText(unbroken[0]);
+
+    const cards = await row.locator(".shelf-card").evaluateAll((els) =>
+      els.map((el) => ({
+        width: el.getBoundingClientRect().width,
+        basis: parseFloat(getComputedStyle(el).flexBasis),
+      })),
+    );
+    expect(cards.length).toBeGreaterThan(unbroken.length);
+    for (const c of cards) expect(c.width).toBeCloseTo(c.basis, 0);
+
+    // The word still breaks inside the card rather than spilling out of it.
+    const title = row.locator(".shelf-title").nth(1);
+    const clipped = await title.evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(clipped).toBe(false);
+  });
+});
