@@ -444,7 +444,12 @@ body:not(:has(.header))::before {
    padding clears it so the last cover is not dimmed either. */
 .shelf-row { display: flex; gap: 12px; overflow-x: auto; padding: 8px 48px 20px var(--gap); scroll-snap-type: x mandatory; scroll-padding-inline: var(--gap); -webkit-overflow-scrolling: touch; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--gap), #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--gap), #000 calc(100% - 48px), transparent); }
 .shelf-row::-webkit-scrollbar { display: none; }
-.shelf-card { flex: 0 0 130px; scroll-snap-align: start; cursor: pointer; }
+/* min-width: 0 holds the card to its basis. `overflow-wrap: break-word` does
+   not lower the title's min-content width, so at the default `min-width: auto`
+   a title with no spaces ("L_univers_des_Schtroumpfs_T02_2012") widened its
+   card to fit the whole word. The card's old `overflow: hidden` used to hide
+   this, and it must stay visible so the cover's lift and shadow are not cut. */
+.shelf-card { flex: 0 0 130px; min-width: 0; scroll-snap-align: start; cursor: pointer; }
 .shelf-title { font-size: 0.78rem; font-weight: 600; padding-top: 8px; overflow-wrap: break-word; }
 /* Author line under a grid card or a shelf card. */
 .card .author, .shelf-author { font-size: 0.75rem; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }

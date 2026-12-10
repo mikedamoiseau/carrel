@@ -5,6 +5,20 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+- **`serde_json` upgraded from 1.0.149 to 1.0.157.** This fixes three
+  advisories published on 2026-12-06: RUSTSEC-2026-0650 (parsing untrusted
+  JSON can overflow the stack, which matters for the web server's API),
+  RUSTSEC-2026-0649 and RUSTSEC-2026-0659.
+
+### Fixed
+- **Web UI shelves keep every cover the same size.** A book whose title has
+  no spaces, such as a comic named after its file
+  (`L_univers_des_Schtroumpfs_T02_2012`), widened its card on the Continue
+  reading, Want to read and Recently added shelves to fit the whole word, so
+  one cover could show at twice the size of the rest or larger than the
+  screen. The title now wraps inside the card. Broken since 3.3.1.
+
 ## [3.3.1] - 2026-12-04
 
 ### Fixed
