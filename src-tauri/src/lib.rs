@@ -2,6 +2,8 @@ pub mod analytics;
 #[cfg(test)]
 mod ci_workflow_test;
 pub mod commands;
+#[cfg(test)]
+mod gates_script_test;
 pub mod ipc_metrics;
 pub mod kids_mode;
 pub mod observability;
