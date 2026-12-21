@@ -146,7 +146,7 @@ This is added to Mike's `~/.zshrc`. If builds fail with `fatal error: 'new' file
 
 ### The full gate set
 
-This is the authoritative list — every command CI runs, and the directory it runs from. Run all of them before pushing:
+This is the authoritative list — every command CI runs, and the directory it runs from. `scripts/gates.sh` runs them: by default the ones the branch's diff can affect, with `--all` all ten. Run the affected gates before each push, and all ten before anything reaches `main`:
 
 | Gate | Command | From |
 |---|---|---|
@@ -163,9 +163,28 @@ This is the authoritative list — every command CI runs, and the directory it r
 
 Two `--workspace`/`-p` distinctions bite anything that scopes to one crate: clippy run inside `src-tauri/` never sees `carrel-core`, and `cargo test` inside `src-tauri/` never compiles carrel-core's test binary. Both need the workspace-level invocation above.
 
-### The pre-push hook is weaker than CI
+### `scripts/gates.sh` picks the gates a diff can affect
 
-A pre-push hook runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets`, `cargo test` (in `src-tauri/`), `npm run type-check`, `npm run test`. That is **five of the ten gates** — it does not run either mobi clippy/test variant, the carrel-core test binary, `cargo audit`, or the e2e suite, and it still shells out to `npm`. A green hook is not a green CI. Run the table above yourself; do not treat the hook as the gate, and never bypass it with `--no-verify`.
+```bash
+scripts/gates.sh                # this branch against origin/main, uncommitted files included
+scripts/gates.sh --base <ref>   # against another branch, such as an epic branch
+scripts/gates.sh --all          # all ten
+scripts/gates.sh --list         # print the selection and run nothing; combines with the others
+```
+
+The selection is by path, and the rules are the script's `gates_for` function — read them there. A path no rule places selects every gate. `src-tauri/src/gates_script_test.rs` pins the rules path by path and fails when a command in the script stops matching `ci.yml`, so the script, that test, `ci.yml`, and the table above change together.
+
+The selection is narrower than CI in two deliberate ways. A backend change selects the e2e suite only when it touches `web_server/` or the e2e harness, although the web UI reaches most of the backend through its API; `--all` closes that gap. And every gate runs on this machine only, so the Linux and Windows legs exist only in a PR's CI run.
+
+### The pre-push hook runs the same script
+
+The hook is `.git/hooks/pre-push`, which git does not track, so a fresh clone has none. It calls `scripts/gates.sh --pre-push <remote>`: the gates the pushed commits can affect, and all ten for a push to `main`. Install it with:
+
+```bash
+printf '#!/bin/sh\nexec "$(git rev-parse --show-toplevel)/scripts/gates.sh" --pre-push "$1"\n' > .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+```
+
+A green hook means the selected gates passed on this machine. When a gate fails, fix its cause; never bypass the hook with `--no-verify`.
 
 ### CI only triggers on `main`
 
