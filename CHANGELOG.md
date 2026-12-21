@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **Books up to 1 GB can be imported.** The limit was 500 MB, which refused
+  large scanned comics and PDF collections. A file over 1 GB is still
+  refused.
+
 ## [3.3.2] - 2026-12-10
 
 ### Security

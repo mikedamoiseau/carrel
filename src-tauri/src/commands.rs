@@ -870,13 +870,13 @@ pub(crate) fn import_book_inner(
 ) -> CarrelResult<ImportOutcome> {
     // Step 1: single stat — used for size guard, mode-dependent dedup, and to
     // avoid extra round trips on slow filesystems (network shares).
-    const MAX_IMPORT_SIZE_BYTES: u64 = 500 * 1024 * 1024;
+    const MAX_IMPORT_SIZE_BYTES: u64 = 1024 * 1024 * 1024;
     let source_metadata = std::fs::metadata(&file_path)
         .map_err(|e| with_smb_hint(format!("Cannot stat file: {e}"), &file_path, &e))?;
     if source_metadata.len() > MAX_IMPORT_SIZE_BYTES {
         let size_mb = source_metadata.len() / (1024 * 1024);
         return Err(CarrelError::invalid(format!(
-            "File is too large ({size_mb} MB). Maximum supported import size is 500 MB."
+            "File is too large ({size_mb} MB). Maximum supported import size is 1 GB."
         )));
     }
 
@@ -12158,6 +12158,115 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM books", [], |r| r.get(0))
             .unwrap();
         assert_eq!(count, 1);
+    }
+
+    #[test]
+    fn a_one_gigabyte_file_passes_the_import_size_check() {
+        // Scanned comic collections and PDF omnibuses run well past 500 MB.
+        // Hashing a gigabyte would make this test slow, so it goes through the
+        // fast skip, which sits right behind the size check: a book already
+        // imported from this path with this size and mtime is answered without
+        // reading the file. `set_len` leaves the file sparse.
+        const ONE_GB: u64 = 1024 * 1024 * 1024;
+        let work = tempfile::tempdir().unwrap();
+        let db_pool = db::create_pool(&work.path().join("library.db")).unwrap();
+        let storage: std::sync::Arc<dyn carrel_core::storage::Storage> = std::sync::Arc::new(
+            carrel_core::storage::LocalStorage::new(work.path().join("library")).unwrap(),
+        );
+        let covers: std::sync::Arc<dyn carrel_core::storage::Storage> = std::sync::Arc::new(
+            carrel_core::storage::LocalStorage::new(work.path().join("covers")).unwrap(),
+        );
+
+        let src = write_minimal_epub(work.path(), "book");
+        let src_path_string = src.to_string_lossy().to_string();
+        let first_id = import_book_inner(
+            src_path_string.clone(),
+            db_pool.clone(),
+            storage.clone(),
+            covers.clone(),
+            "link",
+            false,
+            ImportSource::Manual,
+        )
+        .unwrap()
+        .into_book()
+        .id;
+
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&src)
+            .unwrap()
+            .set_len(ONE_GB)
+            .unwrap();
+        let mtime = std::fs::metadata(&src)
+            .unwrap()
+            .modified()
+            .unwrap()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64;
+        {
+            let conn = db_pool.get().unwrap();
+            db::set_book_source(&conn, &first_id, &src_path_string, ONE_GB as i64, mtime).unwrap();
+        }
+
+        match import_book_inner(
+            src_path_string,
+            db_pool,
+            storage,
+            covers,
+            "link",
+            false,
+            ImportSource::Manual,
+        ) {
+            Ok(ImportOutcome::Duplicate(b)) => assert_eq!(b.id, first_id),
+            Ok(_) => panic!("expected the fast skip to answer with the existing book"),
+            Err(e) => panic!("a file of exactly 1 GB must pass the size check: {e}"),
+        }
+    }
+
+    #[test]
+    fn a_file_over_one_gigabyte_is_refused_and_the_message_names_the_limit() {
+        let work = tempfile::tempdir().unwrap();
+        let db_pool = db::create_pool(&work.path().join("library.db")).unwrap();
+        let storage: std::sync::Arc<dyn carrel_core::storage::Storage> = std::sync::Arc::new(
+            carrel_core::storage::LocalStorage::new(work.path().join("library")).unwrap(),
+        );
+        let covers: std::sync::Arc<dyn carrel_core::storage::Storage> = std::sync::Arc::new(
+            carrel_core::storage::LocalStorage::new(work.path().join("covers")).unwrap(),
+        );
+
+        // Sparse, and refused on its size alone, so never read.
+        let src = work.path().join("huge.cbz");
+        std::fs::File::create(&src)
+            .unwrap()
+            .set_len(1024 * 1024 * 1024 + 1)
+            .unwrap();
+
+        let Err(err) = import_book_inner(
+            src.to_string_lossy().to_string(),
+            db_pool.clone(),
+            storage,
+            covers,
+            "link",
+            false,
+            ImportSource::Manual,
+        ) else {
+            panic!("a file one byte over 1 GB must be refused");
+        };
+
+        assert_eq!(err.kind(), "InvalidInput");
+        let message = err.to_string();
+        // The desktop frontend picks its translated text by the words "too large".
+        assert!(message.contains("too large"), "{message}");
+        // The text itself reaches the log of a folder import, so it must not
+        // keep naming a limit that no longer applies.
+        assert!(message.contains("1 GB"), "{message}");
+        let conn = db_pool.get().unwrap();
+        let count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM books", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 0);
     }
 
     #[test]
