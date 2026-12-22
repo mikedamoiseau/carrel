@@ -7,9 +7,9 @@ description: Use when adding support for a new e-book or comic format to Carrel 
 
 ## Overview
 
-Formats are an enum-driven pipeline. The compiler is your checklist: add a
-`BookFormat` variant and every `match` on it becomes a non-exhaustive error
-until you handle the new arm. Follow the errors.
+Formats are an enum-driven pipeline. Add a `BookFormat` variant and the
+compiler flags every exhaustive `match` on it. Matches with a `_ =>` arm
+compile silently, so search for those as well (step 4).
 
 Existing parsers to copy from: `carrel-core/src/{epub,pdf,cbz,cbr}.rs` and the
 `carrel-core/src/mobi/` module (the feature-gated example).
@@ -25,9 +25,9 @@ pub enum BookFormat {
 }
 ```
 
-Also extend the `Display` impl in the same file (`BookFormat::Fb2 => write!(f, "fb2")`).
-This alone produces compiler errors at every other match site — that list IS
-your remaining work.
+Also extend the `Display` impl in the same file (`BookFormat::Fb2 => write!(f, "fb2")`)
+and the `FromStr` impl below it (`"fb2" => Ok(BookFormat::Fb2)`). `FromStr` ends
+in `_ => Err(...)`, so the compiler does not report a missing arm there.
 
 ### 2. Create the parser module — `carrel-core/src/fb2.rs`
 
@@ -56,7 +56,9 @@ mislabeled use a magic-byte fallback — see the `cbz | cbr` arm.
 ### 4. Handle every other match arm
 
 Render/content commands also match on `BookFormat` (search `BookFormat::` in
-`commands.rs`). Clippy/`cargo build` will flag each unhandled arm. Resolve all.
+`commands.rs`). The compiler flags the exhaustive matches. Check the ones ending
+in `_ =>` by hand: book search returns no results, and the page count returns
+an error.
 
 ### 5. Advertise the extension
 
@@ -74,13 +76,13 @@ cargo test -p carrel-core --features <feature>
 
 Add a fixture-backed test (real sample file) following the parser tests in
 `carrel-core/src/`. Gate it to skip cleanly when the fixture is absent (see the
-MOBI corpus pattern in CLAUDE.md) so fresh clones stay green.
+tests in `carrel-core/src/mobi/mod.rs`) so fresh clones stay green.
 
 ## Common Mistakes
 
 | Mistake | Symptom |
 |---------|---------|
-| Skipped a `BookFormat::` match arm | Build error (good) — handle it, don't `_ =>` it away |
+| Skipped a `BookFormat::` match arm | Build error if the match is exhaustive, silent if it ends in `_ =>` — handle it, don't `_ =>` it away |
 | Used catch-all `_ =>` for new variant | Silently wrong behavior; handle the variant explicitly |
 | No HTML sanitization on a text format | XSS risk — `ammonia` server-side is mandatory |
 | Forgot `supported_import_extensions()` | File type not offered in the import dialog |
