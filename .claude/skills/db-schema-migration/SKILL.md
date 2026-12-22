@@ -59,10 +59,13 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 Then prove the migration on a REAL pre-existing DB, not just a fresh one:
 
-1. Launch the app against an existing `library.db` (see CLAUDE.local.md for the
-   path) and confirm startup succeeds + existing books still load.
-2. For a fresh-install check, the wipe-from-scratch block in CLAUDE.local.md
-   resets state; relaunch rebuilds an empty schema.
+1. Make a backup copy of the existing `library.db` first (see CLAUDE.local.md
+   for the path), with `sqlite3 library.db ".backup <copy>"`: a plain file copy
+   can miss changes still in the `-wal` file. Then launch the app against the
+   original and confirm startup succeeds + existing books still load.
+2. For a fresh-install check, use a test that builds the schema in a temporary
+   directory, as the tests in `db.rs` do. Do not run the wipe-from-scratch block
+   in CLAUDE.local.md for this: it permanently deletes the real libraries.
 
 ## Common Mistakes
 
